@@ -265,7 +265,7 @@ function buildReportsSubmenu(sectionId: AdminSectionId | null): NonNullable<Menu
             ];
         case 'leave':
             return [
-                { title: 'Leave applications report', path: '/leave/applications/report', permission: 'reports.view' },
+                { title: 'Leave Report', path: '/leave/applications/report', permission: 'reports.view' },
                 { title: 'Leave summary report', path: '/reports/leave', permission: 'reports.view' },
             ];
         case 'administration':

@@ -1,698 +1,535 @@
-import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
-import Layout from '@/layouts/AdminLayout';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
+import { ComboSelect } from '@/components/ComboSelect';
+import { PayrollBranchSelect, PayrollComboField, PayrollField } from '@/components/payroll/PayrollFilterGrid';
+import { payrollBtnPrimary, PayrollEmptyState, PayrollPage, PayrollPageHeader, PayrollSectionCard } from '@/components/payroll/PayrollPageShell';
+import { PayrollReportDocumentHeader } from '@/components/payroll/PayrollReportDocumentHeader';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious
-} from '@/components/ui/pagination';
-import {
-  CalendarIcon,
-  Eye,
-  FilePieChart,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+import { DatePicker } from '@/components/ui/date-picker';
+import Layout from '@/layouts/AdminLayout';
+import { parseFormDateValue, SERVER_DATE_FMT } from '@/lib/display-date';
+import { Head, Link, router } from '@inertiajs/react';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
-import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
-import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
+import { BarChart3, ChevronDown, ChevronRight, Download, FileSpreadsheet, Printer, Search } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 
-interface Department {
-  id: number;
-  name: string;
+type Option = { id: number; name: string };
+type Employee = Option & { employee_code: string | null };
+type PostingFilter = 'branch_id' | 'project_id' | 'department_id';
+type IdFilter = PostingFilter | 'leave_type_id' | 'employee_id';
+type Filters = Record<IdFilter, number | null> & { start_date: string; end_date: string };
+type DraftFilters = Record<keyof Filters, string>;
+type Totals = { paid: number; unpaid: number; approved: number; available: number | null };
+type ReportRow = Employee &
+    Totals & {
+        number: number;
+        designation: string | null;
+        branch_key: string;
+        branch: string;
+        project: string | null;
+        department: string | null;
+    };
+type Ledger = {
+    balances: { year: number; type: string; paid: boolean; allocated: number | null; used: number; available: number | null }[];
+    dates: { date: string; type: string; paid: boolean; days: number; application_id: number }[];
+    totals: Totals;
+};
+type ExportUrls = { print: string; pdf: string | null; excel: string | null };
+type Props = {
+    filters: Filters;
+    filterOptions: { branches: Option[]; projects: Option[]; departments: Option[]; leaveTypes: Option[] };
+    selectedEmployee: Employee | null;
+    metadata: { companyName: string; companyAddress: string; period: string; balanceYear: number; filterLabels: Record<string, string> };
+    rows: { data: ReportRow[]; from: number | null; to: number | null; total: number; prev_page_url: string | null; next_page_url: string | null };
+    branches: Record<string, { totals: Totals; last_number: number }>;
+    totals: Totals;
+    urls: ExportUrls & { report: string; employees: string; ledger: string };
+};
+
+const cell = 'border border-slate-300 px-2 py-1.5';
+const table = 'w-full border-collapse text-xs text-slate-900';
+const heading = 'bg-slate-100 text-slate-800';
+
+function withLedgerEmployee(url: string, employeeId: number) {
+    const target = new URL(url, window.location.origin);
+    target.searchParams.set('ledger_employee_id', String(employeeId));
+    return target.toString();
 }
 
-interface BranchInfo {
-  id: number;
-  name: string;
+function ExportActions({ urls, employeeId }: { urls: ExportUrls; employeeId?: number }) {
+    const href = (url: string) => (employeeId ? withLedgerEmployee(url, employeeId) : url);
+
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+                <a href={href(urls.print)} target="_blank" rel="noreferrer">
+                    <Printer /> Print
+                </a>
+            </Button>
+            {urls.pdf && (
+                <Button asChild variant="outline" size="sm">
+                    <a href={href(urls.pdf)}>
+                        <Download /> PDF
+                    </a>
+                </Button>
+            )}
+            {urls.excel && (
+                <Button asChild variant="outline" size="sm">
+                    <a href={href(urls.excel)}>
+                        <FileSpreadsheet /> Excel
+                    </a>
+                </Button>
+            )}
+        </div>
+    );
 }
 
-interface Employee extends EmployeeNameFields {
-  id: number;
-  employee_id: string;
-  department: Department;
-  designation: {
-    id: number;
-    name: string;
-  };
-  branch?: BranchInfo | null;
-  current_branch?: BranchInfo | null;
-  currentBranch?: BranchInfo | null;
+function TotalCells({ totals }: { totals: Totals }) {
+    return (
+        <>
+            <td className={`${cell} text-right tabular-nums`}>{totals.paid}</td>
+            <td className={`${cell} text-right tabular-nums`}>{totals.unpaid}</td>
+            <td className={`${cell} text-right font-semibold tabular-nums`}>{totals.approved}</td>
+            <td className={`${cell} text-right tabular-nums`}>{totals.available ?? 'Not allocated'}</td>
+        </>
+    );
 }
 
-interface LeaveType {
-  id: number;
-  name: string;
-}
+function EmployeeLedger({ employeeId, url, exports }: { employeeId: number; url: string; exports: ExportUrls }) {
+    const [state, setState] = useState<{ ledger?: Ledger; failed?: boolean }>({});
+    const [attempt, setAttempt] = useState(0);
 
-interface LeaveApplication {
-  id: number;
-  employee_id: number;
-  leave_type_id: number;
-  start_date: string;
-  end_date: string;
-  days: number;
-  reason: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  applied_at: string;
-  employee: Employee;
-  leaveType: LeaveType;
-}
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch(withLedgerEmployee(url, employeeId), { signal: controller.signal, headers: { Accept: 'application/json' } })
+            .then((response) => {
+                if (!response.ok) throw new Error('Ledger request failed');
+                return response.json() as Promise<Ledger>;
+            })
+            .then((ledger) => setState({ ledger }))
+            .catch(() => {
+                if (!controller.signal.aborted) setState({ failed: true });
+            });
 
-interface PaginationLinks {
-  url: string | null;
-  label: string;
-  active: boolean;
-}
+        return () => controller.abort();
+    }, [url, employeeId, attempt]);
 
-interface PaginationMeta {
-  current_page: number;
-  from: number;
-  last_page: number;
-  links: PaginationLinks[];
-  path: string;
-  per_page: number;
-  to: number;
-  total: number;
-}
-
-interface ApplicationsResponse {
-  data: LeaveApplication[];
-  links: {
-    first: string;
-    last: string;
-    prev: string | null;
-    next: string | null;
-  };
-  meta: PaginationMeta;
-}
-
-interface SummaryStats {
-  total: number;
-  approved: number;
-  rejected: number;
-  pending: number;
-  cancelled: number;
-  totalDays: number;
-}
-
-interface ReportProps {
-  applications: ApplicationsResponse;
-  departments: Department[];
-  leaveTypes: LeaveType[];
-  employees: Employee[];
-  filters: {
-    start_date: string;
-    end_date: string;
-    status: string;
-    department_id: string;
-    leave_type_id: string;
-    employee_id: string;
-  };
-  startDate: string;
-  endDate: string;
-  summary: SummaryStats;
-}
-
-export default function Report({
-  applications,
-  departments,
-  leaveTypes,
-  employees,
-  filters,
-  startDate,
-  endDate,
-  summary
-}: ReportProps) {
-  const [status, setStatus] = useState(filters.status || 'all');
-  const [departmentId, setDepartmentId] = useState(filters.department_id || 'all');
-  const [leaveTypeId, setLeaveTypeId] = useState(filters.leave_type_id || 'all');
-  const [employeeId, setEmployeeId] = useState(filters.employee_id || 'all');
-  const [fromDate, setFromDate] = useState<Date | undefined>(
-    filters.start_date ? new Date(filters.start_date) : new Date(startDate)
-  );
-  const [toDate, setToDate] = useState<Date | undefined>(
-    filters.end_date ? new Date(filters.end_date) : new Date(endDate)
-  );
-  const [fromDateOpen, setFromDateOpen] = useState(false);
-  const [toDateOpen, setToDateOpen] = useState(false);
-
-  // Prepare data for charts
-  const statusData = [
-    { name: 'Approved', value: summary.approved, color: '#22c55e' },
-    { name: 'Pending', value: summary.pending, color: '#eab308' },
-    { name: 'Rejected', value: summary.rejected, color: '#ef4444' },
-    { name: 'Cancelled', value: summary.cancelled || 0, color: '#6b7280' }
-  ];
-
-  // Aggregate leaves by department
-  const departmentData = applications.data.reduce((acc, app) => {
-    const dept = app.employee.department.name;
-    const existingDept = acc.find(d => d.name === dept);
-
-    if (existingDept) {
-      existingDept.value += app.days;
-    } else {
-      acc.push({ name: dept, value: app.days });
+    if (state.failed) {
+        return (
+            <div role="alert" className="flex items-center gap-3 py-2">
+                Could not load the leave ledger.
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                        setState({});
+                        setAttempt(attempt + 1);
+                    }}
+                >
+                    Retry
+                </Button>
+            </div>
+        );
     }
+    if (!state.ledger)
+        return (
+            <p role="status" className="py-2">
+                Loading leave ledger…
+            </p>
+        );
 
-    return acc;
-  }, [] as { name: string, value: number }[]);
+    const { balances, dates, totals } = state.ledger;
+    return (
+        <div className="space-y-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Leave Ledger</h3>
+                <ExportActions urls={exports} employeeId={employeeId} />
+            </div>
+            {balances.length > 0 && (
+                <table className={table} aria-label="Leave balance by year and type">
+                    <thead className={heading}>
+                        <tr>
+                            {['Year', 'Leave Type', 'Pay Status', 'Allocated Days', 'Used in Selected Period', 'Available Paid Days'].map((label) => (
+                                <th key={label} scope="col" className={cell}>
+                                    {label}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {balances.map((balance) => (
+                            <tr key={`${balance.year}-${balance.type}`}>
+                                <td className={cell}>{balance.year}</td>
+                                <td className={cell}>{balance.type}</td>
+                                <td className={cell}>{balance.paid ? 'Paid' : 'Unpaid'}</td>
+                                <td className={`${cell} text-right`}>{balance.allocated ?? (balance.paid ? 'Not allocated' : '—')}</td>
+                                <td className={`${cell} text-right`}>{balance.used}</td>
+                                <td className={`${cell} text-right`}>{balance.available ?? (balance.paid ? 'Not allocated' : '—')}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+            {dates.length === 0 ? (
+                <p>No approved leave dates in this period.</p>
+            ) : (
+                <table className={table} aria-label="Approved leave dates">
+                    <thead className={heading}>
+                        <tr>
+                            {['Leave Date', 'Leave Type', 'Pay Status', 'Days', 'Application Ref'].map((label) => (
+                                <th key={label} scope="col" className={cell}>
+                                    {label}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {dates.map((entry) => (
+                            <tr key={`${entry.application_id}-${entry.date}`}>
+                                <td className={cell}>{entry.date}</td>
+                                <td className={cell}>{entry.type}</td>
+                                <td className={cell}>{entry.paid ? 'Paid' : 'Unpaid'}</td>
+                                <td className={`${cell} text-right`}>{entry.days}</td>
+                                <td className={cell}>#{entry.application_id}</td>
+                            </tr>
+                        ))}
+                        <tr className={`${heading} font-semibold`}>
+                            <th scope="row" colSpan={3} className={`${cell} text-left`}>
+                                Total Approved Days
+                            </th>
+                            <td className={`${cell} text-right`}>{totals.approved}</td>
+                            <td className={cell} />
+                        </tr>
+                    </tbody>
+                </table>
+            )}
+        </div>
+    );
+}
 
-  // Aggregate leaves by type
-  const leaveTypeData = applications.data.reduce((acc, app) => {
-    const type = app.leaveType?.name;
-    const existingType = acc.find(t => t.name === type);
-
-    if (existingType) {
-      existingType.value += app.days;
-    } else {
-      acc.push({ name: type, value: app.days });
-    }
-
-    return acc;
-  }, [] as { name: string, value: number }[]);
-
-  const handleSearch = () => {
-    router.get(route('leave.applications.report'), {
-      status: status === 'all' ? '' : status,
-      department_id: departmentId === 'all' ? '' : departmentId,
-      leave_type_id: leaveTypeId === 'all' ? '' : leaveTypeId,
-      employee_id: employeeId === 'all' ? '' : employeeId,
-      start_date: fromDate ? format(fromDate, 'yyyy-MM-dd') : '',
-      end_date: toDate ? format(toDate, 'yyyy-MM-dd') : '',
-    }, { preserveState: true });
-  };
-
-  const resetFilters = () => {
-    setStatus('all');
-    setDepartmentId('all');
-    setLeaveTypeId('all');
-    setEmployeeId('all');
-
-    // Keep date filters as they are essential for the report
-    router.get(route('leave.applications.report'), {
-      start_date: fromDate ? format(fromDate, 'yyyy-MM-dd') : '',
-      end_date: toDate ? format(toDate, 'yyyy-MM-dd') : '',
+function ReportFilters({ filters, filterOptions, selectedEmployee, urls }: Props) {
+    const [draft, setDraft] = useState<DraftFilters>({
+        start_date: filters.start_date,
+        end_date: filters.end_date,
+        branch_id: String(filters.branch_id ?? ''),
+        project_id: String(filters.project_id ?? ''),
+        department_id: String(filters.department_id ?? ''),
+        employee_id: String(filters.employee_id ?? ''),
+        leave_type_id: String(filters.leave_type_id ?? ''),
     });
-  };
+    const [employee, setEmployee] = useState(selectedEmployee);
+    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [search, setSearch] = useState('');
+    const [lookupFailed, setLookupFailed] = useState(false);
+    const [errors, setErrors] = useState<string[]>([]);
+    const [processing, setProcessing] = useState(false);
+    const from = useMemo(() => parseFormDateValue(draft.start_date), [draft.start_date]);
+    const to = useMemo(() => parseFormDateValue(draft.end_date), [draft.end_date]);
+    const { branch_id, department_id, project_id } = draft;
 
-  const getStatusBadge = (status: string) => {
-    const statusStyles: Record<string, string> = {
-      'pending': 'bg-yellow-100 text-yellow-800 border-yellow-200',
-      'approved': 'bg-green-100 text-green-800 border-green-200',
-      'rejected': 'bg-red-100 text-red-800 border-red-200',
-      'cancelled': 'bg-gray-100 text-gray-800 border-gray-200'
+    useEffect(() => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+            const url = new URL(urls.employees, window.location.origin);
+            for (const [key, value] of Object.entries({ branch_id, department_id, project_id, search })) {
+                if (value) url.searchParams.set(key, value);
+            }
+            fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
+                .then((response) => {
+                    if (!response.ok) throw new Error('Employee lookup failed');
+                    return response.json() as Promise<Employee[]>;
+                })
+                .then((options) => {
+                    setEmployees(options);
+                    setLookupFailed(false);
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setEmployees([]);
+                        setLookupFailed(true);
+                    }
+                });
+        }, 200);
+
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [urls.employees, branch_id, department_id, project_id, search]);
+
+    const setFilter = (key: keyof Filters, value: string) => setDraft((previous) => ({ ...previous, [key]: value }));
+    const setPosting = (key: PostingFilter, value: string) => {
+        setDraft((previous) => ({ ...previous, [key]: value, employee_id: '' }));
+        setEmployee(null);
+        setEmployees([]);
+    };
+    const optionItems = (options: Option[], label: string) => [
+        { value: '', label },
+        ...options.map((option) => ({ value: String(option.id), label: option.name })),
+    ];
+    const employeeOptions = employee && !employees.some((option) => option.id === employee.id) ? [employee, ...employees] : employees;
+    const employeeItems = optionItems(
+        employeeOptions.map((option) => ({ ...option, name: [option.employee_code, option.name].filter(Boolean).join(' — ') })),
+        'All employees',
+    );
+
+    const generate = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!draft.start_date || !draft.end_date || draft.end_date < draft.start_date) {
+            setErrors(['Enter a valid range. Date To must be on or after Date From.']);
+            return;
+        }
+        const query = Object.fromEntries(Object.entries(draft).filter(([, value]) => value));
+        setErrors([]);
+        router.get(
+            urls.report,
+            { ...query, section: 'leave' },
+            {
+                preserveScroll: true,
+            preserveState: 'errors',
+                onStart: () => setProcessing(true),
+                onError: (validation) => setErrors(Object.values(validation)),
+                onFinish: () => setProcessing(false),
+            },
+        );
     };
 
     return (
-      <Badge variant="outline" className={statusStyles[status]}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </Badge>
-    );
-  };
-
-  // Print / CSV export intentionally removed (per request).
-
-  // Calculate total for percentages
-  const totalApplications = statusData.reduce((sum, item) => sum + item.value, 0);
-
-  return (
-    <Layout>
-      <Head title="Leave Report" />
-
-      <div className="container mx-auto py-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Leave Report</h1>
-            <p className="mt-1 text-gray-500">
-              Analysis of leave applications for the selected period
-            </p>
-          </div>
-
-          <div className="mt-4 md:mt-0 flex space-x-2">
-            <Link href={route('leave.applications.index')}>
-              <Button variant="outline" className="flex items-center">
-                <Eye className="mr-1 h-4 w-4" />
-                View Applications
-              </Button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <Card className="mb-6 print:hidden">
-          <CardHeader className="pb-3">
-            <CardTitle>Report Filters</CardTitle>
-            <CardDescription>Filter leave data by date range, status, department or employee</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div className="space-y-2">
-                <Label>From Date</Label>
-                <Popover open={fromDateOpen} onOpenChange={setFromDateOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !fromDate && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {fromDate ? format(fromDate, 'PPP') : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar
-                      mode="single"
-                      selected={fromDate}
-                      onSelect={(date) => {
-                        setFromDate(date);
-                        setFromDateOpen(false);
-                      }}
-                      initialFocus
+        <PayrollSectionCard title="Report Filters">
+            <form onSubmit={generate}>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <PayrollField label="Date From" required>
+                        <DatePicker
+                            id="leave-report-from"
+                            selected={from}
+                            onSelect={(date) => setFilter('start_date', date ? format(date, SERVER_DATE_FMT) : '')}
+                        />
+                    </PayrollField>
+                    <PayrollField label="Date To" required>
+                        <DatePicker
+                            id="leave-report-to"
+                            selected={to}
+                            onSelect={(date) => setFilter('end_date', date ? format(date, SERVER_DATE_FMT) : '')}
+                        />
+                    </PayrollField>
+                    <PayrollBranchSelect
+                        value={draft.branch_id}
+                        onChange={(value) => setPosting('branch_id', value)}
+                        branches={filterOptions.branches}
                     />
-                  </PopoverContent>
-                </Popover>
-              </div>
-
-              <div className="space-y-2">
-                <Label>To Date</Label>
-                <Popover open={toDateOpen} onOpenChange={setToDateOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !toDate && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {toDate ? format(toDate, 'PPP') : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar
-                      mode="single"
-                      selected={toDate}
-                      onSelect={(date) => {
-                        setToDate(date);
-                        setToDateOpen(false);
-                      }}
-                      initialFocus
+                    <PayrollComboField
+                        label="Project"
+                        value={draft.project_id}
+                        onChange={(value) => setPosting('project_id', value)}
+                        items={optionItems(filterOptions.projects, 'All projects')}
                     />
-                  </PopoverContent>
-                </Popover>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-              <div>
-                <Select
-                  value={status}
-                  onValueChange={setStatus}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="approved">Approved</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Select
-                  value={departmentId}
-                  onValueChange={setDepartmentId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Department" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Departments</SelectItem>
-                    {departments.map((department) => (
-                      <SelectItem key={department.id} value={department.id.toString()}>
-                        {department.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Select
-                  value={leaveTypeId}
-                  onValueChange={setLeaveTypeId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Leave Type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Leave Types</SelectItem>
-                    {leaveTypes.map((leaveType) => (
-                      <SelectItem key={leaveType.id} value={leaveType.id.toString()}>
-                        {leaveType.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Select
-                  value={employeeId}
-                  onValueChange={setEmployeeId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Employees</SelectItem>
-                    {employees.map((employee) => (
-                      <SelectItem key={employee.id} value={employee.id.toString()}>
-                        {employeeDisplayName(employee)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex justify-end space-x-2">
-              <Button variant="outline" onClick={resetFilters}>
-                Reset
-              </Button>
-              <Button onClick={handleSearch}>
-                Generate Report
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Summary Stats */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center">
-              <FilePieChart className="mr-2 h-5 w-5 text-blue-500" />
-              <CardTitle>Summary</CardTitle>
-            </div>
-            <CardDescription>Leave statistics for {fromDate && toDate ? `${format(fromDate, 'MMM d, yyyy')} - ${format(toDate, 'MMM d, yyyy')}` : 'the selected period'}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="p-4 rounded-lg bg-blue-50 border border-blue-200">
-                <p className="text-xs font-medium text-blue-600 uppercase">Total Applications</p>
-                <p className="mt-2 text-2xl font-bold text-blue-700">{summary.total}</p>
-              </div>
-
-              <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                <p className="text-xs font-medium text-green-600 uppercase">Approved</p>
-                <p className="mt-2 text-2xl font-bold text-green-700">{summary.approved}</p>
-              </div>
-
-              <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200">
-                <p className="text-xs font-medium text-yellow-600 uppercase">Pending</p>
-                <p className="mt-2 text-2xl font-bold text-yellow-700">{summary.pending}</p>
-              </div>
-
-              <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-                <p className="text-xs font-medium text-red-600 uppercase">Rejected</p>
-                <p className="mt-2 text-2xl font-bold text-red-700">{summary.rejected}</p>
-              </div>
-
-              <div className="p-4 rounded-lg bg-purple-50 border border-purple-200">
-                <p className="text-xs font-medium text-purple-600 uppercase">Total Leave Days</p>
-                <p className="mt-2 text-2xl font-bold text-purple-700">{summary.totalDays}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Charts replaced with ShadCN UI components */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-          {/* Status Distribution Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Leave Status Distribution</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {statusData.map((status) => (
-                  <div key={status.name} className="space-y-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="font-medium">{status.name}</span>
-                      <span className="text-muted-foreground">
-                        {status.value} ({totalApplications > 0 ? Math.round((status.value / totalApplications) * 100) : 0}%)
-                      </span>
+                    <PayrollComboField
+                        label="Department"
+                        value={draft.department_id}
+                        onChange={(value) => setPosting('department_id', value)}
+                        items={optionItems(filterOptions.departments, 'All departments')}
+                    />
+                    <PayrollField label="Employee">
+                        <ComboSelect
+                            value={draft.employee_id}
+                            items={employeeItems}
+                            onQueryChange={setSearch}
+                            placeholder="Search name or employee ID"
+                            emptyText={lookupFailed ? 'Could not load employees.' : 'No employees found.'}
+                            onChange={(value) => {
+                                setFilter('employee_id', value ?? '');
+                                setEmployee(employeeOptions.find((option) => String(option.id) === value) ?? null);
+                            }}
+                        />
+                    </PayrollField>
+                    <PayrollComboField
+                        label="Leave Type"
+                        value={draft.leave_type_id}
+                        onChange={(value) => setFilter('leave_type_id', value)}
+                        items={optionItems(filterOptions.leaveTypes, 'All leave types')}
+                    />
+                </div>
+                {errors.length > 0 && (
+                    <div role="alert" className="mt-3 text-sm text-red-700">
+                        {errors.join(' ')}
                     </div>
-                    <Progress value={totalApplications > 0 ? (status.value / totalApplications) * 100 : 0}
-                              className="h-2"
-                              style={{backgroundColor: `${status.color}20`}} // Lighter background
-                              indicatorClassName={`bg-[${status.color}]`} />
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Leave Days by Type Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Leave Days by Type</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {leaveTypeData.map((type, index) => {
-                  // Find the maximum value for scaling
-                  const maxValue = Math.max(...leaveTypeData.map(item => item.value));
-                  // Generate a different color for each type
-                  const colors = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#84cc16'];
-                  const color = colors[index % colors.length];
-
-                  return (
-                    <div key={type.name} className="space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-medium">{type.name}</span>
-                        <span className="text-muted-foreground">{type.value} days</span>
-                      </div>
-                      <Progress
-                        value={maxValue > 0 ? (type.value / maxValue) * 100 : 0}
-                        className="h-2"
-                        style={{backgroundColor: `${color}20`}} // Lighter background
-                        indicatorClassName={`bg-[${color}]`}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Applications Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Leave Applications</CardTitle>
-            <CardDescription>
-              Showing data from {format(fromDate || new Date(startDate), 'PPP')} to {format(toDate || new Date(endDate), 'PPP')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Branch</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Leave Type</TableHead>
-                  <TableHead>From</TableHead>
-                  <TableHead>To</TableHead>
-                  <TableHead>Days</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right print:hidden">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {applications.data && applications.data.length > 0 ? (
-                  applications.data.map((application) => (
-                    <TableRow key={application.id}>
-                      <TableCell>
-                        <div className="font-medium">
-                          {employeeDisplayName(application.employee)}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {application.employee.employee_id}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-700">
-                        {application.employee.branch?.name ?? application.employee.current_branch?.name ?? (application.employee as any).currentBranch?.name ?? '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                          {application.employee.department.name}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{application.leaveType?.name}</TableCell>
-                      <TableCell>{format(new Date(application.start_date), 'MMM d, yyyy')}</TableCell>
-                      <TableCell>{format(new Date(application.end_date), 'MMM d, yyyy')}</TableCell>
-                      <TableCell>{application.days}</TableCell>
-                      <TableCell>{getStatusBadge(application.status)}</TableCell>
-                      <TableCell className="text-right print:hidden">
-                        <Link href={route('leave.applications.show', application.id)}>
-                          <Button variant="ghost" size="sm">
-                            <Eye className="h-4 w-4" />
-                          </Button>
+                )}
+                <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={urls.report} data={{ section: 'leave' }} preserveScroll>
+                            Reset
                         </Link>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={9} className="h-24 text-center">
-                      No leave applications found for the selected period.
-                      {(status !== 'all' || departmentId !== 'all' || leaveTypeId !== 'all' || employeeId !== 'all') && (
-                        <Button
-                          variant="link"
-                          onClick={resetFilters}
-                          className="px-2 font-normal"
-                        >
-                          Clear filters
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                    </Button>
+                    <Button type="submit" size="sm" className={payrollBtnPrimary} disabled={processing}>
+                        <Search />
+                        {processing ? 'Generating…' : 'Generate Report'}
+                    </Button>
+                </div>
+            </form>
+        </PayrollSectionCard>
+    );
+}
 
-        {/* Pagination */}
-        {applications.meta && applications.meta.last_page > 1 && (
-          <div className="mt-6 print:hidden">
-            <Pagination>
-              <PaginationContent>
-                {applications.meta.current_page > 1 && applications.links.prev && (
-                  <PaginationItem>
-                    <PaginationPrevious
-                      href={applications.links.prev || '#'}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        router.get(applications.links.prev || '', {
-                          search: '',
-                          status: status === 'all' ? '' : status,
-                          department_id: departmentId === 'all' ? '' : departmentId,
-                          leave_type_id: leaveTypeId === 'all' ? '' : leaveTypeId,
-                          employee_id: employeeId === 'all' ? '' : employeeId,
-                          start_date: fromDate ? format(fromDate, 'yyyy-MM-dd') : '',
-                          end_date: toDate ? format(toDate, 'yyyy-MM-dd') : '',
-                        }, { preserveState: true });
-                      }}
-                    />
-                  </PaginationItem>
-                )}
+function ReportPreview({ metadata, rows, branches, totals, urls }: Props) {
+    const [expanded, setExpanded] = useState<number | null>(null);
 
-                {applications.meta.links.filter(link => !link.label.includes('&laquo;') && !link.label.includes('&raquo;')).map((link, i) => {
-                  const isPageNumber = !isNaN(Number(link.label));
+    return (
+        <PayrollSectionCard title="Preview" description="A4 landscape for Print and PDF" className="mt-4">
+            <ExportActions urls={urls} />
+            <div className="mt-4">
+                <PayrollReportDocumentHeader
+                    title="Employee-wise Leave Report"
+                    companyName={metadata.companyName}
+                    companyAddress={metadata.companyAddress}
+                />
+                <p className="text-center text-xs font-semibold">
+                    {metadata.period} | Balance Year {metadata.balanceYear}
+                </p>
+                <p className="mt-1 text-center text-xs text-slate-600">
+                    {Object.entries(metadata.filterLabels)
+                        .map(([label, value]) => `${label}: ${value}`)
+                        .join(' · ')}
+                </p>
+                <p className="my-2 text-center text-xs text-slate-600">
+                    Available days reflect the stored leave balance for the listed year. Branch, project and department reflect current posting.
+                </p>
+            </div>
+            {rows.data.length === 0 ? (
+                <PayrollEmptyState message="No employees match the selected filters." />
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className={`${table} min-w-[960px]`}>
+                        <caption className="sr-only">Employee-wise leave report</caption>
+                        <thead className={heading}>
+                            <tr>
+                                <th colSpan={7} scope="colgroup" className={cell}>
+                                    Employee Details
+                                </th>
+                                <th colSpan={3} scope="colgroup" className={cell}>
+                                    Selected Period
+                                </th>
+                                <th scope="col" className={cell}>
+                                    Balance Year {metadata.balanceYear}
+                                </th>
+                            </tr>
+                            <tr>
+                                {[
+                                    'SL',
+                                    'Employee ID',
+                                    'Employee Name',
+                                    'Designation',
+                                    'Branch',
+                                    'Project',
+                                    'Department',
+                                    'Paid Days',
+                                    'Unpaid Days',
+                                    'Total Approved Days',
+                                    'Available Paid Days',
+                                ].map((label) => (
+                                    <th key={label} scope="col" className={cell}>
+                                        {label}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.data.map((row, index) => (
+                                <Fragment key={row.id}>
+                                    {rows.data[index - 1]?.branch_key !== row.branch_key && (
+                                        <tr className="bg-slate-100">
+                                            <th scope="row" colSpan={11} className={`${cell} text-left`}>
+                                                {row.branch}
+                                            </th>
+                                        </tr>
+                                    )}
+                                    <tr className="hover:bg-slate-50">
+                                        <td className={`${cell} text-right`}>{row.number}</td>
+                                        <td className={cell}>{row.employee_code ?? '—'}</td>
+                                        <th scope="row" className={`${cell} text-left`}>
+                                            <button
+                                                type="button"
+                                                aria-expanded={expanded === row.id}
+                                                aria-controls={expanded === row.id ? `leave-ledger-${row.id}` : undefined}
+                                                className="inline-flex items-center gap-1 text-left font-semibold text-emerald-700 hover:underline"
+                                                onClick={() => setExpanded(expanded === row.id ? null : row.id)}
+                                            >
+                                                {expanded === row.id ? (
+                                                    <ChevronDown className="size-3 shrink-0" />
+                                                ) : (
+                                                    <ChevronRight className="size-3 shrink-0" />
+                                                )}{' '}
+                                                {row.name}
+                                            </button>
+                                        </th>
+                                        <td className={cell}>{row.designation ?? '—'}</td>
+                                        <td className={cell}>{row.branch}</td>
+                                        <td className={cell}>{row.project ?? '—'}</td>
+                                        <td className={cell}>{row.department ?? '—'}</td>
+                                        <TotalCells totals={row} />
+                                    </tr>
+                                    {expanded === row.id && (
+                                        <tr>
+                                            <td colSpan={11} className={`${cell} bg-slate-50`} id={`leave-ledger-${row.id}`}>
+                                                <EmployeeLedger employeeId={row.id} url={urls.ledger} exports={urls} />
+                                            </td>
+                                        </tr>
+                                    )}
+                                    {branches[row.branch_key].last_number === row.number && (
+                                        <tr className={`${heading} font-semibold`}>
+                                            <th scope="row" colSpan={7} className={`${cell} text-left`}>
+                                                Branch Subtotal
+                                            </th>
+                                            <TotalCells totals={branches[row.branch_key].totals} />
+                                        </tr>
+                                    )}
+                                </Fragment>
+                            ))}
+                            <tr className="bg-slate-200 font-semibold">
+                                <th scope="row" colSpan={7} className={`${cell} text-left`}>
+                                    Grand Total
+                                </th>
+                                <TotalCells totals={totals} />
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            {rows.total > 0 && (
+                <nav aria-label="Leave report pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <span>
+                        {rows.from ?? 0}–{rows.to ?? 0} of {rows.total} employees
+                    </span>
+                    <div className="flex gap-2">
+                        {rows.prev_page_url && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={rows.prev_page_url} preserveScroll>
+                                    Previous
+                                </Link>
+                            </Button>
+                        )}
+                        {rows.next_page_url && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={rows.next_page_url} preserveScroll>
+                                    Next
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
+                </nav>
+            )}
+        </PayrollSectionCard>
+    );
+}
 
-                  if (!isPageNumber && link.label === '...') {
-                    return (
-                      <PaginationItem key={i}>
-                        <PaginationEllipsis />
-                      </PaginationItem>
-                    );
-                  }
+export default function LeaveReport(props: Props) {
+    const filterKey = JSON.stringify(props.filters);
 
-                  return (
-                    <PaginationItem key={i}>
-                      <PaginationLink
-                        href={link.url || '#'}
-                        isActive={link.active}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          if (link.url) {
-                            router.get(link.url, {
-                              search: '',
-                              status: status === 'all' ? '' : status,
-                              department_id: departmentId === 'all' ? '' : departmentId,
-                              leave_type_id: leaveTypeId === 'all' ? '' : leaveTypeId,
-                              employee_id: employeeId === 'all' ? '' : employeeId,
-                              start_date: fromDate ? format(fromDate, 'yyyy-MM-dd') : '',
-                              end_date: toDate ? format(toDate, 'yyyy-MM-dd') : '',
-                            }, { preserveState: true });
-                          }
-                        }}
-                      >
-                        {link.label}
-                      </PaginationLink>
-                    </PaginationItem>
-                  );
-                })}
-
-                {applications.meta.current_page < applications.meta.last_page && applications.links.next && (
-                  <PaginationItem>
-                    <PaginationNext
-                      href={applications.links.next || '#'}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        router.get(applications.links.next || '', {
-                          search: '',
-                          status: status === 'all' ? '' : status,
-                          department_id: departmentId === 'all' ? '' : departmentId,
-                          leave_type_id: leaveTypeId === 'all' ? '' : leaveTypeId,
-                          employee_id: employeeId === 'all' ? '' : employeeId,
-                          start_date: fromDate ? format(fromDate, 'yyyy-MM-dd') : '',
-                          end_date: toDate ? format(toDate, 'yyyy-MM-dd') : '',
-                        }, { preserveState: true });
-                      }}
-                    />
-                  </PaginationItem>
-                )}
-              </PaginationContent>
-            </Pagination>
-          </div>
-        )}
-      </div>
-    </Layout>
-  );
+    return (
+        <Layout>
+            <Head title="Leave Report" />
+            <PayrollPage>
+                <PayrollPageHeader title="Leave Report" icon={BarChart3} />
+                <ReportFilters key={filterKey} {...props} />
+                <ReportPreview key={filterKey} {...props} />
+            </PayrollPage>
+        </Layout>
+    );
 }

@@ -57,6 +57,7 @@ use App\Http\Controllers\Inventory\InventoryProductController;
 use App\Http\Controllers\Inventory\InventoryReportController;
 use App\Http\Controllers\Leave\LeaveApplicationController;
 use App\Http\Controllers\Leave\LeaveBalanceController;
+use App\Http\Controllers\Leave\LeaveReportController;
 use App\Http\Controllers\Leave\LeaveSettingController;
 use App\Http\Controllers\Leave\LeaveTypeController;
 use App\Http\Controllers\Movement\MovementController;
@@ -172,9 +173,16 @@ use Inertia\Inertia;
         // Leave Applications Management
         Route::prefix('applications')->name('applications.')->group(function () {
 
-            Route::get('/report', [LeaveApplicationController::class, 'report'])
-                ->name('report')
-                ->middleware('permission:reports.view');
+            Route::prefix('report')->name('report')->middleware('permission:reports.view')->controller(LeaveReportController::class)->group(function () {
+                Route::get('/', 'show');
+                Route::get('/employees', 'employees')->name('.employees');
+                Route::get('/ledger', 'ledger')->name('.ledger');
+                Route::get('/print', 'print')->name('.print');
+                Route::middleware('permission:reports.export')->group(function () {
+                    Route::get('/pdf', 'pdf')->name('.pdf');
+                    Route::get('/excel', 'excel')->name('.excel');
+                });
+            });
 
             Route::get('/', [LeaveApplicationController::class, 'index'])
                 ->name('index')
