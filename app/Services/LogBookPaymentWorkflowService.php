@@ -52,7 +52,8 @@ class LogBookPaymentWorkflowService
 
         $candidates = MovementLogBookPayment::query()
             ->with([
-                'employee:id,employee_id,pin,name_en,current_branch_id,designation_id',
+                'employee:id,employee_id,pin,name_en,current_branch_id,designation_id,department_id',
+                'employee.department:id,head_employee_id',
                 'employee.designation:id,name',
                 'employee.branch:id,name,regional_office_id,is_head_office,branch_head_designation_id,head_employee_id',
                 'employee.branch.regionalOffice:id,zone_id,regional_manager_employee_id',
@@ -300,7 +301,7 @@ class LogBookPaymentWorkflowService
         $payment->loadMissing(['employee.designation', 'employee.branch.regionalOffice']);
         $tier = (string) $payment->submitter_tier;
 
-        if (in_array($tier, [self::TIER_HEAD_OFFICE, self::TIER_ASSISTANT_DIRECTOR, self::TIER_DIRECTOR, self::TIER_EXECUTIVE_DIRECTOR], true)) {
+        if ($payment->isHeadOfficeScope() || in_array($tier, [self::TIER_HEAD_OFFICE, self::TIER_ASSISTANT_DIRECTOR, self::TIER_DIRECTOR, self::TIER_EXECUTIVE_DIRECTOR], true)) {
             return OrganogramAccessService::isExecutiveDirector($user);
         }
 
@@ -347,6 +348,16 @@ class LogBookPaymentWorkflowService
         }
 
         $tier = (string) $payment->submitter_tier;
+
+        if ($payment->isHeadOfficeScope()) {
+            return match ($payment->status) {
+                'pending' => $this->departmentHeadEmployeeId($payment) !== null
+                    ? 'Awaiting Department Head recommendation'
+                    : 'Department Head assignment required for recommendation',
+                'recommended' => 'Awaiting Executive Director approval',
+                default => null,
+            };
+        }
 
         if (! $payment->needs_recommendation) {
             return 'Awaiting Executive Director approval';
@@ -406,6 +417,12 @@ class LogBookPaymentWorkflowService
         $tier = (string) $payment->submitter_tier;
         $employee = $payment->employee;
 
+        if ($payment->isHeadOfficeScope()) {
+            $headId = $this->departmentHeadEmployeeId($payment);
+
+            return $headId !== null && (int) $user->employee_id === $headId;
+        }
+
         if ($tier === self::TIER_STAFF) {
             if ($this->isAccountantPayment($payment)) {
                 $rmId = $this->regionalManagerEmployeeId($employee);
@@ -435,6 +452,13 @@ class LogBookPaymentWorkflowService
         }
 
         return false;
+    }
+
+    private function departmentHeadEmployeeId(MovementLogBookPayment $payment): ?int
+    {
+        $headId = (int) ($payment->employee?->department?->head_employee_id ?? 0);
+
+        return $headId > 0 && $headId !== (int) $payment->employee_id ? $headId : null;
     }
 
     private function isAccountantPayment(MovementLogBookPayment $payment): bool

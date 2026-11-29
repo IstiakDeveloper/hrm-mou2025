@@ -40,7 +40,8 @@ class MovementLogBookPaymentController extends Controller
 
         $query = MovementLogBookPayment::query()
             ->with([
-                'employee:id,employee_id,pin,name_en,current_branch_id,designation_id',
+                'employee:id,employee_id,pin,name_en,current_branch_id,designation_id,department_id',
+                'employee.department:id,head_employee_id',
                 'employee.designation:id,name',
                 'employee.branch:id,name,regional_office_id,is_head_office,branch_head_designation_id,head_employee_id',
                 'employee.branch.regionalOffice:id,zone_id,regional_manager_employee_id',
@@ -261,7 +262,7 @@ class MovementLogBookPaymentController extends Controller
                 'entry_count' => $entries->count(),
                 'approval_scope' => $isHeadOffice ? 'head_office' : 'branch',
                 'submitter_tier' => $tier,
-                'needs_recommendation' => $this->workflow->needsRecommendation($tier),
+                'needs_recommendation' => $isHeadOffice || $this->workflow->needsRecommendation($tier),
                 'status' => 'pending',
                 'processed_by' => $user->id,
                 'processed_at' => now(),
@@ -402,6 +403,28 @@ class MovementLogBookPaymentController extends Controller
             return redirect()->back()
                 ->with('error', 'Could not delete log book payment: '.$e->getMessage());
         }
+    }
+
+    public function printRegister(MovementLogBookPayment $payment)
+    {
+        $user = Auth::user();
+        abort_unless($user->hasPermission('movements.view'), 403);
+        abort_unless($this->userCanViewPayment($user, $payment), 403);
+        abort_unless(in_array($payment->status, ['pending', 'recommended', 'approved'], true), 404);
+
+        $payment->load([
+            'employee:id,employee_id,pin,name_en,name_bn,current_branch_id,department_id,designation_id',
+            'employee.branch:id,name',
+            'employee.department:id,name',
+            'employee.designation:id,name',
+            'logBooks' => fn ($query) => $query->orderBy('date')->orderBy('start_time')->orderBy('id'),
+        ]);
+
+        return Inertia::render('movement/log-book/payment/register', [
+            'payment' => $payment,
+            'companyName' => config('payroll_reports.company_name', config('app.name')),
+            'companyAddress' => config('payroll_reports.company_address', ''),
+        ]);
     }
 
     public function voucher(MovementLogBookPayment $payment)

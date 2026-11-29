@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -39,11 +40,18 @@ class MovementLogBookPayment extends Model
         'billed_official_km' => 'decimal:2',
         'rate_per_km' => 'decimal:2',
         'total_amount' => 'decimal:2',
-        'needs_recommendation' => 'boolean',
         'processed_at' => 'datetime',
         'recommended_at' => 'datetime',
         'approved_at' => 'datetime',
     ];
+
+    protected function needsRecommendation(): Attribute
+    {
+        // Include existing Head Office payments and retain their recommendation on the voucher.
+        return Attribute::get(fn ($value): bool => (bool) $value
+            || ($this->isHeadOfficeScope()
+                && (in_array($this->status, ['pending', 'recommended'], true) || $this->recommended_at !== null)));
+    }
 
     public function employee(): BelongsTo
     {

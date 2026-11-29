@@ -155,7 +155,7 @@ export default function LogBookPaymentShow({ payment, canRecommend = false, canA
                             Back
                         </Link>
                     </Button>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         {(payment.status === 'pending' || payment.status === 'recommended' || payment.status === 'approved') && (
                             <Button
                                 variant="outline"
@@ -164,6 +164,14 @@ export default function LogBookPaymentShow({ payment, canRecommend = false, canA
                             >
                                 <Printer className="mr-1.5 h-4 w-4" />
                                 {payment.status === 'approved' ? 'Print Voucher' : payment.status === 'recommended' ? 'Print Recommended Voucher' : 'Print Pending Voucher'}
+                            </Button>
+                        )}
+                        {entries.length > 0 && payment.status !== 'rejected' && (
+                            <Button asChild variant="outline" size="sm">
+                                <a href={route('movement-log-book-payments.register', payment.id)} target="_blank" rel="noopener">
+                                    <Printer className="mr-1.5 h-4 w-4" />
+                                    Print Register
+                                </a>
                             </Button>
                         )}
                         {canRecommend && (

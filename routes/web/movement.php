@@ -115,6 +115,7 @@ use Inertia\Inertia;
         Route::post('/process', [MovementLogBookPaymentController::class, 'process'])->name('process');
         Route::get('/{payment}', [MovementLogBookPaymentController::class, 'show'])->name('show');
         Route::get('/{payment}/voucher', [MovementLogBookPaymentController::class, 'voucher'])->name('voucher');
+        Route::get('/{payment}/register', [MovementLogBookPaymentController::class, 'printRegister'])->name('register');
         Route::post('/{payment}/recommend', [MovementLogBookPaymentController::class, 'recommend'])->name('recommend');
         Route::post('/{payment}/approve', [MovementLogBookPaymentController::class, 'approve'])->name('approve');
         Route::post('/{payment}/reject', [MovementLogBookPaymentController::class, 'reject'])->name('reject');
