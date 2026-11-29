@@ -98,7 +98,7 @@ function leaveReportUser(array $permissions, array $attributes = []): User
     return User::factory()->create($attributes + ['role_id' => $role->id]);
 }
 
-test('summary and ledger reconcile across the selected days and stored balance years', function () {
+test('summary and ledger reconcile across the selected days and the usage filter', function () {
     $branch = Branch::query()->create(['name' => 'North Branch', 'branch_code' => 'LEAVE-N']);
     $department = Department::query()->create(['name' => 'Leave Report Department']);
     $project = Project::query()->create(['name' => 'Leave Report Project', 'code' => 'LEAVE-P']);
@@ -112,6 +112,8 @@ test('summary and ledger reconcile across the selected days and stored balance y
     $crossYear = leaveReportApplication($employee, $paid, '2025-12-29', '2025-12-29', 5);
     leaveReportApplication($employee, $unpaid, '2026-01-03', '2026-01-03', 1);
     leaveReportApplication($employee, $paid, '2026-01-04', '2026-01-04', 1, 'pending');
+    leaveReportApplication($zero, $paid, '2026-01-04', '2026-01-04', 1, 'pending');
+    leaveReportApplication($zero, $paid, '2026-01-06', '2026-01-06', 1);
     leaveReportApplication($former, $paid, '2026-01-05', '2026-01-08', 1);
     leaveReportApplication($other, $paid, '2025-12-31', '2025-12-31', 1);
     foreach ([[$employee, 2025, 12], [$employee, 2026, 7], [$zero, 2026, 0]] as [$person, $year, $remaining]) {
@@ -125,6 +127,8 @@ test('summary and ledger reconcile across the selected days and stored balance y
     $filters = ['start_date' => '2025-12-31', 'end_date' => '2026-01-05', 'branch_id' => $branch->id, 'department_id' => $department->id, 'project_id' => $project->id];
     $this->get(route('leave.applications.report', $filters))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('leave/applications/report')
+        ->where('filterOptions.branches.0.branch_code', 'LEAVE-N')->where('metadata.filterLabels.Branch', 'North Branch (LEAVE-N)')
+        ->where('filters.leave_usage', 'all')
         ->where('rows.total', 3)->where('rows.data.0.approved', 4)->where('rows.data.0.available', 7)
         ->where('rows.data.1.approved', 0)->where('rows.data.1.available', 0)
         ->where('rows.data.2.approved', 1)->where('rows.data.2.available', null)
@@ -134,13 +138,20 @@ test('summary and ledger reconcile across the selected days and stored balance y
     $ledgerFilters = $filters + ['ledger_employee_id' => $employee->id];
     $this->getJson(route('leave.applications.report.ledger', $ledgerFilters))->assertOk()
         ->assertJsonCount(4, 'dates')->assertJsonPath('dates.0.date', '2025-12-31')->assertJsonPath('dates.0.application_id', $crossYear->id)
-        ->assertJsonPath('dates.3.date', '2026-01-03')->assertJsonPath('totals.approved', 4)
-        ->assertJsonFragment(['year' => 2025, 'type' => $paid->name, 'paid' => true, 'allocated' => 20, 'used' => 1, 'available' => 12])
-        ->assertJsonFragment(['year' => 2026, 'type' => $paid->name, 'paid' => true, 'allocated' => 20, 'used' => 2, 'available' => 7]);
+        ->assertJsonPath('dates.1.date', '2026-01-01')->assertJsonPath('dates.2.date', '2026-01-02')->assertJsonPath('dates.3.date', '2026-01-03')
+        ->assertJsonPath('totals.approved', 4)->assertJsonPath('totals.available', 7)->assertJsonMissingPath('balances');
+
+    $usedFilters = $filters + ['leave_usage' => 'used'];
+    $this->get(route('leave.applications.report', $usedFilters))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('filters.leave_usage', 'used')->where('rows.total', 2)->where('rows.data.1.id', $former->id)->where('totals.approved', 5));
+    $this->get(route('leave.applications.report', $usedFilters + ['leave_type_id' => $unpaid->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('rows.total', 1)->where('rows.data.0.approved', 1)->where('rows.data.0.available', null));
+    $this->getJson(route('leave.applications.report.ledger', $usedFilters + ['ledger_employee_id' => $zero->id]))->assertNotFound();
 
     $this->get(route('leave.applications.report.print', $filters))->assertOk()->assertSee('Grand Total')->assertSee('Employee C')->assertDontSee('Different Posting');
-    $this->get(route('leave.applications.report.print', $ledgerFilters))->assertOk()->assertSee('Employee Leave Ledger')->assertSee('2025-12-31')->assertDontSee('Employee B');
-    $ledgerPdf = $this->get(route('leave.applications.report.pdf', $ledgerFilters))->assertOk();
+    $this->get(route('leave.applications.report.print', $usedFilters))->assertOk()->assertSee('Took approved leave')->assertDontSee('Employee B');
+    $this->get(route('leave.applications.report.print', $ledgerFilters))->assertOk()->assertSeeInOrder(['Approved Leave Dates', '2025-12-31', '2026-01-03', 'Total Approved Days'])->assertDontSee('Allocated Days');
+    $ledgerPdf = $this->get(route('leave.applications.report.pdf', $ledgerFilters + ['leave_usage' => 'used']))->assertOk();
     expect(preg_match_all('/\/Type \/Page\b/', $ledgerPdf->getContent()))->toBe(1);
     $this->getJson(route('leave.applications.report.ledger', array_replace($ledgerFilters, ['end_date' => '2025-12-30'])))->assertUnprocessable();
 });
@@ -161,18 +172,22 @@ test('print and downloads include employees beyond the preview page', function (
     $pdf = $this->get(route('leave.applications.report.pdf', $filters))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     expect($pdf->getContent())->toStartWith('%PDF-');
 
-    $excel = $this->get(route('leave.applications.report.excel', $filters))->assertOk()
-        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     $xlsx = tempnam(sys_get_temp_dir(), 'leave-report-');
-    file_put_contents($xlsx, $excel->getContent());
-    $zip = new ZipArchive;
-    expect($zip->open($xlsx))->toBeTrue();
     try {
-        expect($zip->getFromName('xl/workbook.xml'))->toContain('Summary', 'Leave Ledger');
-        expect($zip->getFromName('xl/sharedStrings.xml'))->toContain('00042', 'বাংলা কর্মী', 'Report Employee 26');
-        expect($zip->getFromName('xl/worksheets/sheet2.xml'))->toContain('<c r="G7"><v>1</v></c>');
+        foreach (['all', 'used'] as $usage) {
+            $excel = $this->get(route('leave.applications.report.excel', $filters + ['leave_usage' => $usage]))->assertOk()
+                ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            file_put_contents($xlsx, $excel->getContent());
+            $zip = new ZipArchive;
+            expect($zip->open($xlsx))->toBeTrue();
+            $strings = $zip->getFromName('xl/sharedStrings.xml');
+            expect($zip->getFromName('xl/workbook.xml'))->toContain('Summary', 'Leave Ledger');
+            expect($strings)->toContain('00042', 'বাংলা কর্মী');
+            expect(str_contains($strings, 'Report Employee 26'))->toBe($usage === 'all');
+            expect($zip->getFromName('xl/worksheets/sheet2.xml'))->toContain('<c r="G7"><v>1</v></c>');
+            $zip->close();
+        }
     } finally {
-        $zip->close();
         unlink($xlsx);
     }
 });

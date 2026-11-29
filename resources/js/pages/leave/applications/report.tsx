@@ -6,16 +6,17 @@ import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import Layout from '@/layouts/AdminLayout';
 import { parseFormDateValue, SERVER_DATE_FMT } from '@/lib/display-date';
+import type { PayrollBranchOption } from '@/lib/payroll-branches';
 import { Head, Link, router } from '@inertiajs/react';
 import { format } from 'date-fns';
 import { BarChart3, ChevronDown, ChevronRight, Download, FileSpreadsheet, Printer, Search } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 type Option = { id: number; name: string };
 type Employee = Option & { employee_code: string | null };
 type PostingFilter = 'branch_id' | 'project_id' | 'department_id';
 type IdFilter = PostingFilter | 'leave_type_id' | 'employee_id';
-type Filters = Record<IdFilter, number | null> & { start_date: string; end_date: string };
+type Filters = Record<IdFilter, number | null> & { start_date: string; end_date: string; leave_usage: 'all' | 'used' };
 type DraftFilters = Record<keyof Filters, string>;
 type Totals = { paid: number; unpaid: number; approved: number; available: number | null };
 type ReportRow = Employee &
@@ -28,14 +29,13 @@ type ReportRow = Employee &
         department: string | null;
     };
 type Ledger = {
-    balances: { year: number; type: string; paid: boolean; allocated: number | null; used: number; available: number | null }[];
     dates: { date: string; type: string; paid: boolean; days: number; application_id: number }[];
     totals: Totals;
 };
 type ExportUrls = { print: string; pdf: string | null; excel: string | null };
 type Props = {
     filters: Filters;
-    filterOptions: { branches: Option[]; projects: Option[]; departments: Option[]; leaveTypes: Option[] };
+    filterOptions: { branches: PayrollBranchOption[]; projects: Option[]; departments: Option[]; leaveTypes: Option[] };
     selectedEmployee: Employee | null;
     metadata: { companyName: string; companyAddress: string; period: string; balanceYear: number; filterLabels: Record<string, string> };
     rows: { data: ReportRow[]; from: number | null; to: number | null; total: number; prev_page_url: string | null; next_page_url: string | null };
@@ -82,12 +82,12 @@ function ExportActions({ urls, employeeId }: { urls: ExportUrls; employeeId?: nu
     );
 }
 
-function TotalCells({ totals }: { totals: Totals }) {
+function TotalCells({ totals, approvedButton }: { totals: Totals; approvedButton?: ReactNode }) {
     return (
         <>
             <td className={`${cell} text-right tabular-nums`}>{totals.paid}</td>
             <td className={`${cell} text-right tabular-nums`}>{totals.unpaid}</td>
-            <td className={`${cell} text-right font-semibold tabular-nums`}>{totals.approved}</td>
+            <td className={`${cell} text-right font-semibold tabular-nums`}>{approvedButton ?? totals.approved}</td>
             <td className={`${cell} text-right tabular-nums`}>{totals.available ?? 'Not allocated'}</td>
         </>
     );
@@ -136,38 +136,13 @@ function EmployeeLedger({ employeeId, url, exports }: { employeeId: number; url:
             </p>
         );
 
-    const { balances, dates, totals } = state.ledger;
+    const { dates, totals } = state.ledger;
     return (
         <div className="space-y-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">Leave Ledger</h3>
+                <h3 className="font-semibold">Approved Leave Dates</h3>
                 <ExportActions urls={exports} employeeId={employeeId} />
             </div>
-            {balances.length > 0 && (
-                <table className={table} aria-label="Leave balance by year and type">
-                    <thead className={heading}>
-                        <tr>
-                            {['Year', 'Leave Type', 'Pay Status', 'Allocated Days', 'Used in Selected Period', 'Available Paid Days'].map((label) => (
-                                <th key={label} scope="col" className={cell}>
-                                    {label}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {balances.map((balance) => (
-                            <tr key={`${balance.year}-${balance.type}`}>
-                                <td className={cell}>{balance.year}</td>
-                                <td className={cell}>{balance.type}</td>
-                                <td className={cell}>{balance.paid ? 'Paid' : 'Unpaid'}</td>
-                                <td className={`${cell} text-right`}>{balance.allocated ?? (balance.paid ? 'Not allocated' : '—')}</td>
-                                <td className={`${cell} text-right`}>{balance.used}</td>
-                                <td className={`${cell} text-right`}>{balance.available ?? (balance.paid ? 'Not allocated' : '—')}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
             {dates.length === 0 ? (
                 <p>No approved leave dates in this period.</p>
             ) : (
@@ -214,6 +189,7 @@ function ReportFilters({ filters, filterOptions, selectedEmployee, urls }: Props
         department_id: String(filters.department_id ?? ''),
         employee_id: String(filters.employee_id ?? ''),
         leave_type_id: String(filters.leave_type_id ?? ''),
+        leave_usage: filters.leave_usage,
     });
     const [employee, setEmployee] = useState(selectedEmployee);
     const [employees, setEmployees] = useState<Employee[]>([]);
@@ -284,7 +260,7 @@ function ReportFilters({ filters, filterOptions, selectedEmployee, urls }: Props
             { ...query, section: 'leave' },
             {
                 preserveScroll: true,
-            preserveState: 'errors',
+                preserveState: 'errors',
                 onStart: () => setProcessing(true),
                 onError: (validation) => setErrors(Object.values(validation)),
                 onFinish: () => setProcessing(false),
@@ -346,6 +322,15 @@ function ReportFilters({ filters, filterOptions, selectedEmployee, urls }: Props
                         onChange={(value) => setFilter('leave_type_id', value)}
                         items={optionItems(filterOptions.leaveTypes, 'All leave types')}
                     />
+                    <PayrollComboField
+                        label="Leave Usage"
+                        value={draft.leave_usage}
+                        onChange={(value) => setFilter('leave_usage', value || 'all')}
+                        items={[
+                            { value: 'all', label: 'All' },
+                            { value: 'used', label: 'Took approved leave' },
+                        ]}
+                    />
                 </div>
                 {errors.length > 0 && (
                     <div role="alert" className="mt-3 text-sm text-red-700">
@@ -370,6 +355,7 @@ function ReportFilters({ filters, filterOptions, selectedEmployee, urls }: Props
 
 function ReportPreview({ metadata, rows, branches, totals, urls }: Props) {
     const [expanded, setExpanded] = useState<number | null>(null);
+    const toggleLedger = (employeeId: number) => setExpanded((previous) => (previous === employeeId ? null : employeeId));
 
     return (
         <PayrollSectionCard title="Preview" description="A4 landscape for Print and PDF" className="mt-4">
@@ -449,7 +435,7 @@ function ReportPreview({ metadata, rows, branches, totals, urls }: Props) {
                                                 aria-expanded={expanded === row.id}
                                                 aria-controls={expanded === row.id ? `leave-ledger-${row.id}` : undefined}
                                                 className="inline-flex items-center gap-1 text-left font-semibold text-emerald-700 hover:underline"
-                                                onClick={() => setExpanded(expanded === row.id ? null : row.id)}
+                                                onClick={() => toggleLedger(row.id)}
                                             >
                                                 {expanded === row.id ? (
                                                     <ChevronDown className="size-3 shrink-0" />
@@ -463,7 +449,21 @@ function ReportPreview({ metadata, rows, branches, totals, urls }: Props) {
                                         <td className={cell}>{row.branch}</td>
                                         <td className={cell}>{row.project ?? '—'}</td>
                                         <td className={cell}>{row.department ?? '—'}</td>
-                                        <TotalCells totals={row} />
+                                        <TotalCells
+                                            totals={row}
+                                            approvedButton={
+                                                <button
+                                                    type="button"
+                                                    className="text-emerald-700 underline underline-offset-2"
+                                                    aria-label={`${row.approved} approved leave days for ${row.name}`}
+                                                    aria-expanded={expanded === row.id}
+                                                    aria-controls={expanded === row.id ? `leave-ledger-${row.id}` : undefined}
+                                                    onClick={() => toggleLedger(row.id)}
+                                                >
+                                                    {row.approved}
+                                                </button>
+                                            }
+                                        />
                                     </tr>
                                     {expanded === row.id && (
                                         <tr>

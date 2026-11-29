@@ -33,40 +33,21 @@
     @endif
 
     @include('payroll.reports.partials.header')
-    <p class="meta"><strong>{{ $period }}</strong> | Balance Year {{ $balanceYear }}</p>
+    <p class="meta"><strong>{{ $period }}</strong>@unless ($ledger) | Balance Year {{ $balanceYear }}@endunless</p>
     <p class="meta">
         @foreach ($filterLabels as $label => $value)
             @unless ($loop->first) | @endunless
             {{ $label }}: {{ $value }}
         @endforeach
     </p>
-    <p class="meta note">Available days reflect the stored leave balance for the listed year. Branch, project and department reflect current posting.</p>
+    @unless ($ledger)
+        <p class="meta note">Available days reflect the stored leave balance for the listed year. Branch, project and department reflect current posting.</p>
+    @endunless
 
     @if ($ledger)
         @php $employee = $ledger['employee']; @endphp
         <h2>{{ $employee['name'] }}{{ $employee['employee_code'] ? ' · '.$employee['employee_code'] : '' }}</h2>
         <p>{{ implode(' | ', array_filter([$employee['designation'], $employee['branch'], $employee['project'], $employee['department']])) }}</p>
-
-        @if ($ledger['balances'])
-            <table>
-                <thead>
-                    <tr><th>Year</th><th>Leave Type</th><th>Pay Status</th><th>Allocated Days</th><th>Used in Selected Period</th><th>Available Paid Days</th></tr>
-                </thead>
-                <tbody>
-                    @foreach ($ledger['balances'] as $balance)
-                        @php $missing = $balance['paid'] ? 'Not allocated' : '—'; @endphp
-                        <tr>
-                            <td>{{ $balance['year'] }}</td>
-                            <td>{{ $balance['type'] }}</td>
-                            <td>{{ $balance['paid'] ? 'Paid' : 'Unpaid' }}</td>
-                            <td class="number">{{ $balance['allocated'] ?? $missing }}</td>
-                            <td class="number">{{ $balance['used'] }}</td>
-                            <td class="number">{{ $balance['available'] ?? $missing }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
 
         <h2>Approved Leave Dates</h2>
         <table>

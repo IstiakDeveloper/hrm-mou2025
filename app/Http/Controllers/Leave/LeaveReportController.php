@@ -142,7 +142,7 @@ class LeaveReportController extends Controller
         ];
         $ids = $request->only([...array_keys(self::FILTER_LABELS), 'employee_id']);
         $ids = array_map(fn ($value) => $value === 'all' ? null : $value, $ids);
-        $data = Validator::make($dates + $ids, [
+        $data = Validator::make($dates + $ids + $request->only('leave_usage'), [
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
             'branch_id' => 'nullable|integer|min:1',
@@ -150,6 +150,7 @@ class LeaveReportController extends Controller
             'department_id' => 'nullable|integer|min:1',
             'leave_type_id' => 'nullable|integer|min:1',
             'employee_id' => 'nullable|integer|min:1',
+            'leave_usage' => 'nullable|in:all,used',
         ])->validate();
 
         $filters = array_intersect_key($data, $dates);
@@ -157,6 +158,7 @@ class LeaveReportController extends Controller
             $filters[$key] = isset($data[$key]) ? (int) $data[$key] : null;
         }
         $filters['employee_id'] = $ledgerEmployeeId ?? $filters['employee_id'];
+        $filters['leave_usage'] = $data['leave_usage'] ?? 'all';
 
         return $filters;
     }
@@ -167,8 +169,14 @@ class LeaveReportController extends Controller
         $end = CarbonImmutable::parse($filters['end_date']);
         $labels = [];
         foreach (self::FILTER_LABELS as $key => [$label, $optionsKey]) {
-            $labels[$label] = $filters[$key] ? ($options[$optionsKey]->firstWhere('id', $filters[$key])?->name ?? 'Unavailable') : 'All';
+            $option = $filters[$key] ? $options[$optionsKey]->firstWhere('id', $filters[$key]) : null;
+            $labels[$label] = $option?->name ?? ($filters[$key] ? 'Unavailable' : 'All');
+            $code = $key === 'branch_id' ? trim((string) $option?->branch_code) : '';
+            if ($code !== '') {
+                $labels[$label] .= ' ('.$code.')';
+            }
         }
+        $labels['Leave Usage'] = $filters['leave_usage'] === 'used' ? 'Took approved leave' : 'All';
         if ($filters['employee_id']) {
             $labels['Employee'] = $employee['name'] ?? 'Unavailable';
         }

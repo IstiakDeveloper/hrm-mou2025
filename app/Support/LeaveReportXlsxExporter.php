@@ -12,12 +12,13 @@ class LeaveReportXlsxExporter
         $workbook = SimpleXLSXGen::create()->setDefaultFont('Calibri')->setDefaultFontSize(11);
         $summary = $report['summary'];
         $ledger = $report['ledger'];
-        $header = self::header($report);
-        $summaryRows = [...$header, self::headings([
+        $summaryHeader = self::header($report, showBalanceYear: true);
+        $ledgerHeader = self::header($report, showBalanceYear: false);
+        $summaryRows = [...$summaryHeader, self::headings([
             'SL', 'Employee ID', 'Employee Name', 'Designation', 'Branch', 'Project', 'Department',
             'Paid Days', 'Unpaid Days', 'Total Approved Days', 'Available Paid Days ('.$report['balanceYear'].')',
         ])];
-        $ledgerRows = [...$header, self::headings(['Employee ID', 'Employee Name', 'Branch', 'Date', 'Leave Type', 'Pay Status', 'Days', 'Application Ref'])];
+        $ledgerRows = [...$ledgerHeader, self::headings(['Employee ID', 'Employee Name', 'Branch', 'Leave Date', 'Leave Type', 'Pay Status', 'Days', 'Application Ref'])];
 
         $employees = $summary['rows'] ?? [$ledger['employee'] + $ledger['totals'] + ['number' => 1]];
         $branch = null;
@@ -45,26 +46,17 @@ class LeaveReportXlsxExporter
         $summaryRows[] = [$summary ? '<b>Grand Total</b>' : '<b>Total</b>', '', '', '', '', '', '', ...self::totals($summary['totals'] ?? $ledger['totals'])];
 
         $lastDateRow = count($ledgerRows);
-        if ($lastDateRow === count($header) + 1) {
+        if ($lastDateRow === count($ledgerHeader) + 1) {
             $ledgerRows[] = ['No approved leave dates in this period.'];
         }
         if ($ledger) {
             $ledgerRows[] = ['<b>Total Approved Days</b>', '', '', '', '', '', $ledger['totals']['approved']];
-            $ledgerRows[] = [];
-            $ledgerRows[] = self::headings(['Year', 'Leave Type', 'Pay Status', 'Allocated Days', 'Used in Selected Period', 'Available Paid Days']);
-            foreach ($ledger['balances'] as $balance) {
-                $missing = $balance['paid'] ? 'Not allocated' : '—';
-                $ledgerRows[] = [
-                    $balance['year'], self::text($balance['type']), $balance['paid'] ? 'Paid' : 'Unpaid',
-                    $balance['allocated'] ?? $missing, $balance['used'], $balance['available'] ?? $missing,
-                ];
-            }
         }
 
-        self::addSheet($workbook, 'Summary', $summaryRows, [16, 17, 32, 25, 26, 25, 25, 13, 14, 22, 27], 'K', count($header));
-        self::addSheet($workbook, 'Leave Ledger', $ledgerRows, [17, 32, 27, 17, 25, 21, 13, 19], 'H', count($header));
-        if ($lastDateRow > count($header) + 1) {
-            $workbook->autoFilter('A'.(count($header) + 1).':H'.$lastDateRow);
+        self::addSheet($workbook, 'Summary', $summaryRows, [16, 17, 32, 25, 26, 25, 25, 13, 14, 22, 27], 'K', count($summaryHeader));
+        self::addSheet($workbook, 'Leave Ledger', $ledgerRows, [17, 32, 27, 17, 25, 21, 13, 19], 'H', count($ledgerHeader));
+        if ($lastDateRow > count($ledgerHeader) + 1) {
+            $workbook->autoFilter('A'.(count($ledgerHeader) + 1).':H'.$lastDateRow);
         }
 
         return response((string) $workbook, 200, [
@@ -73,7 +65,7 @@ class LeaveReportXlsxExporter
         ]);
     }
 
-    private static function header(array $report): array
+    private static function header(array $report, bool $showBalanceYear): array
     {
         $filters = [];
         foreach ($report['filterLabels'] as $label => $value) {
@@ -84,7 +76,7 @@ class LeaveReportXlsxExporter
             ['<b><center><raw>'.SimpleXLSXGen::esc($report['companyName']).'</raw></center></b>'],
             [self::text($report['companyAddress'])],
             ['<b><center>'.$report['title'].'</center></b>'],
-            [self::text($report['period'].' | Stored balance for '.$report['balanceYear'])],
+            [self::text($report['period'].($showBalanceYear ? ' | Stored balance for '.$report['balanceYear'] : ''))],
             [self::text(implode(' | ', $filters))],
         ];
     }

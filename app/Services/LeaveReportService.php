@@ -29,7 +29,8 @@ class LeaveReportService
         $employees = $this->visibleEmployees($user);
 
         return [
-            'branches' => Branch::query()->whereIn('id', (clone $employees)->select('current_branch_id'))->orderBy('name')->get(['id', 'name']),
+            'branches' => Branch::query()->whereIn('id', (clone $employees)->select('current_branch_id'))
+                ->orderBy('branch_code')->orderBy('name')->get(['id', 'name', 'branch_code']),
             'projects' => Project::query()->whereIn('id', (clone $employees)->select('project_id'))->orderBy('name')->get(['id', 'name']),
             'departments' => Department::query()->whereIn('id', (clone $employees)->select('department_id'))->orderBy('name')->get(['id', 'name']),
             'leaveTypes' => LeaveType::query()->orderBy('name')->get(['id', 'name']),
@@ -73,9 +74,6 @@ class LeaveReportService
             ->with([
                 'currentBranch:id,name', 'department:id,name', 'project:id,name', 'designation:id,name',
                 'leaveApplications' => fn ($query) => $this->filterApplications($query->getQuery(), $filters)->with('leaveType:id,name,is_paid')->orderBy('start_date')->orderBy('id'),
-                'leaveBalances' => fn ($query) => $query->where('year', $end->year)
-                    ->when($filters['leave_type_id'], fn ($query, $type) => $query->where('leave_type_id', $type))
-                    ->whereHas('leaveType', fn (Builder $query) => $query->where('is_paid', true)),
             ])
             ->orderBy(Branch::query()->select('name')->whereColumn('branches.id', 'employees.current_branch_id'))
             ->orderBy('current_branch_id')->orderBy('name_en')->orderBy('id')
@@ -83,9 +81,7 @@ class LeaveReportService
                 foreach ($employees as $employee) {
                     $period = $this->periodUsage($employee->leaveApplications, $start, $end, $includeLedger);
                     $usage = $period['totals'];
-                    if ($employee->leaveBalances->isNotEmpty()) {
-                        $usage['available'] = $employee->leaveBalances->sum('remaining_days');
-                    }
+                    $usage['available'] = $employee->available_paid_days;
 
                     $row = $this->employeeRow($employee) + $usage + ['number' => ++$rowCount];
                     $branch = $row['branch_key'];
@@ -119,36 +115,9 @@ class LeaveReportService
         $applications = $this->filterApplications(LeaveApplication::query()->where('employee_id', $employee->id), $filters)
             ->with('leaveType:id,name,is_paid')->orderBy('start_date')->orderBy('id')->get();
         $period = $this->periodUsage($applications, $start, $end, true);
-        $types = LeaveType::query()->when($filters['leave_type_id'], fn (Builder $query, $type) => $query->whereKey($type))
-            ->orderBy('name')->get(['id', 'name', 'is_paid']);
-        $balances = $employee->leaveBalances()->whereBetween('year', [$start->year, $end->year])->get()
-            ->keyBy(fn ($balance) => $balance->year.'-'.$balance->leave_type_id);
-        $usage = [];
-        foreach ($period['dates'] as $line) {
-            $key = substr($line['date'], 0, 4).'-'.$line['type_id'];
-            $usage[$key] = ($usage[$key] ?? 0) + $line['days'];
-        }
+        $period['totals']['available'] = $employee->available_paid_days;
 
-        $typeBalances = [];
-        for ($year = $start->year; $year <= $end->year; $year++) {
-            foreach ($types as $type) {
-                $key = $year.'-'.$type->id;
-                $balance = $balances->get($key);
-                $typeBalances[] = [
-                    'year' => $year,
-                    'type' => $type->name,
-                    'paid' => $type->is_paid,
-                    'allocated' => $type->is_paid ? $balance?->allocated_days : null,
-                    'used' => $usage[$key] ?? 0,
-                    'available' => $type->is_paid ? $balance?->remaining_days : null,
-                ];
-            }
-        }
-
-        $paidBalances = collect($typeBalances)->where('year', $end->year)->whereNotNull('available');
-        $period['totals']['available'] = $paidBalances->isEmpty() ? null : $paidBalances->sum('available');
-
-        return ['employee' => $this->employeeRow($employee), 'balances' => $typeBalances] + $period;
+        return ['employee' => $this->employeeRow($employee)] + $period;
     }
 
     private function visibleEmployees(User $user): Builder
@@ -181,13 +150,24 @@ class LeaveReportService
     {
         $query = $this->visibleEmployees($user);
         $this->filterPosting($query, $filters);
+        $inPeriod = fn (Builder $applications) => $this->filterApplications($applications, $filters);
+        $balanceYear = CarbonImmutable::parse($filters['end_date'])->year;
 
         return $query->select(['id', 'employee_id', 'pin', 'name_en', 'name_bn', 'current_branch_id', 'department_id', 'project_id', 'designation_id'])
+            ->withSum([
+                'leaveBalances as available_paid_days' => fn (Builder $balances) => $balances->where('year', $balanceYear)
+                    ->when($filters['leave_type_id'], fn (Builder $balances, $type) => $balances->where('leave_type_id', $type))
+                    ->whereHas('leaveType', fn (Builder $type) => $type->where('is_paid', true)),
+            ], 'remaining_days')
+            ->withCasts(['available_paid_days' => 'integer'])
             ->when($filters['employee_id'], fn (Builder $query, $id) => $query->whereKey($id))
-            ->where(function (Builder $query) use ($filters) {
-                $query->where(fn (Builder $active) => $active->whereIn('status', ['active', 'on_leave'])->employedAsOf($filters['end_date']))
-                    ->orWhereHas('leaveApplications', fn (Builder $applications) => $this->filterApplications($applications, $filters));
-            });
+            ->when(
+                $filters['leave_usage'] === 'used',
+                fn (Builder $query) => $query->whereHas('leaveApplications', $inPeriod),
+                fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $active) => $active->whereIn('status', ['active', 'on_leave'])->employedAsOf($filters['end_date']))
+                    ->orWhereHas('leaveApplications', $inPeriod)),
+            );
     }
 
     private function filterApplications(Builder $query, array $filters): Builder
@@ -225,7 +205,7 @@ class LeaveReportService
                 for ($date = $first; $date <= $last; $date = $date->addDay()) {
                     $dates[] = [
                         'date' => $date->toDateString(), 'type' => $application->leaveType->name,
-                        'type_id' => $application->leave_type_id, 'paid' => $paid, 'days' => 1,
+                        'paid' => $paid, 'days' => 1,
                         'application_id' => $application->id,
                     ];
                 }
