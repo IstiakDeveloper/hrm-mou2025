@@ -8,6 +8,8 @@ class BangladeshDate
 {
     public const TIMEZONE = 'Asia/Dhaka';
 
+    public const DISPLAY_FORMAT = 'd/m/Y';
+
     public static function now(): Carbon
     {
         return Carbon::now(self::TIMEZONE);

@@ -127,6 +127,7 @@ test('summary and ledger reconcile across the selected days and the usage filter
     $filters = ['start_date' => '2025-12-31', 'end_date' => '2026-01-05', 'branch_id' => $branch->id, 'department_id' => $department->id, 'project_id' => $project->id];
     $this->get(route('leave.applications.report', $filters))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('leave/applications/report')
+        ->where('metadata.period', '31/12/2025 – 05/01/2026')
         ->where('filterOptions.branches.0.branch_code', 'LEAVE-N')->where('metadata.filterLabels.Branch', 'North Branch (LEAVE-N)')
         ->where('filters.leave_usage', 'all')
         ->where('rows.total', 3)->where('rows.data.0.approved', 4)->where('rows.data.0.available', 7)
@@ -150,7 +151,9 @@ test('summary and ledger reconcile across the selected days and the usage filter
 
     $this->get(route('leave.applications.report.print', $filters))->assertOk()->assertSee('Grand Total')->assertSee('Employee C')->assertDontSee('Different Posting');
     $this->get(route('leave.applications.report.print', $usedFilters))->assertOk()->assertSee('Took approved leave')->assertDontSee('Employee B');
-    $this->get(route('leave.applications.report.print', $ledgerFilters))->assertOk()->assertSeeInOrder(['Approved Leave Dates', '2025-12-31', '2026-01-03', 'Total Approved Days'])->assertDontSee('Allocated Days');
+    $this->get(route('leave.applications.report.print', $ledgerFilters))->assertOk()
+        ->assertSeeInOrder(['31/12/2025 – 05/01/2026', 'Approved Leave Dates', '31/12/2025', '03/01/2026', 'Total Approved Days'])
+        ->assertDontSee('Allocated Days');
     $ledgerPdf = $this->get(route('leave.applications.report.pdf', $ledgerFilters + ['leave_usage' => 'used']))->assertOk();
     expect(preg_match_all('/\/Type \/Page\b/', $ledgerPdf->getContent()))->toBe(1);
     $this->getJson(route('leave.applications.report.ledger', array_replace($ledgerFilters, ['end_date' => '2025-12-30'])))->assertUnprocessable();
@@ -184,7 +187,10 @@ test('print and downloads include employees beyond the preview page', function (
             expect($zip->getFromName('xl/workbook.xml'))->toContain('Summary', 'Leave Ledger');
             expect($strings)->toContain('00042', 'বাংলা কর্মী');
             expect(str_contains($strings, 'Report Employee 26'))->toBe($usage === 'all');
-            expect($zip->getFromName('xl/worksheets/sheet2.xml'))->toContain('<c r="G7"><v>1</v></c>');
+            expect($strings)->toContain('01/06/2025 – 30/06/2025');
+            expect($zip->getFromName('xl/styles.xml'))->toContain('formatCode="dd/mm/yyyy"');
+            $ledgerSheet = $zip->getFromName('xl/worksheets/sheet2.xml');
+            expect($ledgerSheet)->toMatch('/<c r="D7" s="\d+"><v>45822<\/v><\/c>/')->toContain('<c r="G7"><v>1</v></c>');
             $zip->close();
         }
     } finally {

@@ -57,7 +57,7 @@
             <tbody>
                 @forelse ($ledger['dates'] as $date)
                     <tr>
-                        <td>{{ $date['date'] }}</td>
+                        <td>{{ \App\Support\BangladeshDate::parseStartOfDay($date['date'])->format(\App\Support\BangladeshDate::DISPLAY_FORMAT) }}</td>
                         <td>{{ $date['type'] }}</td>
                         <td>{{ $date['paid'] ? 'Paid' : 'Unpaid' }}</td>
                         <td class="number">{{ $date['days'] }}</td>

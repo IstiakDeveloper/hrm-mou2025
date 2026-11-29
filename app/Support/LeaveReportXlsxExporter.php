@@ -39,7 +39,7 @@ class LeaveReportXlsxExporter
             foreach ($dates as $date) {
                 $ledgerRows[] = [
                     self::text($employee['employee_code']), self::text($employee['name']), self::text($employee['branch']),
-                    $date['date'], self::text($date['type']), $date['paid'] ? 'Paid' : 'Unpaid', $date['days'], self::text('#'.$date['application_id']),
+                    self::dateCell($date['date']), self::text($date['type']), $date['paid'] ? 'Paid' : 'Unpaid', $date['days'], self::text('#'.$date['application_id']),
                 ];
             }
         }
@@ -94,6 +94,14 @@ class LeaveReportXlsxExporter
     private static function text(?string $value): string
     {
         return SimpleXLSXGen::raw($value ?? '');
+    }
+
+    private static function dateCell(string $date): string
+    {
+        [$year, $month, $day] = explode('-', $date);
+        $serial = SimpleXLSXGen::date2excel($year, $month, $day);
+
+        return $serial >= 1 ? '<style nf="dd/mm/yyyy">'.$serial.'</style>' : self::text($day.'/'.$month.'/'.$year);
     }
 
     private static function addSheet(SimpleXLSXGen $workbook, string $name, array $rows, array $widths, string $lastColumn, int $headingCount): void

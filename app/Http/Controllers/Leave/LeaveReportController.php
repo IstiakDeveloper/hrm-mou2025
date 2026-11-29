@@ -184,7 +184,7 @@ class LeaveReportController extends Controller
         return [
             'companyName' => (string) config('payroll_reports.company_name'),
             'companyAddress' => (string) config('payroll_reports.company_address'),
-            'period' => $start->format('d M Y').' – '.$end->format('d M Y'),
+            'period' => $start->format(BangladeshDate::DISPLAY_FORMAT).' – '.$end->format(BangladeshDate::DISPLAY_FORMAT),
             'balanceYear' => $end->year,
             'filterLabels' => $labels,
         ];

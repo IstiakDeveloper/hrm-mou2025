@@ -22,6 +22,21 @@ class LeaveType extends Model
         'carry_forward' => 'boolean',
     ];
 
+    public function appliesToGender(?string $gender): bool
+    {
+        $name = strtolower(trim((string) $this->name));
+        $gender = strtolower(trim((string) $gender));
+
+        if (str_contains($name, 'maternity')) {
+            return in_array($gender, ['female', 'f'], true);
+        }
+        if (str_contains($name, 'paternity')) {
+            return in_array($gender, ['male', 'm'], true);
+        }
+
+        return true;
+    }
+
     public function leaveBalances()
     {
         return $this->hasMany(LeaveBalance::class);

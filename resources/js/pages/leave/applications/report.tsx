@@ -5,7 +5,7 @@ import { PayrollReportDocumentHeader } from '@/components/payroll/PayrollReportD
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import Layout from '@/layouts/AdminLayout';
-import { parseFormDateValue, SERVER_DATE_FMT } from '@/lib/display-date';
+import { formatDisplayDate, parseFormDateValue, SERVER_DATE_FMT } from '@/lib/display-date';
 import type { PayrollBranchOption } from '@/lib/payroll-branches';
 import { Head, Link, router } from '@inertiajs/react';
 import { format } from 'date-fns';
@@ -159,7 +159,9 @@ function EmployeeLedger({ employeeId, url, exports }: { employeeId: number; url:
                     <tbody>
                         {dates.map((entry) => (
                             <tr key={`${entry.application_id}-${entry.date}`}>
-                                <td className={cell}>{entry.date}</td>
+                                <td className={cell}>
+                                    <time dateTime={entry.date}>{formatDisplayDate(entry.date)}</time>
+                                </td>
                                 <td className={cell}>{entry.type}</td>
                                 <td className={cell}>{entry.paid ? 'Paid' : 'Unpaid'}</td>
                                 <td className={`${cell} text-right`}>{entry.days}</td>

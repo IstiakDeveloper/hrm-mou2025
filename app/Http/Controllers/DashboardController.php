@@ -1458,7 +1458,7 @@ class DashboardController extends Controller
         $employeeRows = $employees->map(function (Employee $emp) use ($leaveTypes, $pendingByEmployee, $onLeaveTodayIds) {
             $balances = $emp->leaveBalances;
             $typeRows = $leaveTypes
-                ->filter(fn (LeaveType $lt) => $this->leaveTypeAppliesToEmployeeGender($lt, $emp->gender))
+                ->filter(fn (LeaveType $lt) => $lt->appliesToGender($emp->gender))
                 ->map(function (LeaveType $lt) use ($balances) {
                     $bal = $balances->firstWhere('leave_type_id', $lt->id);
                     $allocated = $bal ? (int) $bal->allocated_days : (int) ($lt->days_allowed ?? 0);
@@ -1519,23 +1519,6 @@ class DashboardController extends Controller
                 'balances' => route('leave.balances.index', ['section' => 'leave', 'branch_id' => $branchId, 'year' => $year]),
             ],
         ];
-    }
-
-    private function leaveTypeAppliesToEmployeeGender(LeaveType $type, mixed $gender): bool
-    {
-        $name = strtolower(trim((string) $type->name));
-        $g = strtolower(trim((string) $gender));
-        $isMale = in_array($g, ['male', 'm'], true);
-        $isFemale = in_array($g, ['female', 'f'], true);
-
-        if (str_contains($name, 'maternity')) {
-            return $isFemale;
-        }
-        if (str_contains($name, 'paternity')) {
-            return $isMale;
-        }
-
-        return true;
     }
 
     /**
