@@ -104,6 +104,18 @@ class MovementPenalty extends Model
         return $this->status === 'approved';
     }
 
+    public function scopeCreatedInDateRange(Builder $query, ?string $from, ?string $to): Builder
+    {
+        if ($from) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+        if ($to) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+
+        return $query;
+    }
+
     public function scopePaid(Builder $query): Builder
     {
         return $query->where('status', 'approved')->where(function (Builder $payment) {

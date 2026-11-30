@@ -453,12 +453,7 @@ class MovementPenaltyController extends Controller
         }
 
         // 3. Date Range Filter
-        if ($request->filled('start_date')) {
-            $baseQuery->whereDate('created_at', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $baseQuery->whereDate('created_at', '<=', $request->end_date);
-        }
+        $baseQuery->createdInDateRange($request->start_date, $request->end_date);
 
         // 4. Penalty Type Filter
         if ($request->filled('penalty_type') && $request->penalty_type !== 'all') {

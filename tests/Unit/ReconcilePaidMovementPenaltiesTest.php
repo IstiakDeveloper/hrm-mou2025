@@ -15,20 +15,21 @@ beforeEach(function () {
         $table->string('transaction_id')->nullable();
         $table->timestamp('payment_submitted_at')->nullable();
         $table->timestamp('approved_at')->nullable();
+        $table->timestamp('created_at');
     });
     $this->commandOptions = ['--from' => '01/10/2026', '--to' => '11/10/2026', '--amount' => '40.50'];
     $this->penalties = DB::table('movement_penalties');
     $this->insert = fn ($amount, $date, $fields = []) => $this->penalties->insertGetId([
-        'total_fine' => $amount, 'payment_submitted_at' => $date, ...$fields,
+        'total_fine' => $amount, 'created_at' => $date, 'payment_submitted_at' => $date, ...$fields,
     ]);
 });
 
 it('keeps an exact combination of whole payments within inclusive Bangladesh dates', function () {
     $insert = $this->insert;
     $remove = $insert('30.00', '2026-10-01 00:00:00');
-    $insert('20.25', '2026-10-11 23:59:59', ['payment_method' => null, 'sender_number' => 'example']);
-    $insert('20.25', null, ['approved_at' => '2026-10-10 00:00:00', 'payment_method' => '', 'transaction_id' => 'legacy']);
-    $insert('40.50', '2026-09-30 23:59:59', ['approved_at' => '2026-10-01 01:00:00']);
+    $insert('20.25', '2026-10-11 23:59:59', ['payment_submitted_at' => '2026-11-01 09:00:00', 'payment_method' => null, 'sender_number' => 'example']);
+    $insert('20.25', '2026-10-09 00:00:00', ['payment_submitted_at' => null, 'approved_at' => '2026-10-10 00:00:00', 'payment_method' => '', 'transaction_id' => 'legacy']);
+    $insert('40.50', '2026-09-30 23:59:59', ['payment_submitted_at' => '2026-10-01 01:00:00']);
     $insert('40.50', '2026-10-12 00:00:00');
     $insert('40.50', '2026-10-01 00:00:00', ['status' => 'pending_verification']);
     $insert('40.50', '2026-10-01 00:00:00', ['payment_method' => null]);
@@ -63,8 +64,8 @@ it('rejects invalid inputs before deletion', function (string $option, string $v
 it('accepts dates and a zero target interactively', function () {
     ($this->insert)('20.00', '2026-10-11 12:00:00');
     $this->artisan('movement:reconcile-paid')
-        ->expectsQuestion('First payment date (DD/MM/YYYY)', '11/10/2026')
-        ->expectsQuestion('Last payment date (DD/MM/YYYY)', '11/10/2026')
+        ->expectsQuestion('First penalty creation date (DD/MM/YYYY)', '11/10/2026')
+        ->expectsQuestion('Last penalty creation date (DD/MM/YYYY)', '11/10/2026')
         ->expectsQuestion('Paid amount to keep (BDT)', '0')->assertSuccessful();
     expect($this->penalties->count())->toBe(0);
 });

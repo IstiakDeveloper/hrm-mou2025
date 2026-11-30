@@ -21,12 +21,12 @@ class ReconcilePaidMovementPenalties extends Command
     private const KEEP_AMOUNT = null; // Taka, e.g. '1620.00'
 
     protected $signature = 'movement:reconcile-paid
-                            {--from= : First payment date (DD/MM/YYYY)}
-                            {--to= : Last payment date (DD/MM/YYYY)}
+                            {--from= : First penalty creation date (DD/MM/YYYY)}
+                            {--to= : Last penalty creation date (DD/MM/YYYY)}
                             {--amount= : Total paid amount to keep in taka}
                             {--dry-run : Preview the records that would be deleted}';
 
-    protected $description = 'Keep an exact total of paid movement penalties and delete the excess records in the payment date range';
+    protected $description = 'Keep an exact total of paid movement penalties created in the selected date range and delete the excess records';
 
     public function handle(): int
     {
@@ -35,7 +35,11 @@ class ReconcilePaidMovementPenalties extends Command
             'to' => $this->option('to') ?? self::TO_DATE,
             'amount' => $this->option('amount') ?? self::KEEP_AMOUNT,
         ];
-        $questions = ['from' => 'First payment date (DD/MM/YYYY)', 'to' => 'Last payment date (DD/MM/YYYY)', 'amount' => 'Paid amount to keep (BDT)'];
+        $questions = [
+            'from' => 'First penalty creation date (DD/MM/YYYY)',
+            'to' => 'Last penalty creation date (DD/MM/YYYY)',
+            'amount' => 'Paid amount to keep (BDT)',
+        ];
         foreach ($questions as $key => $question) {
             if ($inputs[$key] === null && $this->input->isInteractive()) {
                 $inputs[$key] = $this->ask($question);
@@ -54,19 +58,17 @@ class ReconcilePaidMovementPenalties extends Command
             return self::INVALID;
         }
 
-        $from = CarbonImmutable::createFromFormat('!'.BangladeshDate::DISPLAY_FORMAT, $inputs['from'], BangladeshDate::TIMEZONE);
-        $until = CarbonImmutable::createFromFormat('!'.BangladeshDate::DISPLAY_FORMAT, $inputs['to'], BangladeshDate::TIMEZONE)->addDay();
+        $from = CarbonImmutable::createFromFormat('!'.BangladeshDate::DISPLAY_FORMAT, $inputs['from'], BangladeshDate::TIMEZONE)->toDateString();
+        $to = CarbonImmutable::createFromFormat('!'.BangladeshDate::DISPLAY_FORMAT, $inputs['to'], BangladeshDate::TIMEZONE)->toDateString();
         $target = $this->toPaisa($inputs['amount']);
         $preview = (bool) $this->option('dry-run');
 
         try {
-            [$total, $count, $removedIds] = DB::transaction(function () use ($from, $until, $target, $preview) {
-                // Older payments can predate the payment submission timestamp column.
-                $paidDate = 'COALESCE(payment_submitted_at, approved_at)';
+            [$total, $count, $removedIds] = DB::transaction(function () use ($from, $to, $target, $preview) {
                 $query = MovementPenalty::query()->paid()
                     ->where('penalty_type', MovementPenalty::TYPE_MOVEMENT_OVERDUE)
-                    ->whereRaw("$paidDate >= ? AND $paidDate < ?", [$from, $until])
-                    ->orderByRaw($paidDate)->orderBy('id');
+                    ->createdInDateRange($from, $to)
+                    ->orderByRaw('COALESCE(payment_submitted_at, approved_at)')->orderBy('id');
                 $records = ($preview ? $query : $query->lockForUpdate())->get();
                 $amounts = [];
                 foreach ($records as $record) {
