@@ -41,13 +41,28 @@ class EnsureMovementFinePaid
             'logout',
         ];
 
-        if (in_array($request->route()?->getName(), $allowedRouteNames, true)) {
-            return $next($request);
-        }
+        $routeName = $request->route()?->getName();
 
-        if (MovementFineGate::blockingPenaltyId($user)) {
+        if (! in_array($routeName, $allowedRouteNames, true) && MovementFineGate::blockingPenaltyId($user)) {
             // Redirect to the movement fine payment page
             return redirect()->route('movement.penalty.payment');
+        }
+
+        // Post-unlock step: resolve absent day(s) via Present (In/Out), Leave, Movement, or Confirm Absent.
+        $resolutionAllowedRoutes = [
+            'movement.penalty.resolve',
+            'movement.penalty.resolve.submit',
+            'movement.penalty.payment',
+            'movement.penalty.status',
+            'leave.applications.create',
+            'leave.applications.store',
+            'movements.create',
+            'movements.store',
+            'logout',
+        ];
+
+        if (! in_array($routeName, $resolutionAllowedRoutes, true) && MovementFineGate::pendingResolutionPenaltyId($user)) {
+            return redirect()->route('movement.penalty.resolve');
         }
 
         return $next($request);

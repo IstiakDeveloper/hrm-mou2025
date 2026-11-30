@@ -25,6 +25,8 @@ import {
 interface MovementPenaltyProps {
     penalty: {
         id: number;
+        penalty_type?: 'movement_overdue' | 'attendance_absent' | string;
+        absent_date?: string | null;
         overdue_days: number;
         fine_per_day: number;
         total_fine: number;
@@ -47,6 +49,16 @@ interface MovementPenaltyProps {
             employee_id: string;
         };
     } | null;
+    activePenalties?: Array<{
+        id: number;
+        penalty_type?: 'movement_overdue' | 'attendance_absent' | string;
+        absent_date?: string | null;
+        overdue_days: number;
+        total_fine: number;
+        status: string;
+        movement?: { id: number; purpose: string } | null;
+    }>;
+    totalPayableAmount?: number;
     merchantNumbers: {
         bkash: string;
         nagad?: string;
@@ -54,7 +66,17 @@ interface MovementPenaltyProps {
     whatsappNumber?: string;
 }
 
-export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumber }: MovementPenaltyProps) {
+export default function PenaltyPayment({
+    penalty,
+    activePenalties = [],
+    totalPayableAmount,
+    merchantNumbers,
+    whatsappNumber,
+}: MovementPenaltyProps) {
+    const penaltiesList = activePenalties.length > 0 ? activePenalties : (penalty ? [penalty] : []);
+    const payableAmount = totalPayableAmount ?? penaltiesList.reduce((sum, item) => sum + Number(item.total_fine || 0), 0);
+    const totalDaysCount = penaltiesList.reduce((sum, item) => sum + Number(item.overdue_days || 1), 0);
+    const hasMultiplePenalties = penaltiesList.length > 1;
     const numberToCopy = merchantNumbers?.bkash || '01717893432';
     const whatsappDisplay = whatsappNumber || '01717893432';
     const cleanWaDigits = whatsappDisplay.replace(/\D/g, '');
@@ -70,6 +92,7 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
 
     const { data, setData, post, processing, errors } = useForm({
         penalty_id: penalty?.id || '',
+        penalty_ids: penaltiesList.map((item) => item.id),
         payment_method: 'bkash',
         sender_number: penalty?.sender_number || '',
         transaction_id: penalty?.transaction_id || '',
@@ -250,7 +273,7 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
 
     return (
         <div className="min-h-screen bg-zinc-50 text-zinc-900 flex flex-col justify-center items-center p-4 sm:p-6">
-            <Head title="মুভমেন্ট জরিমানা ও আনলক" />
+            <Head title={penalty.penalty_type === 'attendance_absent' ? 'অনুপস্থিতি জরিমানা ও আনলক' : 'মুভমেন্ট জরিমানা ও আনলক'} />
 
             <div className="w-full max-w-xl space-y-4">
                 {/* Header Banner */}
@@ -261,7 +284,13 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
                         </div>
                         <div>
                             <h1 className="text-base font-bold text-zinc-900">আইডি সাময়িক নিস্ক্রিয় রয়েছে</h1>
-                            <p className="text-xs text-zinc-500">রাত ১২:০০ টার মধ্যে মুভমেন্ট ক্লোজ না করায় জরিমানা (৳২০/দিন)।</p>
+                            <p className="text-xs text-zinc-500">
+                                {hasMultiplePenalties
+                                    ? `মোট ${penaltiesList.length}টি বকেয়া জরিমানা (৳${payableAmount.toFixed(0)}) পরিশোধ করলে আইডি আনলক হবে।`
+                                    : penalty.penalty_type === 'attendance_absent'
+                                      ? `কর্মদিবসে (${penalty.absent_date ? penalty.absent_date.slice(0, 10) : 'গতকাল'}) অনুপস্থিত থাকায় জরিমানা (৳৩০)।`
+                                      : 'রাত ১২:০০ টার মধ্যে মুভমেন্ট ক্লোজ না করায় জরিমানা (৳২০/দিন)।'}
+                            </p>
                         </div>
                     </div>
 
@@ -361,7 +390,7 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
                     <Card className="bg-white border-zinc-200 shadow-sm text-zinc-900 overflow-hidden">
                         <div className="bg-zinc-100 border-b border-zinc-200 px-5 py-2.5 flex items-center justify-between text-xs font-semibold">
                             <span className="text-pink-700 font-bold">বিকাশ পেমেন্ট নম্বর জমা ও আনলক আবেদন</span>
-                            <span className="text-zinc-500 text-[11px]">জরিমানা: ৳{Number(penalty.total_fine).toFixed(2)}</span>
+                            <span className="text-zinc-500 text-[11px]">জরিমানা: ৳{payableAmount.toFixed(2)}</span>
                         </div>
 
                         <CardContent className="p-5 space-y-4">
@@ -369,9 +398,29 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
                                 {/* Fine Summary & Merchant Copy Box */}
                                 <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-3.5 space-y-3">
                                     <div className="flex items-center justify-between text-xs border-b border-zinc-200 pb-2">
-                                        <span className="text-zinc-600 font-semibold">মোট জরিমানা (বিলম্ব: {penalty.overdue_days} দিন):</span>
-                                        <span className="text-lg font-black text-rose-600">৳ {Number(penalty.total_fine).toFixed(2)}</span>
+                                        <span className="text-zinc-600 font-semibold">
+                                            মোট জরিমানা ({penaltiesList.length}টি এন্ট্রি · {totalDaysCount} দিন):
+                                        </span>
+                                        <span className="text-lg font-black text-rose-600">৳ {payableAmount.toFixed(2)}</span>
                                     </div>
+
+                                    {hasMultiplePenalties && (
+                                        <div className="bg-white border border-zinc-200 rounded-lg p-2.5 space-y-1.5 text-[11px]">
+                                            <p className="font-bold text-zinc-700">বকেয়া জরিমানার তালিকা:</p>
+                                            <div className="max-h-32 overflow-y-auto divide-y divide-zinc-100">
+                                                {penaltiesList.map((item) => (
+                                                    <div key={item.id} className="py-1 flex items-center justify-between gap-2">
+                                                        <span className="text-zinc-700">
+                                                            {item.penalty_type === 'attendance_absent'
+                                                                ? `অনুপস্থিত (${item.absent_date ? item.absent_date.slice(0, 10) : '-'})`
+                                                                : `মুভমেন্ট #${item.movement?.id ?? item.id} (${item.overdue_days} দিন)`}
+                                                        </span>
+                                                        <span className="font-bold text-rose-600">৳{Number(item.total_fine).toFixed(2)}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
 
                                     {/* Merchant bKash Payment Box */}
                                     <div className="space-y-2 bg-pink-50/70 border border-pink-200 rounded-xl p-3.5">
@@ -396,7 +445,7 @@ export default function PenaltyPayment({ penalty, merchantNumbers, whatsappNumbe
                                                 * বিকাশ অ্যাপে গিয়ে <strong>"Payment" (পেমেন্ট)</strong> অপশন সিলেক্ট করুন।
                                             </p>
                                             <p>
-                                                * মার্চেন্ট নম্বর হিসেবে <strong className="text-pink-950 font-bold">{numberToCopy}</strong> দিন এবং <strong>৳{Number(penalty.total_fine).toFixed(2)}</strong> পেমেন্ট করুন।
+                                                * মার্চেন্ট নম্বর হিসেবে <strong className="text-pink-950 font-bold">{numberToCopy}</strong> দিন এবং <strong>৳{payableAmount.toFixed(2)}</strong> পেমেন্ট করুন।
                                             </p>
                                             <p className="text-rose-700 font-black">
                                                 * সতর্কবার্তা: কোনো অবস্থাতেই সেন্ড মানি (Send Money) করবেন না।

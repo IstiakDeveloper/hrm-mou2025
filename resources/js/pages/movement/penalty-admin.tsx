@@ -62,6 +62,8 @@ import {
 
 interface PenaltyRecord {
     id: number;
+    penalty_type?: 'movement_overdue' | 'attendance_absent' | string;
+    absent_date?: string | null;
     overdue_days: number;
     fine_per_day: number;
     total_fine: number;
@@ -130,6 +132,8 @@ interface Props {
         rejected_count: number;
         total_count: number;
         total_fine_amount: number;
+        movement_overdue_count?: number;
+        attendance_absent_count?: number;
     };
     paidStats?: {
         count: number;
@@ -144,6 +148,7 @@ interface Props {
     tab: string;
     filters: {
         status?: string;
+        penalty_type?: string;
         search?: string;
         branch_id?: string;
         start_date?: string;
@@ -171,6 +176,7 @@ export default function PenaltyAdmin({
     const [activeTab, setActiveTab] = useState<string>(filters.tab || (stats.pending_count > 0 ? 'pending' : 'all'));
     const [search, setSearch] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+    const [penaltyTypeFilter, setPenaltyTypeFilter] = useState(filters.penalty_type || 'all');
     const [branchFilter, setBranchFilter] = useState(filters.branch_id || 'all');
     const [startDate, setStartDate] = useState(filters.start_date || '');
     const [endDate, setEndDate] = useState(filters.end_date || '');
@@ -340,17 +346,19 @@ export default function PenaltyAdmin({
         return 'Unknown';
     };
 
-    const handleFilter = (tabName = activeTab, perPageValue = perPage) => {
+    const handleFilter = (tabName = activeTab, perPageValue = perPage, nextType?: string) => {
         const targetTab = statusFilter !== 'all' && tabName !== 'all' ? 'all' : tabName;
         if (targetTab !== activeTab) {
             setActiveTab(targetTab);
         }
+        const effectiveType = nextType ?? penaltyTypeFilter;
         router.get(
             route('movement-penalties.index'),
             {
                 tab: targetTab,
                 search: search || undefined,
                 status: statusFilter === 'all' ? undefined : statusFilter,
+                penalty_type: effectiveType === 'all' ? undefined : effectiveType,
                 branch_id: branchFilter === 'all' ? undefined : branchFilter,
                 start_date: startDate || undefined,
                 end_date: endDate || undefined,
@@ -363,6 +371,7 @@ export default function PenaltyAdmin({
     const handleResetFilters = () => {
         setSearch('');
         setStatusFilter('all');
+        setPenaltyTypeFilter('all');
         setBranchFilter('all');
         setStartDate('');
         setEndDate('');
@@ -615,9 +624,22 @@ export default function PenaltyAdmin({
         currentActionableRecords.length > 0 &&
         currentActionableRecords.every((r) => selectedIds.includes(r.id));
 
+    const isAbsentPenalty = (item: PenaltyRecord) => item.penalty_type === 'attendance_absent';
+
+    const renderPenaltyTypeBadge = (item: PenaltyRecord) =>
+        isAbsentPenalty(item) ? (
+            <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-semibold mb-1">
+                Attendance Absent (৳30)
+            </Badge>
+        ) : (
+            <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200 text-[10px] font-semibold mb-1">
+                Movement Overdue
+            </Badge>
+        );
+
     return (
         <Layout>
-            <Head title="Movement Penalties Verification" />
+            <Head title="Penalties Administration (Movement & Absent)" />
 
             {/* PRINT STYLES */}
             <style>{`
@@ -688,25 +710,48 @@ export default function PenaltyAdmin({
                         </div>
                         <div>
                             <h1 className="text-base sm:text-xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
-                                Overdue Movement Penalties & Fine Verification
+                                Penalties Administration (Movement &amp; Attendance Absent)
                             </h1>
                             <p className="text-xs text-zinc-500 mt-1 max-w-xl">
-                                Verify employee fine payments (Cash/bKash/Nagad), approve direct payments, process fine waivers, and manage account unlocks individually or in bulk.
+                                Verify employee fine payments (Movement Overdue ৳20/day &amp; Attendance Absent ৳30), approve direct payments, process fine waivers, and manage account unlocks.
                             </p>
                         </div>
                     </div>
 
-                    {/* <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <div className="flex items-center gap-1.5 bg-white border border-zinc-200 rounded-xl p-1">
+                            {[
+                                { value: 'all', label: `All (${stats.total_count})` },
+                                { value: 'movement_overdue', label: `Movement (${stats.movement_overdue_count ?? 0})` },
+                                { value: 'attendance_absent', label: `Absent (${stats.attendance_absent_count ?? 0})` },
+                            ].map((opt) => (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                        setPenaltyTypeFilter(opt.value);
+                                        handleFilter(activeTab, perPage, opt.value);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                                        penaltyTypeFilter === opt.value
+                                            ? 'bg-zinc-900 text-white'
+                                            : 'text-zinc-600 hover:bg-zinc-100'
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
                         <Button
                             size="sm"
                             onClick={handleSyncPenalties}
                             disabled={isSyncing}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold h-9 px-4 shadow-sm w-full sm:w-auto rounded-xl transition-all"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold h-9 px-4 shadow-sm rounded-xl transition-all"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                            {isSyncing ? 'Syncing Penalties...' : 'Sync Overdue Penalties'}
+                            {isSyncing ? 'Syncing...' : 'Sync Penalties'}
                         </Button>
-                    </div> */}
+                    </div>
                 </div>
 
                 {/* 2. STATS KPI CARDS */}
@@ -852,6 +897,21 @@ export default function PenaltyAdmin({
                                             <SelectItem value="pending_verification">Pending Verification</SelectItem>
                                             <SelectItem value="approved">Approved & Unlocked</SelectItem>
                                             <SelectItem value="rejected">Rejected</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Penalty Type */}
+                                <div className="space-y-1">
+                                    <Label className="text-[11px] font-semibold text-zinc-600">Penalty Type</Label>
+                                    <Select value={penaltyTypeFilter} onValueChange={(val) => setPenaltyTypeFilter(val)}>
+                                        <SelectTrigger className="bg-white border-zinc-200 text-zinc-900 h-9 text-xs rounded-lg">
+                                            <SelectValue placeholder="All Types" />
+                                        </SelectTrigger>
+                                        <SelectContent className="bg-white border-zinc-200">
+                                            <SelectItem value="all">All Types</SelectItem>
+                                            <SelectItem value="movement_overdue">Movement Overdue (৳20/day)</SelectItem>
+                                            <SelectItem value="attendance_absent">Attendance Absent (৳30)</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -1105,7 +1165,10 @@ export default function PenaltyAdmin({
 
                                                     <div className="bg-zinc-50 p-2.5 rounded-xl space-y-1 text-[11px] border border-zinc-100">
                                                         <span className="font-semibold text-zinc-900 block">
-                                                            Movement #{item.movement?.id}: {item.movement?.purpose || 'N/A'}
+                                                            {renderPenaltyTypeBadge(item)}
+                                                            {isAbsentPenalty(item)
+                                                                ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                : `Movement #${item.movement?.id}: ${item.movement?.purpose || 'N/A'}`}
                                                         </span>
                                                         <span className="text-zinc-500 block">Start: {formatDateTime(item.movement?.from_datetime)}</span>
                                                         <span className="text-amber-700 font-medium block">
@@ -1206,7 +1269,12 @@ export default function PenaltyAdmin({
                                                             </TableCell>
                                                             <TableCell className="text-zinc-700 text-xs">
                                                                 <p className="font-semibold text-zinc-900">
-                                                                    #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                    {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                                 </p>
                                                                 <p className="text-[11px] text-zinc-500 mt-0.5">
                                                                     Start: {formatDateTime(item.movement?.from_datetime)}
@@ -1316,7 +1384,10 @@ export default function PenaltyAdmin({
 
                                                     <div className="bg-zinc-50 p-2.5 rounded-xl space-y-1 text-[11px] border border-zinc-100">
                                                         <p className="font-semibold text-zinc-900">
-                                                            Movement #{item.movement?.id}: {item.movement?.purpose || 'N/A'}
+                                                            {renderPenaltyTypeBadge(item)}
+                                                            {isAbsentPenalty(item)
+                                                                ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                : `Movement #${item.movement?.id}: ${item.movement?.purpose || 'N/A'}`}
                                                         </p>
                                                         <p className="text-zinc-500">Start: {formatDateTime(item.movement?.from_datetime)}</p>
                                                     </div>
@@ -1397,7 +1468,12 @@ export default function PenaltyAdmin({
                                                             </TableCell>
                                                             <TableCell className="text-zinc-700 text-xs">
                                                                 <p className="font-semibold text-zinc-900">
-                                                                    #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                    {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                                 </p>
                                                                 <p className="text-[11px] text-zinc-500 mt-0.5">
                                                                     Start: {formatDateTime(item.movement?.from_datetime)}
@@ -1513,7 +1589,10 @@ export default function PenaltyAdmin({
 
                                                 <div className="bg-zinc-50 p-2 rounded-lg text-[11px] space-y-0.5">
                                                     <p className="font-semibold text-zinc-900">
-                                                        Movement #{item.movement?.id}: {item.movement?.purpose || 'N/A'}
+                                                        {renderPenaltyTypeBadge(item)}
+                                                            {isAbsentPenalty(item)
+                                                                ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                : `Movement #${item.movement?.id}: ${item.movement?.purpose || 'N/A'}`}
                                                     </p>
                                                     <p className="text-zinc-500">Return: {formatDateTime(item.movement?.actual_return_datetime)}</p>
                                                 </div>
@@ -1562,7 +1641,12 @@ export default function PenaltyAdmin({
                                                         </TableCell>
                                                         <TableCell className="text-zinc-700 text-xs">
                                                             <p className="font-semibold text-zinc-900">
-                                                                #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                             </p>
                                                             <p className="text-[11px] text-zinc-500">
                                                                 Start: {formatDateTime(item.movement?.from_datetime)}
@@ -1663,7 +1747,10 @@ export default function PenaltyAdmin({
 
                                                 <div className="bg-zinc-50 p-2 rounded-lg text-[11px] space-y-0.5">
                                                     <p className="font-semibold text-zinc-900">
-                                                        Movement #{item.movement?.id}: {item.movement?.purpose || 'N/A'}
+                                                        {renderPenaltyTypeBadge(item)}
+                                                            {isAbsentPenalty(item)
+                                                                ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                : `Movement #${item.movement?.id}: ${item.movement?.purpose || 'N/A'}`}
                                                     </p>
                                                     <p className="text-zinc-500">Start: {formatDateTime(item.movement?.from_datetime)}</p>
                                                 </div>
@@ -1709,7 +1796,12 @@ export default function PenaltyAdmin({
                                                         </TableCell>
                                                         <TableCell className="text-zinc-700 text-xs">
                                                             <p className="font-semibold text-zinc-900">
-                                                                #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                             </p>
                                                         </TableCell>
                                                         <TableCell className="text-zinc-900">
@@ -1860,7 +1952,12 @@ export default function PenaltyAdmin({
                                                             </TableCell>
                                                             <TableCell className="text-zinc-700 text-xs">
                                                                 <p className="font-semibold text-zinc-900">
-                                                                    #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                    {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                                 </p>
                                                                 <p className="text-[11px] text-zinc-500 mt-0.5">
                                                                     Start: {formatDateTime(item.movement?.from_datetime)}
@@ -1955,7 +2052,10 @@ export default function PenaltyAdmin({
 
                                                     <div className="bg-zinc-50 p-2.5 rounded-xl space-y-1 text-[11px] border border-zinc-100">
                                                         <p className="font-semibold text-zinc-900">
-                                                            Movement #{item.movement?.id}: {item.movement?.purpose || 'N/A'}
+                                                            {renderPenaltyTypeBadge(item)}
+                                                            {isAbsentPenalty(item)
+                                                                ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                : `Movement #${item.movement?.id}: ${item.movement?.purpose || 'N/A'}`}
                                                         </p>
                                                         <p className="text-zinc-500">Start: {formatDateTime(item.movement?.from_datetime)}</p>
                                                         {item.movement?.actual_return_datetime && (
@@ -2080,7 +2180,12 @@ export default function PenaltyAdmin({
                                                             </TableCell>
                                                             <TableCell className="text-zinc-700 text-xs">
                                                                 <p className="font-semibold text-zinc-900">
-                                                                    #{item.movement?.id} - {item.movement?.purpose || 'N/A'}
+                                                                    {renderPenaltyTypeBadge(item)}
+                                                                    <span className="block">
+                                                                        {isAbsentPenalty(item)
+                                                                            ? `Absent Date: ${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'}`
+                                                                            : `#${item.movement?.id} - ${item.movement?.purpose || 'N/A'}`}
+                                                                    </span>
                                                                 </p>
                                                                 <p className="text-zinc-500 text-[11px]">Start: {formatDateTime(item.movement?.from_datetime)}</p>
                                                                 {item.movement?.actual_return_datetime && (
@@ -2250,7 +2355,7 @@ export default function PenaltyAdmin({
                                         {item.employee?.branch?.name || 'Main Office'}
                                     </td>
                                     <td className="p-1 border border-gray-300 text-center font-mono font-medium">
-                                        #{item.movement?.id || (item as any).movement_id || 'N/A'}
+                                        {isAbsentPenalty(item) ? `Absent (${item.absent_date ? item.absent_date.slice(0, 10) : 'N/A'})` : `#${item.movement?.id || (item as any).movement_id || 'N/A'}`}
                                     </td>
                                     <td className="p-1 border border-gray-300 whitespace-nowrap">{item.overdue_days} Day(s)</td>
                                     <td className="p-1 border border-gray-300 font-mono font-bold whitespace-nowrap">

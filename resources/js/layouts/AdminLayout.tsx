@@ -654,7 +654,6 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     { title: 'Movements', path: '/movements', permission: 'movements.view' },
                     { title: 'Log Book Register', path: '/movement-log-books', permission: 'movements.view' },
                     { title: 'Log Book Payment', path: '/movement-log-book-payments', permission: 'movements.view' },
-                    { title: 'Movement Penalties', path: '/movement-penalties', anyPermissions: ['admin.access', 'movements.approve', 'movements.view'] },
                 ],
             },
             {
@@ -906,7 +905,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     },
                     { title: 'Notices', path: withSectionParam('/admin/notices', 'administration'), permission: 'admin.access' },
                     { title: 'Send notice', path: withSectionParam('/admin/notices/create', 'administration'), permission: 'admin.access' },
-                    { title: 'Movement Penalties', path: '/movement-penalties', anyPermissions: ['admin.access', 'movements.approve', 'movements.view'] },
+                    { title: 'Penalties (Movement & Absent)', path: withSectionParam('/movement-penalties', 'administration'), anyPermissions: ['admin.access', 'movements.approve', 'movements.view'] },
                 ],
             },
             {

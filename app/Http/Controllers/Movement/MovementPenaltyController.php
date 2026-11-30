@@ -10,6 +10,7 @@ use App\Models\Movement;
 use App\Models\MovementLogBook;
 use App\Models\MovementPenalty;
 use App\Models\User;
+use App\Services\AbsentPenaltySyncService;
 use App\Services\MovementPenaltySyncService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class MovementPenaltyController extends Controller
     {
         $user = Auth::user();
 
-        $penalty = MovementPenalty::with(['movement', 'employee.branch'])
+        $activePenalties = MovementPenalty::with(['movement', 'employee.branch'])
             ->where(function ($query) use ($user) {
                 $query->where('user_id', $user->id);
                 if ($user->employee_id) {
@@ -38,17 +39,27 @@ class MovementPenaltyController extends Controller
                 }
             })
             ->whereIn('status', ['unpaid', 'pending_verification', 'rejected'])
-            ->latest()
-            ->first();
+            ->orderByDesc('id')
+            ->get();
 
-        // If penalty is pending verification and auto-approval timer passed, execute approval
-        if ($penalty && $penalty->status === 'pending_verification' && config('services.payment.auto_approve', false)) {
-            $targetTimestamp = Cache::get("movement_penalty:auto_approve_at:{$penalty->id}");
-            if ($targetTimestamp && now()->timestamp >= $targetTimestamp) {
-                $this->performSilentApproval($penalty);
-                $penalty = null;
-            }
+        // If any penalty is pending verification and auto-approval timer passed, execute approval
+        if (config('services.payment.auto_approve', false)) {
+            $activePenalties = $activePenalties->filter(function (MovementPenalty $item) {
+                if ($item->status !== 'pending_verification') {
+                    return true;
+                }
+                $targetTimestamp = Cache::get("movement_penalty:auto_approve_at:{$item->id}");
+                if ($targetTimestamp && now()->timestamp >= $targetTimestamp) {
+                    $this->performSilentApproval($item);
+
+                    return false;
+                }
+
+                return true;
+            })->values();
         }
+
+        $penalty = $activePenalties->first();
 
         // If no active penalty found, redirect to dashboard/home
         if (! $penalty && ! $user->isSuperAdmin()) {
@@ -57,6 +68,8 @@ class MovementPenaltyController extends Controller
 
         return Inertia::render('movement/penalty-payment', [
             'penalty' => $penalty,
+            'activePenalties' => $activePenalties,
+            'totalPayableAmount' => (float) $activePenalties->sum('total_fine'),
             'merchantNumbers' => [
                 'bkash' => config('services.payment.bkash_number', '01334766432'),
                 'nagad' => config('services.payment.nagad_number', '01717893432'),
@@ -77,6 +90,8 @@ class MovementPenaltyController extends Controller
 
         $validated = $request->validate([
             'penalty_id' => 'required|exists:movement_penalties,id',
+            'penalty_ids' => 'nullable|array',
+            'penalty_ids.*' => 'integer|exists:movement_penalties,id',
             'payment_method' => 'required|in:bkash,nagad',
             'clean_sender_number' => ['required', 'string', 'regex:/^01[3-9]\d{8}$/'],
             'transaction_id' => 'nullable|string|max:30',
@@ -93,33 +108,50 @@ class MovementPenaltyController extends Controller
 
         $user = Auth::user();
 
-        $penalty = MovementPenalty::with(['movement.employee.branch'])
-            ->where('id', $validated['penalty_id'])
+        $targetIds = ! empty($validated['penalty_ids'])
+            ? array_values(array_unique(array_map('intval', $validated['penalty_ids'])))
+            : [(int) $validated['penalty_id']];
+
+        $penalties = MovementPenalty::with(['movement.employee.branch'])
+            ->whereIn('id', $targetIds)
             ->where(function ($query) use ($user) {
                 $query->where('user_id', $user->id);
                 if ($user->employee_id) {
                     $query->orWhere('employee_id', $user->employee_id);
                 }
             })
-            ->firstOrFail();
+            ->whereIn('status', ['unpaid', 'pending_verification', 'rejected'])
+            ->get();
 
-        // Update Penalty Record to pending_verification
-        $penalty->update([
-            'payment_method' => $validated['payment_method'],
-            'sender_number' => $senderNumber,
-            'transaction_id' => strtoupper(trim($validated['transaction_id'] ?? '')),
-            'payment_submitted_at' => now(),
-            'status' => 'pending_verification',
-        ]);
+        if ($penalties->isEmpty()) {
+            abort(404);
+        }
+
+        $submittedAt = now();
+        $txId = strtoupper(trim($validated['transaction_id'] ?? ''));
+
+        DB::transaction(function () use ($penalties, $validated, $senderNumber, $txId, $submittedAt) {
+            foreach ($penalties as $item) {
+                $item->update([
+                    'payment_method' => $validated['payment_method'],
+                    'sender_number' => $senderNumber,
+                    'transaction_id' => $txId,
+                    'payment_submitted_at' => $submittedAt,
+                    'status' => 'pending_verification',
+                ]);
+            }
+        });
 
         // Auto Approve Scheduling: random delay within 30 seconds
         if (config('services.payment.auto_approve', false)) {
             $minSec = max(5, (int) config('services.payment.auto_approve_min_seconds', 8));
             $maxSec = max($minSec + 2, (int) config('services.payment.auto_approve_max_seconds', 28));
             $delay = rand($minSec, $maxSec);
-
             $targetTimestamp = now()->addSeconds($delay)->timestamp;
-            Cache::put("movement_penalty:auto_approve_at:{$penalty->id}", $targetTimestamp, now()->addMinutes(15));
+
+            foreach ($penalties as $item) {
+                Cache::put("movement_penalty:auto_approve_at:{$item->id}", $targetTimestamp, now()->addMinutes(15));
+            }
         }
 
         return redirect()->back()->with('success', 'আপনার জরিমানা পেমেন্ট তথ্য জমা নেওয়া হয়েছে। এডমিন ভেরিফাই করে আপনার আইডি আনলক করবেন।');
@@ -136,7 +168,7 @@ class MovementPenaltyController extends Controller
             return response()->json(['status' => 'unauthenticated', 'active' => false], 401);
         }
 
-        $activePenalty = MovementPenalty::query()
+        $activePenalties = MovementPenalty::query()
             ->where(function ($query) use ($user) {
                 $query->where('user_id', $user->id);
                 if ($user->employee_id) {
@@ -144,26 +176,36 @@ class MovementPenaltyController extends Controller
                 }
             })
             ->whereIn('status', ['unpaid', 'pending_verification', 'rejected'])
-            ->latest()
-            ->first();
+            ->orderByDesc('id')
+            ->get();
 
         // Auto approve check when enabled
-        if ($activePenalty && $activePenalty->status === 'pending_verification' && config('services.payment.auto_approve', false)) {
-            $cacheKey = "movement_penalty:auto_approve_at:{$activePenalty->id}";
-            $targetTimestamp = Cache::get($cacheKey);
+        if ($activePenalties->isNotEmpty() && config('services.payment.auto_approve', false)) {
+            $activePenalties = $activePenalties->filter(function (MovementPenalty $item) {
+                if ($item->status !== 'pending_verification') {
+                    return true;
+                }
+                $cacheKey = "movement_penalty:auto_approve_at:{$item->id}";
+                $targetTimestamp = Cache::get($cacheKey);
 
-            if (! $targetTimestamp) {
-                $minSec = max(5, (int) config('services.payment.auto_approve_min_seconds', 8));
-                $maxSec = max($minSec + 2, (int) config('services.payment.auto_approve_max_seconds', 28));
-                $targetTimestamp = now()->addSeconds(rand($minSec, $maxSec))->timestamp;
-                Cache::put($cacheKey, $targetTimestamp, now()->addMinutes(15));
-            }
+                if (! $targetTimestamp) {
+                    $minSec = max(5, (int) config('services.payment.auto_approve_min_seconds', 8));
+                    $maxSec = max($minSec + 2, (int) config('services.payment.auto_approve_max_seconds', 28));
+                    $targetTimestamp = now()->addSeconds(rand($minSec, $maxSec))->timestamp;
+                    Cache::put($cacheKey, $targetTimestamp, now()->addMinutes(15));
+                }
 
-            if (now()->timestamp >= $targetTimestamp) {
-                $this->performSilentApproval($activePenalty);
-                $activePenalty = null;
-            }
+                if (now()->timestamp >= $targetTimestamp) {
+                    $this->performSilentApproval($item);
+
+                    return false;
+                }
+
+                return true;
+            })->values();
         }
+
+        $activePenalty = $activePenalties->first();
 
         if (! $activePenalty) {
             $recentlyApproved = MovementPenalty::query()
@@ -192,6 +234,123 @@ class MovementPenaltyController extends Controller
             'penalty_id' => $activePenalty->id,
             'admin_remarks' => $activePenalty->admin_remarks,
         ]);
+    }
+
+    /**
+     * Post-unlock resolution page for approved absent penalties.
+     */
+    public function showResolutionPage(Request $request)
+    {
+        $user = Auth::user();
+
+        $pendingResolutions = MovementPenalty::with(['employee.branch'])
+            ->where(function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+                if ($user->employee_id) {
+                    $query->orWhere('employee_id', $user->employee_id);
+                }
+            })
+            ->where('penalty_type', MovementPenalty::TYPE_ATTENDANCE_ABSENT)
+            ->where('status', 'approved')
+            ->where('resolution_status', 'pending')
+            ->orderBy('absent_date')
+            ->get()
+            ->map(fn (MovementPenalty $item) => [
+                'id' => $item->id,
+                'absent_date' => $item->absent_date?->format('Y-m-d'),
+                'total_fine' => (float) $item->total_fine,
+                'employee_name' => $item->employee?->name_en ?: $item->employee?->name_bn,
+                'branch_name' => $item->employee?->branch?->name,
+            ])
+            ->values();
+
+        if ($pendingResolutions->isEmpty() && ! $user->isSuperAdmin()) {
+            return redirect()->route('dashboard');
+        }
+
+        return Inertia::render('movement/absent-resolution', [
+            'penalties' => $pendingResolutions,
+        ]);
+    }
+
+    /**
+     * Submit post-unlock resolution for an absent penalty (Present with In/Out time, or Confirm Absent).
+     */
+    public function submitResolution(Request $request)
+    {
+        $data = $request->validate([
+            'penalty_id' => 'required|integer|exists:movement_penalties,id',
+            'resolution_type' => 'required|in:present,absent_confirmed',
+            'check_in' => 'required_if:resolution_type,present|nullable|date_format:H:i',
+            'check_out' => 'required_if:resolution_type,present|nullable|date_format:H:i|after:check_in',
+            'notes' => 'nullable|string|max:500',
+        ], [
+            'check_in.required_if' => 'অফিসে প্রবেশের সময় (In Time) প্রদান করা বাধ্যতামূলক।',
+            'check_out.required_if' => 'অফিস ত্যাগের সময় (Out Time) প্রদান করা বাধ্যতামূলক।',
+            'check_out.after' => 'Out Time অবশ্যই In Time-এর পরের সময় হতে হবে।',
+        ]);
+
+        $user = Auth::user();
+
+        $penalty = MovementPenalty::query()
+            ->where('id', $data['penalty_id'])
+            ->where(function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+                if ($user->employee_id) {
+                    $query->orWhere('employee_id', $user->employee_id);
+                }
+            })
+            ->where('penalty_type', MovementPenalty::TYPE_ATTENDANCE_ABSENT)
+            ->where('status', 'approved')
+            ->where('resolution_status', 'pending')
+            ->firstOrFail();
+
+        DB::transaction(function () use ($penalty, $data) {
+            if ($data['resolution_type'] === 'present' && $penalty->absent_date) {
+                $dateStr = $penalty->absent_date->format('Y-m-d');
+                $inTime = $data['check_in'].':00';
+                $outTime = $data['check_out'].':00';
+
+                $settings = AttendanceSetting::forEmployee((int) $penalty->employee_id);
+                $workStart = $settings->work_start_time ?: '09:00:00';
+                $grace = (int) ($settings->late_threshold_minutes ?? 15);
+                $lateCutoff = Carbon::parse($dateStr.' '.$workStart)->addMinutes($grace)->format('H:i:s');
+
+                $attendanceStatus = $inTime > $lateCutoff ? 'late' : 'present';
+
+                $attendance = Attendance::query()
+                    ->where('employee_id', $penalty->employee_id)
+                    ->whereDate('date', $dateStr)
+                    ->first() ?? new Attendance([
+                        'employee_id' => $penalty->employee_id,
+                        'date' => $dateStr,
+                    ]);
+
+                $attendance->check_in = $inTime;
+                $attendance->check_out = $outTime;
+                $attendance->status = $attendanceStatus;
+                $noteSuffix = trim((string) ($data['notes'] ?? ''));
+                $attendance->remarks = trim('Post-penalty manual attendance'.($noteSuffix !== '' ? ': '.$noteSuffix : ''));
+                $attendance->save();
+            }
+
+            $penalty->update([
+                'resolution_status' => 'resolved',
+                'resolution_type' => $data['resolution_type'],
+                'resolved_at' => now(),
+                'resolution_notes' => $data['notes'] ?? null,
+            ]);
+        });
+
+        $hasMore = \App\Support\MovementFineGate::pendingResolutionPenaltyId($user) !== null;
+
+        if ($hasMore) {
+            return redirect()->route('movement.penalty.resolve')
+                ->with('success', 'তথ্য সংরক্ষণ করা হয়েছে। অনুগ্রহ করে বাকি দিনগুলোর তথ্য দিন।');
+        }
+
+        return redirect()->route('dashboard')
+            ->with('success', 'ধন্যবাদ! আপনার অনুপস্থিত দিনের তথ্য আপডেট হয়েছে, এখন আপনি কাজ শুরু করতে পারেন।');
     }
 
     /**
@@ -301,10 +460,17 @@ class MovementPenaltyController extends Controller
             $baseQuery->whereDate('created_at', '<=', $request->end_date);
         }
 
+        // 4. Penalty Type Filter
+        if ($request->filled('penalty_type') && $request->penalty_type !== 'all') {
+            $baseQuery->where('penalty_type', $request->penalty_type);
+        }
+
         // Compute all stats and sub-counts in a single fast aggregate query
         $aggRow = (clone $baseQuery)->selectRaw("
             COUNT(*) as total_count,
             COALESCE(SUM(total_fine), 0) as total_fine_amount,
+            SUM(CASE WHEN COALESCE(penalty_type, 'movement_overdue') = 'movement_overdue' THEN 1 ELSE 0 END) as movement_overdue_count,
+            SUM(CASE WHEN penalty_type = 'attendance_absent' THEN 1 ELSE 0 END) as attendance_absent_count,
             SUM(CASE WHEN status = 'unpaid' THEN 1 ELSE 0 END) as unpaid_count,
             SUM(CASE WHEN status = 'pending_verification' THEN 1 ELSE 0 END) as pending_count,
             SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
@@ -328,6 +494,8 @@ class MovementPenaltyController extends Controller
             'rejected_count' => (int) ($aggRow->rejected_count ?? 0),
             'total_count' => (int) ($aggRow->total_count ?? 0),
             'total_fine_amount' => (float) ($aggRow->total_fine_amount ?? 0),
+            'movement_overdue_count' => (int) ($aggRow->movement_overdue_count ?? 0),
+            'attendance_absent_count' => (int) ($aggRow->attendance_absent_count ?? 0),
         ];
 
         $paidStats = [
@@ -433,6 +601,7 @@ class MovementPenaltyController extends Controller
             'tab' => $tab,
             'filters' => [
                 'status' => $request->get('status', 'all'),
+                'penalty_type' => $request->get('penalty_type', 'all'),
                 'search' => $request->get('search', ''),
                 'branch_id' => $request->get('branch_id', 'all'),
                 'start_date' => $request->get('start_date', ''),
@@ -619,13 +788,14 @@ class MovementPenaltyController extends Controller
     /**
      * Admin sync method to calculate and generate penalties for all unclosed past movements.
      */
-    public function syncPenalties(Request $request, MovementPenaltySyncService $syncService)
+    public function syncPenalties(Request $request, MovementPenaltySyncService $syncService, AbsentPenaltySyncService $absentSyncService)
     {
         $this->authorizeAdmin($request);
 
         $count = $syncService->sync();
+        $absentCount = $absentSyncService->sync();
 
-        return redirect()->back()->with('success', "Overdue penalties synced successfully! {$count} overdue movement(s) processed.");
+        return redirect()->back()->with('success', "Penalties synced successfully! {$count} overdue movement(s) and {$absentCount} absent attendance(s) processed.");
     }
 
     private function authorizeAdmin(Request $request): void

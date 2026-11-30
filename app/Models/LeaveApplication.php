@@ -31,6 +31,21 @@ class LeaveApplication extends Model
         'documents' => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (LeaveApplication $leave) {
+            if ($leave->employee_id && $leave->start_date && $leave->end_date) {
+                MovementPenalty::resolvePendingForDateRange(
+                    (int) $leave->employee_id,
+                    $leave->start_date->toDateString(),
+                    $leave->end_date->toDateString(),
+                    'leave',
+                    "Leave application #{$leave->id} submitted"
+                );
+            }
+        });
+    }
+
     public function employee()
     {
         return $this->belongsTo(Employee::class);

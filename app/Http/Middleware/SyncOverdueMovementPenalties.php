@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AbsentPenaltySyncService;
 use App\Services\MovementPenaltySyncService;
 use App\Support\BangladeshDate;
 use Closure;
@@ -44,6 +45,7 @@ class SyncOverdueMovementPenalties
                 }
 
                 app(MovementPenaltySyncService::class)->sync();
+                app(AbsentPenaltySyncService::class)->sync();
 
                 Cache::put($cacheKey, true, BangladeshDate::now()->endOfDay());
             });

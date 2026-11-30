@@ -583,7 +583,7 @@ export default function AdministrationDashboard({
                                         <NavTile href={`/admin/activity-logs${section}`} title="Activity Logs & Audit" badge={activityCount} icon={History} color="slate" />
                                     )}
                                     {hasPermission('admin.access') && (
-                                        <NavTile href="/movement-penalties" title="Movement Penalties" icon={ShieldAlert} color="slate" />
+                                        <NavTile href={`/movement-penalties${section}`} title="Penalties (Movement & Absent)" icon={ShieldAlert} color="slate" />
                                     )}
                                     {hasPermission('reports.view') && (
                                         <NavTile href={`/reports/administration${section}`} title="Administration Report" icon={BarChart3} color="slate" />

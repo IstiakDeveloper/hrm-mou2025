@@ -190,6 +190,8 @@ use Inertia\Inertia;
     Route::get('/movement/penalty-payment', [MovementPenaltyController::class, 'showPaymentPage'])->name('movement.penalty.payment');
     Route::get('/movement/penalty-status', [MovementPenaltyController::class, 'checkPenaltyStatus'])->name('movement.penalty.status');
     Route::post('/movement/penalty-submit', [MovementPenaltyController::class, 'submitTransaction'])->name('movement.penalty.submit');
+    Route::get('/movement/absent-resolution', [MovementPenaltyController::class, 'showResolutionPage'])->name('movement.penalty.resolve');
+    Route::post('/movement/absent-resolution', [MovementPenaltyController::class, 'submitResolution'])->name('movement.penalty.resolve.submit');
 
     Route::prefix('movement-penalties')->name('movement-penalties.')->group(function () {
         Route::get('/', [MovementPenaltyController::class, 'adminIndex'])->name('index')->middleware('permission:movements.view');

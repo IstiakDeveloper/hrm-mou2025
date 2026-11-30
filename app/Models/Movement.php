@@ -62,6 +62,21 @@ class Movement extends Model
             }
         });
         static::saved(function (Movement $movement) {
+            if ($movement->wasRecentlyCreated && $movement->employee_id && $movement->from_datetime) {
+                $fromYmd = $movement->from_datetime->toDateString();
+                $toYmd = ($movement->is_multi_day && $movement->to_datetime)
+                    ? $movement->to_datetime->toDateString()
+                    : $fromYmd;
+
+                MovementPenalty::resolvePendingForDateRange(
+                    (int) $movement->employee_id,
+                    $fromYmd,
+                    $toYmd,
+                    'movement',
+                    "Movement #{$movement->id} submitted"
+                );
+            }
+
             if (! $movement->wasRecentlyCreated && ! $movement->wasChanged([
                 'employee_id', 'movement_type', 'status', 'is_multi_day', 'purpose',
                 'from_datetime', 'to_datetime', 'actual_return_datetime',

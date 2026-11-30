@@ -51,12 +51,13 @@ class EnsureApiMovementFinePaid
 
         return ApiError::make(
             'movement_fine_locked',
-            'An overdue movement penalty must be resolved before continuing.',
+            'An unpaid movement or attendance absent penalty must be resolved before continuing.',
             423,
             [
                 'penalty_id' => $activePenalty->id,
+                'penalty_type' => $activePenalty->penalty_type ?? 'movement_overdue',
                 'status' => $activePenalty->status,
-                'amount' => (string) $activePenalty->amount,
+                'amount' => (string) $activePenalty->total_fine,
                 'allowed_actions' => ['view_penalty', 'submit_reference', 'logout'],
             ],
         );

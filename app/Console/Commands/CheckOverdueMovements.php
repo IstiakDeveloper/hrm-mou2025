@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\AbsentPenaltySyncService;
 use App\Services\MovementPenaltySyncService;
 use Illuminate\Console\Command;
 
@@ -24,11 +25,12 @@ class CheckOverdueMovements extends Command
     /**
      * Execute the console command.
      */
-    public function handle(MovementPenaltySyncService $syncService): int
+    public function handle(MovementPenaltySyncService $syncService, AbsentPenaltySyncService $absentSyncService): int
     {
         $count = $syncService->sync();
+        $absentCount = $absentSyncService->sync();
 
-        $this->info("Successfully processed {$count} overdue movements for fine calculation.");
+        $this->info("Successfully processed {$count} overdue movements and {$absentCount} absent attendances for fine calculation.");
 
         return Command::SUCCESS;
     }
