@@ -28,7 +28,12 @@ class Attendance extends Model
 
     ];
 
+    public bool $savingMovementAttendance = false;
+
+    protected $hidden = ['attendance_before_movement'];
+
     protected $casts = [
+        'attendance_before_movement' => 'array',
         'date' => 'date',
         'check_in' => 'datetime',
         'check_out' => 'datetime',
@@ -50,6 +55,20 @@ class Attendance extends Model
     {
         static::saving(function (Attendance $attendance) {
             unset($attendance->attributes['auto_remarks']);
+            $base = $attendance->attendance_before_movement;
+            if ($base !== null && ! $attendance->savingMovementAttendance && ! $attendance->isDirty('attendance_before_movement')) {
+                foreach (['check_in', 'check_out'] as $field) {
+                    if ($attendance->isDirty($field)) {
+                        $base[$field] = $attendance->{$field}?->format('H:i:s');
+                    }
+                }
+                foreach (['remarks', 'status'] as $field) {
+                    if ($attendance->isDirty($field) && $attendance->{$field} !== 'on_duty') {
+                        $base[$field] = $attendance->{$field};
+                    }
+                }
+                $attendance->attendance_before_movement = $base;
+            }
             $attendance->applyPunchStatus();
         });
     }

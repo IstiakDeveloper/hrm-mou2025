@@ -1065,7 +1065,9 @@ class DashboardController extends Controller
             ->get();
 
         $movements = Movement::where('employee_id', $employee->id)
-            ->whereIn('status', ['active', 'completed'])
+            ->eligibleForAttendance()
+            ->where(fn ($q) => $q->whereIn('status', ['active', 'completed'])
+                ->orWhere(fn ($approved) => $approved->where('auto_attendance_enabled', true)->where('status', 'approved')))
             ->where('movement_type', 'official')
             ->whereDate('from_datetime', '<=', $rangeEnd->toDateString())
             ->whereDate(DB::raw('DATE(COALESCE(actual_return_datetime, to_datetime))'), '>=', $rangeStart->toDateString())
@@ -1148,6 +1150,9 @@ class DashboardController extends Controller
             $hasValidAttendance = (bool) ($attendance && $attendance->check_in);
             $isOnLeave = $leaveRows->contains(fn (LeaveApplication $leave) => ! method_exists($leave, 'coversCalendarDate') || $leave->coversCalendarDate($ymd));
             $hasMovement = $movements->contains(function (Movement $movement) use ($ymd) {
+                if ($movement->auto_attendance_enabled !== null) {
+                    return $movement->coversAttendanceDate($ymd);
+                }
                 $from = Carbon::parse($movement->from_datetime)->toDateString();
                 $toSource = $movement->status === 'completed' && $movement->actual_return_datetime
                     ? $movement->actual_return_datetime

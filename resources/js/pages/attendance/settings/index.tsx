@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import Layout from '@/layouts/AdminLayout';
+import MovementAutoAttendance, { type MovementAttendanceEmployee } from './movement-auto-attendance';
 import {
   Table,
   TableBody,
@@ -141,12 +142,7 @@ interface MultiBranchPermissionsData {
   projects: MultiBranchProjectItem[];
   employees: MultiBranchEmployeeItem[];
   allProjects: Array<{ id: number; name: string; code?: string | null }>;
-  allEmployees: Array<{
-    id: number;
-    employee_code: string;
-    pin?: string | null;
-    name: string;
-    branch_name?: string | null;
+  allEmployees: Array<MovementAttendanceEmployee & {
     branch_id?: number | null;
     project_id?: number | null;
   }>;
@@ -648,6 +644,8 @@ export default function AttendanceSettingsIndex({
             </CardContent>
           </Card>
         )}
+
+        <MovementAutoAttendance employees={multiBranchPermissions.allEmployees} />
 
         {/* Desktop 2-Grid: Guard Shift & Multi-Day Movement Configuration Tables */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

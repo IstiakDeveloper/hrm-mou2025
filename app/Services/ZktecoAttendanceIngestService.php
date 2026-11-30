@@ -170,6 +170,12 @@ class ZktecoAttendanceIngestService
                     ->coveringAttendanceDate($today)
                     ->first();
 
+                if ($movement?->auto_attendance_enabled) {
+                    app(MovementAttendanceService::class)->sync(null, $movement);
+                    $processed++;
+
+                    continue;
+                }
                 if ($movement) {
                     $attendance->movement_id = $movement->id;
                     $fromDate = Carbon::parse($movement->from_datetime)->format('Y-m-d');
@@ -195,6 +201,7 @@ class ZktecoAttendanceIngestService
     private function saveAttendanceRecord(Employee $employee, AttendanceDevice $device, string $date, string $time): bool
     {
         return DB::transaction(function () use ($employee, $device, $date, $time) {
+            Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail(['id']);
             if ($this->guardShifts->applyDevicePunch($employee, $device, $date, $time)) {
                 return true;
             }
@@ -223,19 +230,21 @@ class ZktecoAttendanceIngestService
                 ->whereDate('date', $date)
                 ->first();
 
-            $isOnMovement = $this->isEmployeeOnMovement($employee->id, $date);
-            $movement = null;
-
-            if ($isOnMovement) {
-                $movement = Movement::where('employee_id', $employee->id)
-                    ->whereIn('status', ['approved', 'completed', 'active'])
-                    ->where('movement_type', 'official')
-                    ->where('from_datetime', '<=', Carbon::parse($date)->endOfDay())
-                    ->where('to_datetime', '>=', Carbon::parse($date)->startOfDay())
-                    ->first();
-            }
+            $movement = Movement::where('employee_id', $employee->id)
+                ->coveringAttendanceDate($date)->first();
 
             if ($attendance) {
+                $base = $attendance->attendance_before_movement;
+                if ($base !== null) {
+                    $time = Carbon::parse($time)->format('H:i:s');
+                    $first = $base['check_in'];
+                    $base['check_in'] = $first === null ? $time : min($first, $time);
+                    $last = max($base['check_out'], $first, $time);
+                    $base['check_out'] = $last > $base['check_in'] ? $last : null;
+                    $base['last_device_punch'] = max($time, $base['last_device_punch'] ?? null);
+                    $attendance->attendance_before_movement = $base;
+                    $attendance->device_id = $device->id;
+                }
                 $updated = $this->applyPunchToAttendance($attendance, $device, $time);
 
                 if ($movement && ! $attendance->movement_id) {
@@ -243,7 +252,7 @@ class ZktecoAttendanceIngestService
                     $updated = true;
                 }
 
-                if ($updated) {
+                if ($updated || $attendance->isDirty()) {
                     $this->updateAttendanceStatus($attendance);
                     $attendance->save();
                 }

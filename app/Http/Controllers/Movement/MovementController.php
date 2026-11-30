@@ -764,22 +764,10 @@ class MovementController extends Controller
             'status' => 'active', // Set as active instead of pending
         ];
 
-        $movement = Movement::create($movementData);
+        $movement = DB::transaction(fn () => Movement::create($movementData));
 
         // Send notifications to department heads and branch heads
         $this->sendNotificationsToManagers($movement, $targetEmployee);
-
-        // For official movements, update attendance records (non-blocking — movement must still be created)
-        if ($movement->movement_type === 'official') {
-            try {
-                $this->updateAttendanceForMovement($movement);
-            } catch (\Throwable $e) {
-                \Log::error('Movement attendance update failed after create', [
-                    'movement_id' => $movement->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-        }
 
         return redirect()->route('movements.index')
             ->with('success', 'Movement created successfully.');
@@ -1211,7 +1199,7 @@ class MovementController extends Controller
             }
 
             // Update attendance records for official movements
-            if ($movement->movement_type === 'official') {
+            if ($movement->auto_attendance_enabled === null && $movement->movement_type === 'official') {
                 $this->updateAttendanceForCompletion($movement, $returnDateTime);
             }
 
@@ -1387,7 +1375,7 @@ class MovementController extends Controller
             $movement->actual_return_datetime = $newReturn->format('Y-m-d H:i:s');
         }
 
-        $movement->save();
+        DB::transaction(fn () => $movement->save());
 
         $newReturnFinal = $movement->actual_return_datetime
             ? Carbon::parse($movement->actual_return_datetime)
@@ -1396,6 +1384,7 @@ class MovementController extends Controller
         if (
             $isCompleted
             && $isAdminEditor
+            && $movement->auto_attendance_enabled === null
             && $movement->movement_type === 'official'
             && $newReturnFinal
             && (! $previousReturn || ! $previousReturn->equalTo($newReturnFinal))
@@ -1420,7 +1409,9 @@ class MovementController extends Controller
         DB::beginTransaction();
 
         try {
-            Attendance::where('movement_id', $movement->id)->update(['movement_id' => null]);
+            if ($movement->auto_attendance_enabled === null) {
+                Attendance::where('movement_id', $movement->id)->update(['movement_id' => null]);
+            }
             $movement->delete();
             DB::commit();
 
@@ -1456,8 +1447,12 @@ class MovementController extends Controller
         DB::beginTransaction();
 
         try {
-            Attendance::whereIn('movement_id', $ids)->update(['movement_id' => null]);
-            Movement::whereIn('id', $ids)->delete();
+            foreach (Movement::whereKey($ids)->orderBy('id')->lockForUpdate()->get() as $movement) {
+                if ($movement->auto_attendance_enabled === null) {
+                    Attendance::where('movement_id', $movement->id)->update(['movement_id' => null]);
+                }
+                $movement->delete();
+            }
             DB::commit();
 
             $count = count($ids);
@@ -1562,7 +1557,7 @@ class MovementController extends Controller
 
             // For official movements, create/update attendance for the start day only.
             // Multi-day / return-day attendance is applied when the movement is closed.
-            if ($movement->movement_type === 'official') {
+            if ($movement->auto_attendance_enabled === null && $movement->movement_type === 'official') {
                 $this->updateAttendanceForMovement($movement);
             }
 
@@ -1715,11 +1710,13 @@ class MovementController extends Controller
 
             // Remove any associated attendance records that have this movement_id
             // This is to clean up if this movement was pre-approved and then rejected
-            Attendance::where('movement_id', $movement->id)->update([
-                'movement_id' => null,
-                'remarks' => DB::raw("CONCAT(IFNULL(remarks, ''), ' | Movement rejected: ".addslashes($request->remarks)."')"),
-                // Do not automatically change status, let the attendance system handle it based on check-in/out
-            ]);
+            if ($movement->auto_attendance_enabled === null) {
+                Attendance::where('movement_id', $movement->id)->update([
+                    'movement_id' => null,
+                    'remarks' => DB::raw("CONCAT(IFNULL(remarks, ''), ' | Movement rejected: ".addslashes($request->remarks)."')"),
+                    // Do not automatically change status, let the attendance system handle it based on check-in/out
+                ]);
+            }
 
             DB::commit();
 
@@ -1765,11 +1762,13 @@ class MovementController extends Controller
 
             // Clean up any attendance records that might have been created for this movement
             // This is to clean up if this movement was pre-approved and then cancelled
-            Attendance::where('movement_id', $movement->id)->update([
-                'movement_id' => null,
-                'remarks' => DB::raw("CONCAT(IFNULL(remarks, ''), ' | Movement cancelled by user')"),
-                // Do not automatically change status, let the attendance system handle it based on check-in/out
-            ]);
+            if ($movement->auto_attendance_enabled === null) {
+                Attendance::where('movement_id', $movement->id)->update([
+                    'movement_id' => null,
+                    'remarks' => DB::raw("CONCAT(IFNULL(remarks, ''), ' | Movement cancelled by user')"),
+                    // Do not automatically change status, let the attendance system handle it based on check-in/out
+                ]);
+            }
 
             DB::commit();
 

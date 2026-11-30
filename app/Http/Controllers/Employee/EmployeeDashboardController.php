@@ -350,11 +350,9 @@ class EmployeeDashboardController extends Controller
             ->whereBetween('attendances.date', [$fromDate, $toDate])
             ->get();
 
-        // Official movements in range (attendance mark is start-day only)
+        // Movements that count toward attendance in the selected period.
         $movements = Movement::where('employee_id', $employeeId)
-            ->where('movement_type', 'official')
-            ->whereIn('status', ['active', 'completed'])
-            ->whereBetween(DB::raw('DATE(from_datetime)'), [$fromDate, $toDate])
+            ->forAttendanceReportPeriod($fromDate, $toDate)
             ->get();
 
         // Get leave applications for the period

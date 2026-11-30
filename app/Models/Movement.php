@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\MovementAttendancePolicy;
+use App\Services\MovementAttendanceService;
 use App\Support\InertiaShellCache;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +31,7 @@ class Movement extends Model
     ];
 
     protected $casts = [
+        'auto_attendance_enabled' => 'boolean',
         'is_multi_day' => 'boolean',
         'from_datetime' => 'datetime',
         'to_datetime' => 'datetime',
@@ -43,6 +46,26 @@ class Movement extends Model
             InertiaShellCache::forgetForEmployee($movement->employee_id ? (int) $movement->employee_id : null);
         };
 
+        static::saving(function (Movement $movement) {
+            // Serialize the snapshot and attendance updates with settings changes and device punches.
+            $employeeIds = array_filter([$movement->getRawOriginal('employee_id'), $movement->employee_id]);
+            Employee::whereKey($employeeIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            if (! $movement->exists || ($movement->auto_attendance_enabled !== null && $movement->isDirty('employee_id'))) {
+                $movement->auto_attendance_enabled = MovementAttendancePolicy::enabledFor((int) $movement->employee_id);
+            }
+        });
+        static::saved(function (Movement $movement) {
+            if (! $movement->wasRecentlyCreated && ! $movement->wasChanged([
+                'employee_id', 'movement_type', 'status', 'is_multi_day', 'purpose',
+                'from_datetime', 'to_datetime', 'actual_return_datetime',
+            ])) {
+                return;
+            }
+            $previous = $movement->getRawOriginal();
+            $before = isset($previous['id']) ? (new static)->newFromBuilder($previous) : null;
+            app(MovementAttendanceService::class)->sync($before, $movement);
+        });
+        static::deleted(fn (Movement $movement) => app(MovementAttendanceService::class)->sync($movement, null));
         static::saved($forget);
         static::deleted($forget);
     }
@@ -150,25 +173,34 @@ class Movement extends Model
         return $dates;
     }
 
-    /**
-     * Official movements mark attendance on covered calendar dates.
-     */
+    public function scopeEligibleForAttendance($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('auto_attendance_enabled')->orWhere('auto_attendance_enabled', true));
+    }
+
     public function scopeCoveringAttendanceDate($query, string $ymd)
     {
-        return $query
+        return $query->overlappingAttendancePeriod($ymd, $ymd);
+    }
+
+    public function scopeOverlappingAttendancePeriod($query, string $from, string $to)
+    {
+        return $query->eligibleForAttendance()
             ->where('movement_type', 'official')
-            ->whereIn('status', ['active', 'completed'])
-            ->where(function ($q) use ($ymd) {
-                $q->where(function ($sq) use ($ymd) {
-                    $sq->where(function ($mq) {
-                        $mq->where('is_multi_day', false)->orWhereNull('is_multi_day');
-                    })->whereDate('from_datetime', $ymd);
-                })->orWhere(function ($mq) use ($ymd) {
-                    $mq->where('is_multi_day', true)
-                        ->whereDate('from_datetime', '<=', $ymd)
-                        ->whereDate('to_datetime', '>=', $ymd);
-                });
-            });
+            ->where(fn ($q) => $q->whereIn('status', ['active', 'completed'])
+                ->orWhere(fn ($approved) => $approved->where('auto_attendance_enabled', true)->where('status', 'approved')))
+            ->whereDate('from_datetime', '<=', $to)
+            ->where(fn ($q) => $q->whereDate('from_datetime', '>=', $from)
+                ->orWhere(fn ($multi) => $multi->where('is_multi_day', true)->whereDate('to_datetime', '>=', $from)
+                    ->where(fn ($end) => $end->whereNull('auto_attendance_enabled')
+                        ->orWhereNull('actual_return_datetime')->orWhereDate('actual_return_datetime', '>=', $from))));
+    }
+
+    public function scopeForAttendanceReportPeriod($query, string $from, string $to)
+    {
+        // Older reports selected legacy movements by start date only.
+        return $query->overlappingAttendancePeriod($from, $to)
+            ->where(fn ($q) => $q->whereNotNull('auto_attendance_enabled')->orWhereDate('from_datetime', '>=', $from));
     }
 
     /**
@@ -176,11 +208,11 @@ class Movement extends Model
      */
     public function coversAttendanceDate(Carbon|string $date): bool
     {
-        if ($this->movement_type !== 'official') {
+        if ($this->auto_attendance_enabled === false || $this->movement_type !== 'official') {
             return false;
         }
 
-        if (! in_array($this->status, ['active', 'completed'], true)) {
+        if (! in_array($this->status, ['active', 'completed'], true) && ! ($this->auto_attendance_enabled && $this->status === 'approved')) {
             return false;
         }
 
@@ -189,6 +221,10 @@ class Movement extends Model
 
         if ($this->is_multi_day) {
             $toYmd = $this->to_datetime ? $this->to_datetime->toDateString() : $fromYmd;
+
+            if ($this->auto_attendance_enabled && $this->actual_return_datetime) {
+                $toYmd = min($toYmd, $this->actual_return_datetime->toDateString());
+            }
 
             return $ymd >= $fromYmd && $ymd <= $toYmd;
         }

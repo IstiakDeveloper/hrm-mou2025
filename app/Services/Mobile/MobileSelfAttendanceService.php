@@ -233,6 +233,11 @@ class MobileSelfAttendanceService
             $attendance->check_in = $nowTime;
         }
 
+        $base = $attendance->attendance_before_movement;
+        if ($base !== null) {
+            $base['check_in'] = min($base['check_in'] ?? $nowTime, $nowTime);
+            $attendance->attendance_before_movement = $base;
+        }
         $location = $this->locationPayload($request, $branch, $validated, $result, $deviceFingerprint, 'check_in');
         $attendance->location_coordinates = array_merge((array) ($attendance->location_coordinates ?? []), $location);
         $attendance->save();
@@ -284,6 +289,11 @@ class MobileSelfAttendanceService
             }
         }
 
+        $base = $attendance->attendance_before_movement;
+        if ($base !== null) {
+            $base['check_out'] = max($base['check_out'] ?? $nowTime, $nowTime);
+            $attendance->attendance_before_movement = $base;
+        }
         $location = $this->locationPayload($request, $branch, $validated, $result, $deviceFingerprint, 'check_out');
         $attendance->location_coordinates = array_merge((array) ($attendance->location_coordinates ?? []), $location);
         $attendance->save();

@@ -151,9 +151,9 @@ class MobileMovementService
             throw new HttpException(409, 'You already have an active movement (#'.$active->id.'). Complete it first.');
         }
 
-        $movement = Movement::query()->create([
+        $movement = DB::transaction(fn () => Movement::query()->create([
             'employee_id' => $employee->id,
-            'movement_type' => $validated['movement_type'],
+            'movement_type' => AttendanceSetting::isWeekendForEmployee($from, $employee->id) ? 'personal' : $validated['movement_type'],
             'is_multi_day' => $isMultiDay,
             'from_datetime' => $from->format('Y-m-d H:i:s'),
             'to_datetime' => $to->format('Y-m-d H:i:s'),
@@ -161,7 +161,7 @@ class MobileMovementService
             'destination' => $validated['destination'],
             'remarks' => $validated['remarks'] ?? null,
             'status' => 'active',
-        ]);
+        ]));
 
         return [
             'message' => 'Movement created successfully.',
@@ -194,11 +194,15 @@ class MobileMovementService
             ? Carbon::parse($validated['actual_return_datetime'], config('app.timezone'))
             : Carbon::now(config('app.timezone'));
 
+        if ($returnAt->lt($movement->from_datetime) || $returnAt->gt(now()->addMinutes(2))) {
+            throw ValidationException::withMessages(['actual_return_datetime' => 'Return time must be between movement start and now.']);
+        }
+
         $movement->work_result = $validated['work_result'];
         $movement->actual_return_datetime = $returnAt->format('Y-m-d H:i:s');
         $movement->is_returned = true;
         $movement->status = 'completed';
-        $movement->save();
+        DB::transaction(fn () => $movement->save());
 
         return [
             'message' => 'Movement completed successfully.',

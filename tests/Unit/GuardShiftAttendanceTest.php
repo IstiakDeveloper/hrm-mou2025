@@ -163,6 +163,10 @@ function buildGuardShiftSchema(): void
 
     Schema::create('movements', function (Blueprint $table) {
         $table->id();
+        $table->boolean('auto_attendance_enabled')->nullable();
+        $table->boolean('is_multi_day')->default(false);
+        $table->dateTime('to_datetime')->nullable();
+        $table->dateTime('actual_return_datetime')->nullable();
         $table->unsignedBigInteger('employee_id');
         $table->string('movement_type')->nullable();
         $table->string('status')->nullable();

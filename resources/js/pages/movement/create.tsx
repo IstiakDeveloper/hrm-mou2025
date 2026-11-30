@@ -741,7 +741,7 @@ export default function CreateMovement({
                                                     </div>
                                                     {isMultiDay && (
                                                         <p className="text-[11px] text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-md px-2.5 py-1.5 mt-1 leading-relaxed">
-                                                            মুভমেন্টের প্রতিটি দিন স্বয়ংক্রিয়ভাবে টাইম ছাড়া 'On Duty' প্রেজেন্ট গণনা হবে। তবে উল্লেখিত শেষ তারিখ রাত ১১:৫৯ এর মধ্যে মুভমেন্ট ক্লোজ না করলে পরদিন থেকে পেনাল্টি ও জরিমানা প্রযোজ্য হবে।
+                                                            এই কর্মীর Movement Auto Attendance চালু থাকলে অফিসিয়াল মুভমেন্টের কর্মদিবসগুলো সময় ছাড়া 'On Duty' গণনা হবে। উল্লেখিত শেষ তারিখ রাত ১১:৫৯ এর মধ্যে মুভমেন্ট ক্লোজ না করলে পরদিন থেকে পেনাল্টি ও জরিমানা প্রযোজ্য হবে।
                                                         </p>
                                                     )}
                                                 </div>

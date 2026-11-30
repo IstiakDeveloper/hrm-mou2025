@@ -95,6 +95,7 @@ class Employee extends Model
     ];
 
     protected $casts = [
+        'movement_attendance_override' => 'boolean',
         'date_of_birth' => 'date',
         'joining_date' => 'date',
         'confirmation_date' => 'date',

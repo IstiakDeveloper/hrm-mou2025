@@ -9,13 +9,19 @@ use App\Models\Employee;
 use App\Models\Movement;
 use App\Models\MovementPenalty;
 use App\Services\MovementPenaltySyncService;
+use App\Services\MovementAttendancePolicy;
+use App\Services\Mobile\MobileMovementService;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     Schema::dropAllTables();
     buildMultiDayMovementSchema();
+    (require database_path('migrations/2026_11_30_120000_add_movement_attendance_policy.php'))->up();
 
     $this->hoBranch = Branch::create([
         'name' => 'Head Office',
@@ -89,9 +95,21 @@ function buildMultiDayMovementSchema(): void
         $table->timestamps();
     });
 
+    foreach (['zones' => 'zone_manager_employee_id', 'regional_offices' => 'regional_manager_employee_id'] as $name => $manager) {
+        Schema::create($name, function (Blueprint $table) use ($manager) {
+            $table->id();
+            $table->unsignedBigInteger($manager);
+            $table->boolean('is_active')->default(true);
+            $table->softDeletes();
+        });
+    }
+
     Schema::create('employees', function (Blueprint $table) {
         $table->id();
         $table->string('employee_id')->unique();
+        $table->string('name_bn')->nullable();
+        $table->string('pin')->nullable();
+        $table->unsignedBigInteger('project_id')->nullable();
         $table->string('name')->nullable();
         $table->string('name_en')->nullable();
         $table->unsignedBigInteger('branch_id')->nullable();
@@ -122,6 +140,9 @@ function buildMultiDayMovementSchema(): void
         $table->dateTime('from_datetime');
         $table->dateTime('to_datetime');
         $table->dateTime('actual_return_datetime')->nullable();
+        $table->boolean('is_returned')->default(false);
+        $table->text('remarks')->nullable();
+        $table->text('work_result')->nullable();
         $table->string('purpose')->nullable();
         $table->string('destination')->nullable();
         $table->string('status')->default('active');
@@ -161,6 +182,167 @@ test('multi-day permission checks Head Office and branch settings correctly', fu
     $this->branchA->update(['allow_multi_day_movement' => true]);
     expect(AttendanceSetting::isMultiDayAllowedForBranch($this->branchA->id))->toBeTrue();
 });
+
+function officialVisit(Employee $employee, array $changes = []): Movement
+{
+    return Movement::create(array_merge([
+        'employee_id' => $employee->id, 'movement_type' => 'official', 'status' => 'active',
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00',
+        'destination' => 'Branch', 'purpose' => 'Visit',
+    ], $changes));
+}
+
+test('branch defaults use the manager designation or active organogram appointment', function (string $title, bool $enabled) {
+    Employee::whereKey($this->employee)->update(['current_branch_id' => $this->branchA->id]);
+    $this->designation->update(['name' => $title]);
+    expect(MovementAttendancePolicy::enabledFor($this->employee->id))->toBe($enabled);
+    DB::table('regional_offices')->insert(['regional_manager_employee_id' => $this->employee->id]);
+    expect(MovementAttendancePolicy::enabledFor($this->employee->id))->toBeTrue();
+    DB::table('regional_offices')->update(['is_active' => false]);
+    expect(MovementAttendancePolicy::enabledFor($this->employee->id))->toBe($enabled);
+    DB::table('zones')->insert(['zone_manager_employee_id' => $this->employee->id]);
+    expect(MovementAttendancePolicy::enabledFor($this->employee->id))->toBeTrue();
+})->with([['Officer', false], ['Branch Manager', false], ['Assistant Regional Manager', false], ['Regional Manager', true], ['Zonal Manager', true]]);
+
+test('assignment is snapshotted across start and return and both attendance queries', function () {
+    Employee::whereKey($this->employee)->update(['current_branch_id' => $this->branchA->id]);
+    $off = officialVisit($this->employee);
+    Employee::whereKey($this->employee)->update(['movement_attendance_override' => true]);
+    $off->update(['status' => 'completed', 'actual_return_datetime' => '2026-10-12 11:00']);
+    expect(Attendance::count())->toBe(0)
+        ->and($off->coversAttendanceDate('2026-10-12'))->toBeFalse()
+        ->and(Movement::coveringAttendanceDate('2026-10-12')->exists())->toBeFalse();
+
+    $on = officialVisit($this->employee);
+    Employee::whereKey($this->employee)->update(['movement_attendance_override' => false]);
+    $on->update(['status' => 'completed', 'actual_return_datetime' => '2026-10-12 16:45']);
+    $row = Attendance::sole();
+    expect($row->check_in->format('H:i'))->toBe('10:00')
+        ->and($row->check_out->format('H:i'))->toBe('16:45')
+        ->and(Movement::overlappingAttendancePeriod('2026-10-01', '2026-10-31')->pluck('id')->all())->toBe([$on->id]);
+});
+
+test('overlapping movements can be edited or withdrawn without losing original punches', function () {
+    Attendance::create(['employee_id' => $this->employee->id, 'date' => '2026-10-12',
+        'check_in' => '10:15', 'check_out' => '15:30', 'remarks' => 'Office punch']);
+    $first = officialVisit($this->employee, ['status' => 'completed', 'actual_return_datetime' => '2026-10-12 17:00']);
+    $second = officialVisit($this->employee, ['from_datetime' => '2026-10-12 12:00', 'status' => 'completed', 'actual_return_datetime' => '2026-10-12 18:00']);
+    expect(Attendance::sole()->check_in->format('H:i'))->toBe('10:15')
+        ->and(Attendance::sole()->check_out->format('H:i'))->toBe('18:00');
+    $second->update(['actual_return_datetime' => '2026-10-12 16:00']);
+    expect(Attendance::sole()->check_out->format('H:i'))->toBe('17:00');
+    $first->update(['status' => 'cancelled']);
+    expect(Attendance::sole()->check_out->format('H:i'))->toBe('16:00');
+    $second->delete();
+    $row = Attendance::sole();
+    expect($row->movement_id)->toBeNull()->and($row->check_out->format('H:i'))->toBe('15:30')
+        ->and($row->remarks)->toBe('Office punch');
+});
+
+test('personal and weekend days do not create punches and a late single-day close stays on its start date', function () {
+    officialVisit($this->employee, ['movement_type' => 'personal']);
+    officialVisit($this->employee, ['from_datetime' => '2026-10-16 10:00', 'to_datetime' => '2026-10-16 18:00']);
+    expect(Attendance::count())->toBe(0);
+    $visit = officialVisit($this->employee);
+    $visit->update(['status' => 'completed', 'actual_return_datetime' => '2026-10-13 10:00']);
+    expect(Attendance::sole()->check_out)->toBeNull()
+        ->and(Movement::coveringAttendanceDate('2026-10-13')->exists())->toBeFalse();
+    $visit->update(['movement_type' => 'personal']);
+    expect(Attendance::sole()->check_in)->toBeNull()->and(Attendance::sole()->status)->toBe('absent');
+});
+
+test('legacy movements keep their attendance eligibility after an employee opt-out', function () {
+    Employee::whereKey($this->employee)->update(['movement_attendance_override' => false]);
+    $id = DB::table('movements')->insertGetId(['employee_id' => $this->employee->id,
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 18:00']);
+    $visit = Movement::findOrFail($id);
+    $visit->update(['status' => 'completed', 'actual_return_datetime' => '2026-10-12 16:00']);
+    expect($visit->auto_attendance_enabled)->toBeNull()
+        ->and(Movement::coveringAttendanceDate('2026-10-12')->sole()->id)->toBe($id);
+});
+
+test('moving an official visit to another employee uses their policy and removes the previous automatic punch', function () {
+    $visit = officialVisit($this->employee);
+    $officer = Employee::withoutEvents(fn () => Employee::create([
+        'employee_id' => 'EMP-002', 'current_branch_id' => $this->branchA->id, 'designation_id' => $this->designation->id,
+    ]));
+    $visit->update(['employee_id' => $officer->id]);
+    expect($visit->fresh()->auto_attendance_enabled)->toBeFalse()
+        ->and(Attendance::sole()->employee_id)->toBe($this->employee->id)
+        ->and(Attendance::sole()->check_in)->toBeNull()
+        ->and(Movement::coveringAttendanceDate('2026-10-12')->exists())->toBeFalse();
+});
+
+test('the monthly report includes a qualifying visit from the previous month only through actual return', function () {
+    $visit = officialVisit($this->employee, ['is_multi_day' => true, 'from_datetime' => '2026-09-30 09:00',
+        'to_datetime' => '2026-10-07 18:00', 'actual_return_datetime' => '2026-10-04 11:00', 'status' => 'completed']);
+    $visits = Movement::forAttendanceReportPeriod('2026-10-01', '2026-10-31')->get()->groupBy('employee_id');
+    $result = \App\Support\MonthlyAttendanceCalculator::compute([$this->employee], Carbon::parse('2026-10-01'),
+        31, null, [], $visits->toArray(), [], [], []);
+    $days = $result['dailyStatusByEmployee'][$this->employee->id];
+    expect($visits->first()->sole()->id)->toBe($visit->id)
+        ->and($days[1]['status'])->toBe('on_duty')->and($days[4]['status'])->toBe('on_duty')->and($days[5]['status'])->toBe('absent');
+});
+
+test('settings can enable, disable and restore the default with an audit of each change', function () {
+    (require database_path('migrations/2026_09_30_131058_create_activity_log_table.php'))->up();
+    $admin = User::withoutEvents(fn () => User::create(['name' => 'Attendance Admin', 'email' => 'admin@example.test']));
+    $controller = app(\App\Http\Controllers\Attendance\AttendanceSettingController::class);
+    $route = app('router')->getRoutes()->getByName('attendance.settings.movement-auto-attendance.update');
+    expect($route->gatherMiddleware())->toContain('permission:attendance.admin');
+    foreach (['disabled' => false, 'enabled' => true, 'default' => null] as $mode => $expected) {
+        $request = Request::create('/', 'PUT', ['mode' => $mode]);
+        $request->setUserResolver(fn () => $admin);
+        $controller->updateMovementAttendance($request, $this->employee);
+        expect($this->employee->fresh()->movement_attendance_override)->toBe($expected);
+    }
+    expect(DB::table('activity_log')->where('causer_id', $admin->id)->where('subject_id', $this->employee->id)
+        ->where('description', 'Updated movement auto attendance assignment')->count())->toBe(3);
+});
+
+test('a repeated device punch survives cancellation and report eligibility follows the snapshot', function (bool $enabled) {
+    Schema::table('attendances', fn (Blueprint $table) => $table->unsignedBigInteger('device_id')->nullable());
+    Schema::create('leave_applications', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('employee_id');
+        $table->string('status');
+        $table->date('start_date');
+        $table->date('end_date');
+    });
+    Employee::whereKey($this->employee)->update(['movement_attendance_override' => $enabled]);
+    $visit = officialVisit($this->employee);
+    $device = (new \App\Models\AttendanceDevice)->forceFill(['id' => 1]);
+    $guard = Mockery::mock(\App\Services\GuardShiftService::class);
+    $guard->shouldReceive('applyDevicePunch')->andReturn(false);
+    cache()->put('attendance:holiday-backfill:from-2026', true);
+    $service = new \App\Services\ZktecoAttendanceIngestService($guard);
+    foreach (['11:00', '11:00', '17:30'] as $time) {
+        $service->ingestPunch($device, $this->employee->employee_id, '2026-10-12 '.$time);
+    }
+    expect(Attendance::sole()->check_in->format('H:i'))->toBe($enabled ? '10:00' : '11:00');
+    $visit->update(['status' => 'cancelled']);
+    $row = Attendance::sole();
+    expect($row->check_in->format('H:i'))->toBe('11:00')->and($row->check_out->format('H:i'))->toBe('17:30')
+        ->and($row->movement_id)->toBeNull()->and(Movement::coveringAttendanceDate('2026-10-12')->exists())->toBeFalse();
+})->with([true, false]);
+
+test('mobile movement start and close apply the employee setting', function (bool $enabled) {
+    Carbon::setTestNow('2026-10-12 10:00');
+    Employee::whereKey($this->employee)->update(['movement_attendance_override' => $enabled]);
+    $user = (new User)->forceFill(['employee_id' => $this->employee->id])->setRelation('employee', $this->employee);
+    $mobile = app(MobileMovementService::class);
+    $created = $mobile->create($user, Request::create('/', 'POST', [
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00',
+        'movement_type' => 'official', 'purpose' => 'Visit', 'destination' => 'Office',
+    ]));
+    $movement = Movement::findOrFail($created['movement']['id']);
+    Carbon::setTestNow('2026-10-12 16:00');
+    $mobile->complete($user, $movement, Request::create('/', 'POST', ['work_result' => 'Visit completed']));
+    expect($movement->fresh()->status)->toBe('completed')->and(Attendance::count())->toBe((int) $enabled);
+    if ($enabled) {
+        expect(Attendance::sole()->check_out->format('H:i'))->toBe('16:00');
+    }
+})->with([true, false]);
 
 test('multi-day movement covers full range and single-day only covers single date', function () {
     $singleDay = Movement::create([
@@ -243,9 +425,6 @@ test('multi-day movement generates on_duty attendance without check-in/out times
         'status' => 'active',
     ]);
 
-    $controller = new \App\Http\Controllers\Movement\MovementController;
-    $controller->updateAttendanceForMovement($movement);
-
     $attendances = Attendance::where('employee_id', $this->employee->id)->orderBy('date')->get();
     expect($attendances)->toHaveCount(3);
 
@@ -271,9 +450,6 @@ test('early close of multi-day movement unlinks future days', function () {
         'status' => 'active',
     ]);
 
-    $controller = new \App\Http\Controllers\Movement\MovementController;
-    $controller->updateAttendanceForMovement($movement);
-
     expect(Attendance::where('movement_id', $movement->id)->count())->toBe(4);
 
     // Completed early on Oct 13
@@ -282,7 +458,6 @@ test('early close of multi-day movement unlinks future days', function () {
         'status' => 'completed',
         'actual_return_datetime' => $returnTime,
     ]);
-    $controller->clearMovementAttendanceSpillover($movement, '09:00:00', $returnTime);
 
     // Oct 12 and Oct 13 should remain linked; Oct 14 and Oct 15 should be unlinked
     $linkedAttendances = Attendance::where('movement_id', $movement->id)

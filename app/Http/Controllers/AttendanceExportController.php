@@ -146,11 +146,9 @@ class AttendanceExportController extends Controller
                 }
             }
 
-            // Official movements whose start day falls in this month (single-day attendance mark)
+            // Movements that count toward attendance in this month.
             $movementsByEmployee = \App\Models\Movement::whereIn('employee_id', $employeeIds)
-                ->whereIn('status', ['active', 'completed'])
-                ->where('movement_type', 'official')
-                ->whereBetween(\DB::raw('DATE(from_datetime)'), [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
+                ->forAttendanceReportPeriod($startDate->toDateString(), $endDate->toDateString())
                 ->get()
                 ->groupBy('employee_id')
                 ->map(fn ($ms) => $ms->values()->all())

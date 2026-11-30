@@ -15,8 +15,10 @@ use App\Models\OfficeOpenDate;
 use App\Models\Project;
 use App\Models\ZktecoSyncSetting;
 use App\Services\AdmsDeviceCommandService;
+use App\Services\MovementAttendancePolicy;
 use App\Services\MultiBranchAttendanceService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
@@ -220,6 +222,26 @@ class AttendanceSettingController extends Controller
             ->with('success', "Extra branch attendance permissions removed for {$name}.");
     }
 
+    public function updateMovementAttendance(Request $request, Employee $employee)
+    {
+        $mode = $request->validate(['mode' => 'required|in:default,enabled,disabled'])['mode'];
+        $override = $mode === 'default' ? null : $mode === 'enabled';
+        DB::transaction(function () use ($employee, $override, $request) {
+            $employee = Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
+            $previous = $employee->movement_attendance_override;
+            if ($previous === $override) {
+                return;
+            }
+            $employee->movement_attendance_override = $override;
+            $employee->saveQuietly();
+            activity('attendance')->causedBy($request->user())->performedOn($employee)
+                ->withProperties(['previous' => $previous, 'override' => $override])
+                ->log('Updated movement auto attendance assignment');
+        });
+
+        return back()->with('success', 'Movement auto attendance assignment saved.');
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -231,14 +253,17 @@ class AttendanceSettingController extends Controller
             'projects' => $service->getProjectPermissionsSummary(),
             'employees' => $service->getEmployeePermissionsSummary(),
             'allProjects' => Project::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])->all(),
-            'allEmployees' => Employee::query()
+            'allEmployees' => MovementAttendancePolicy::employees()
                 ->where('status', 'active')
-                ->with('branch:id,name,branch_code')
                 ->orderBy('name_en')
-                ->get(['id', 'employee_id', 'pin', 'name_en', 'name_bn', 'current_branch_id', 'project_id'])
+                ->get()
                 ->map(fn ($e) => [
                     'id' => $e->id,
                     'employee_code' => $e->employee_id,
+                    'designation' => $e->designation?->name,
+                    'name_bn' => $e->name_bn,
+                    'default_reason' => MovementAttendancePolicy::defaultReason($e),
+                    'override' => $e->movement_attendance_override,
                     'pin' => $e->pin,
                     'name' => trim((string) ($e->name_en ?: $e->name_bn ?: $e->employee_id)),
                     'branch_name' => $e->branch?->name,

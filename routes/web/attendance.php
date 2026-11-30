@@ -65,6 +65,7 @@ Route::middleware(['permission:attendance.view'])->prefix('attendance')->name('a
         Route::get('/', [AttendanceSettingController::class, 'index'])->name('index');
         Route::post('/toggle-bulk-attendance', [AttendanceSettingController::class, 'toggleBulkAttendance'])->name('toggle-bulk-attendance');
         Route::post('/toggle-multi-day-movement', [AttendanceSettingController::class, 'toggleMultiDayMovement'])->name('toggle-multi-day-movement');
+        Route::put('/movement-auto-attendance/{employee}', [AttendanceSettingController::class, 'updateMovementAttendance'])->name('movement-auto-attendance.update');
         Route::put('/guard-shift', [AttendanceSettingController::class, 'updateGuardShift'])->name('guard-shift');
         Route::put('/device-log-keep', [AttendanceSettingController::class, 'updateDeviceLogKeep'])->name('device-log-keep');
         Route::post('/office-open-dates', [AttendanceSettingController::class, 'storeOfficeOpenDate'])->name('office-open-dates.store');

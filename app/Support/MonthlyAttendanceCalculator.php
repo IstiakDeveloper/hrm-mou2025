@@ -71,6 +71,33 @@ class MonthlyAttendanceCalculator
                 ? Carbon::parse($employee->joining_date)->toDateString()
                 : null;
 
+            $movementPeriods = [];
+            foreach ($movementsByEmployeeId[$empId] ?? [] as $movement) {
+                $enabled = data_get($movement, 'auto_attendance_enabled');
+                $status = data_get($movement, 'status');
+                if ($enabled !== null && ! $enabled) {
+                    continue;
+                }
+                if (! in_array($status, ['active', 'completed'], true) && ! ($enabled && $status === 'approved')) {
+                    continue;
+                }
+                // Eloquent serializes timestamps in UTC. Use the local workday for new movements.
+                $calendarDate = static function ($value) use ($enabled): string {
+                    $date = Carbon::parse($value);
+
+                    return ($enabled ? $date->timezone(config('app.timezone')) : $date)->toDateString();
+                };
+                $start = $calendarDate(data_get($movement, 'from_datetime'));
+                $end = $start;
+                if (data_get($movement, 'is_multi_day')) {
+                    $end = $calendarDate(data_get($movement, 'to_datetime') ?? $start);
+                    if ($enabled && ($returned = data_get($movement, 'actual_return_datetime'))) {
+                        $end = min($end, $calendarDate($returned));
+                    }
+                }
+                $movementPeriods[] = [$start, $end];
+            }
+
             for ($day = 1; $day <= $daysInMonth; $day++) {
                 $ymd = $month->copy()->setDay($day)->format('Y-m-d');
 
@@ -96,24 +123,10 @@ class MonthlyAttendanceCalculator
                 $shiftType = is_array($attRow) ? ($attRow['shift_type'] ?? null) : null;
 
                 $hasMovement = false;
-                if (isset($movementsByEmployeeId[$empId])) {
-                    foreach ($movementsByEmployeeId[$empId] as $m) {
-                        $from = Carbon::parse($m['from_datetime'] ?? $m->from_datetime)->format('Y-m-d');
-                        $status = $m['status'] ?? $m->status;
-                        $isMulti = ! empty($m['is_multi_day'] ?? $m->is_multi_day ?? false);
-
-                        if (in_array($status, ['active', 'completed'], true)) {
-                            if ($isMulti) {
-                                $to = Carbon::parse($m['to_datetime'] ?? $m->to_datetime ?? $from)->format('Y-m-d');
-                                if ($ymd >= $from && $ymd <= $to) {
-                                    $hasMovement = true;
-                                    break;
-                                }
-                            } elseif ($ymd === $from) {
-                                $hasMovement = true;
-                                break;
-                            }
-                        }
+                foreach ($movementPeriods as [$start, $end]) {
+                    if ($start <= $ymd && $ymd <= $end) {
+                        $hasMovement = true;
+                        break;
                     }
                 }
 
