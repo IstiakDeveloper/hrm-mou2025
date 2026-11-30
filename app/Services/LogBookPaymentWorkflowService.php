@@ -320,16 +320,11 @@ class LogBookPaymentWorkflowService
             return OrganogramAccessService::isMicrofinanceAssistantDirector($user);
         }
 
-        if (in_array($tier, [self::TIER_BRANCH_MANAGER, self::TIER_REGIONAL_MANAGER], true)) {
-            return OrganogramAccessService::isMicrofinanceAssistantDirector($user)
-                || OrganogramAccessService::isMicrofinanceDirector($user);
-        }
-
-        if ($tier === self::TIER_ZONAL_MANAGER) {
-            return OrganogramAccessService::isMicrofinanceDirector($user);
-        }
-
-        return false;
+        return match ($tier) {
+            self::TIER_BRANCH_MANAGER => OrganogramAccessService::isMicrofinanceAssistantDirector($user),
+            self::TIER_REGIONAL_MANAGER, self::TIER_ZONAL_MANAGER => OrganogramAccessService::isMicrofinanceDirector($user),
+            default => false,
+        };
     }
 
     public function userCanReject(User $user, MovementLogBookPayment $payment): bool
@@ -389,8 +384,8 @@ class LogBookPaymentWorkflowService
                 self::TIER_STAFF => $this->regionalManagerEmployeeId($payment->employee)
                     ? 'Awaiting Regional Manager approval'
                     : 'Awaiting Assistant Director approval (RM vacant)',
-                self::TIER_BRANCH_MANAGER, self::TIER_REGIONAL_MANAGER => 'Awaiting Assistant Director or Director (Microfinance) approval',
-                self::TIER_ZONAL_MANAGER => 'Awaiting Director (Microfinance) approval',
+                self::TIER_BRANCH_MANAGER => 'Awaiting Assistant Director (Microfinance) approval',
+                self::TIER_REGIONAL_MANAGER, self::TIER_ZONAL_MANAGER => 'Awaiting Director (Microfinance) approval',
                 default => 'Awaiting approval',
             };
         }
