@@ -163,26 +163,17 @@ class ZktecoAttendanceIngestService
                 $attendance->status = 'holiday';
             } elseif ($this->isEmployeeOnLeave($employee->id, $today)) {
                 $attendance->status = 'leave';
-            } elseif ($this->isEmployeeOnMovement($employee->id, $today)) {
+            } elseif ($movement = $this->movementForAttendanceWrite($employee->id, $today)) {
                 $attendance->status = 'on_duty';
-
-                $movement = Movement::where('employee_id', $employee->id)
-                    ->coveringAttendanceDate($today)
-                    ->first();
-
-                if ($movement?->auto_attendance_enabled) {
+                if ($movement->auto_attendance_enabled) {
                     app(MovementAttendanceService::class)->sync(null, $movement);
                     $processed++;
 
                     continue;
                 }
-                if ($movement) {
-                    $attendance->movement_id = $movement->id;
-                    $fromDate = Carbon::parse($movement->from_datetime)->format('Y-m-d');
-
-                    if ($fromDate == $today) {
-                        $attendance->check_in = Carbon::parse($movement->from_datetime)->format('H:i:s');
-                    }
+                $attendance->movement_id = $movement->id;
+                if ($movement->from_datetime->toDateString() === $today) {
+                    $attendance->check_in = $movement->from_datetime->format('H:i:s');
                 }
             }
 
@@ -230,8 +221,7 @@ class ZktecoAttendanceIngestService
                 ->whereDate('date', $date)
                 ->first();
 
-            $movement = Movement::where('employee_id', $employee->id)
-                ->coveringAttendanceDate($date)->first();
+            $movement = $this->movementForAttendanceWrite($employee->id, $date);
 
             if ($attendance) {
                 $base = $attendance->attendance_before_movement;
@@ -253,7 +243,7 @@ class ZktecoAttendanceIngestService
                 }
 
                 if ($updated || $attendance->isDirty()) {
-                    $this->updateAttendanceStatus($attendance);
+                    $this->updateAttendanceStatus($attendance, $movement);
                     $attendance->save();
                 }
             } else {
@@ -267,7 +257,7 @@ class ZktecoAttendanceIngestService
                     $attendance->movement_id = $movement->id;
                 }
 
-                $this->updateAttendanceStatus($attendance);
+                $this->updateAttendanceStatus($attendance, $movement);
                 $attendance->save();
             }
 
@@ -298,7 +288,7 @@ class ZktecoAttendanceIngestService
         return $updated;
     }
 
-    private function updateAttendanceStatus(Attendance $attendance): void
+    private function updateAttendanceStatus(Attendance $attendance, ?Movement $movement): void
     {
         if (AttendanceSetting::isWeekendForEmployee($attendance->date, (int) $attendance->employee_id)) {
             $attendance->status = 'weekend';
@@ -315,7 +305,7 @@ class ZktecoAttendanceIngestService
             return;
         }
 
-        if ($this->isEmployeeOnMovement($attendance->employee_id, $attendance->date)) {
+        if ($movement) {
             $attendance->status = 'on_duty';
 
             return;
@@ -324,11 +314,11 @@ class ZktecoAttendanceIngestService
         $attendance->applyPunchStatus();
     }
 
-    private function isEmployeeOnMovement($employeeId, $date): bool
+    private function movementForAttendanceWrite(int $employeeId, string $date): ?Movement
     {
         return Movement::where('employee_id', $employeeId)
-            ->coveringAttendanceDate(Carbon::parse($date)->format('Y-m-d'))
-            ->exists();
+            ->coveringAttendanceDate($date)
+            ->get()->first(fn (Movement $movement) => $movement->allowsAttendanceWrites());
     }
 
     private function isEmployeeOnLeave($employeeId, $date): bool

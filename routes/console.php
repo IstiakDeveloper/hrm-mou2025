@@ -106,7 +106,7 @@ Artisan::command('movement:backfill-attendance-times {--from= : Start date (Y-m-
 
     $q = Movement::query()
         ->where('movement_type', 'official')
-        ->whereNotNull('id');
+        ->eligibleForAttendance();
 
     if ($from) $q->where('from_datetime', '>=', $from);
     if ($to) $q->where('from_datetime', '<=', $to);
@@ -116,8 +116,13 @@ Artisan::command('movement:backfill-attendance-times {--from= : Start date (Y-m-
 
     $totalAttendancesTouched = 0;
     $totalUpdated = 0;
+    $legacyEligibility = [];
 
     foreach ($movements as $movement) {
+        if ($movement->auto_attendance_enabled === null
+            && ! ($legacyEligibility[$movement->employee_id] ??= $movement->allowsAttendanceWrites())) {
+            continue;
+        }
         $start = Carbon::parse($movement->from_datetime)->startOfDay();
         $endBase = $movement->actual_return_datetime ?: $movement->to_datetime;
         if (!$endBase) continue;

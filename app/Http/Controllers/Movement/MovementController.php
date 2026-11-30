@@ -782,6 +782,10 @@ class MovementController extends Controller
      */
     public function updateAttendanceForMovement(Movement $movement)
     {
+        if (! $movement->allowsAttendanceWrites()) {
+            return;
+        }
+
         if ($movement->is_multi_day) {
             $this->updateAttendanceForMultiDayMovement($movement);
 
@@ -1793,6 +1797,10 @@ class MovementController extends Controller
      */
     private function updateAttendanceForCompletion(Movement $movement, $returnDateTime)
     {
+        if (! $movement->allowsAttendanceWrites()) {
+            return;
+        }
+
         $workTimes = $this->getBranchWorkTimesForEmployee((int) $movement->employee_id);
         $movementStart = Carbon::parse($movement->from_datetime);
         $return = $returnDateTime instanceof Carbon ? $returnDateTime : Carbon::parse($returnDateTime);

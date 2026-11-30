@@ -8,9 +8,11 @@ use App\Models\AttendanceDeviceCommand;
 use App\Models\AttendanceDeviceUser;
 use App\Models\AttendanceSetting;
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Designation;
 use App\Models\Employee;
 use App\Models\GuardShiftSetting;
+use App\Models\MovementAttendanceRule;
 use App\Models\OfficeOpenDate;
 use App\Models\Project;
 use App\Models\ZktecoSyncSetting;
@@ -105,6 +107,7 @@ class AttendanceSettingController extends Controller
             'devicePushes' => $this->devicePushRows(),
             'officeOpenDates' => $this->officeOpenDateRows(),
             'multiBranchPermissions' => $this->multiBranchPermissionsData(),
+            'movementAutoAttendance' => $this->movementAutoAttendanceData(),
         ]);
     }
 
@@ -240,6 +243,244 @@ class AttendanceSettingController extends Controller
         });
 
         return back()->with('success', 'Movement auto attendance assignment saved.');
+    }
+
+    public function saveMovementAttendanceRules(Request $request)
+    {
+        $data = $request->validate([
+            'scope_type' => 'required|in:branch,project,department',
+            'scope_ids' => 'required|array|min:1',
+            'scope_ids.*' => 'required|integer|min:1',
+            'is_enabled' => 'required|boolean',
+        ]);
+
+        $scopeType = $data['scope_type'];
+        $scopeIds = array_values(array_unique(array_map('intval', $data['scope_ids'])));
+        $isEnabled = (bool) $data['is_enabled'];
+
+        $table = match ($scopeType) {
+            MovementAttendanceRule::SCOPE_BRANCH => 'branches',
+            MovementAttendanceRule::SCOPE_PROJECT => 'projects',
+            MovementAttendanceRule::SCOPE_DEPARTMENT => 'departments',
+        };
+
+        $validIds = DB::table($table)->whereIn('id', $scopeIds)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (count($validIds) !== count($scopeIds)) {
+            return back()->withErrors(['scope_ids' => 'One or more selected items could not be found.']);
+        }
+
+        $userId = $request->user()?->id;
+
+        DB::transaction(function () use ($scopeType, $validIds, $isEnabled, $userId, $request) {
+            foreach ($validIds as $scopeId) {
+                $existing = MovementAttendanceRule::query()
+                    ->where('scope_type', $scopeType)
+                    ->where('scope_id', $scopeId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $previous = $existing->is_enabled;
+                    $existing->is_enabled = $isEnabled;
+                    $existing->updated_by = $userId;
+                    $existing->save();
+                } else {
+                    $previous = null;
+                    $existing = MovementAttendanceRule::create([
+                        'scope_type' => $scopeType,
+                        'scope_id' => $scopeId,
+                        'is_enabled' => $isEnabled,
+                        'created_by' => $userId,
+                        'updated_by' => $userId,
+                    ]);
+                }
+
+                activity('attendance')->causedBy($request->user())->performedOn($existing)
+                    ->withProperties([
+                        'scope_type' => $scopeType,
+                        'scope_id' => $scopeId,
+                        'previous' => $previous,
+                        'is_enabled' => $isEnabled,
+                    ])
+                    ->log('Saved movement auto attendance rule');
+            }
+        });
+
+        $count = count($validIds);
+
+        return back()->with('success', "Movement auto attendance rule saved for {$count} {$scopeType}(s).");
+    }
+
+    public function destroyMovementAttendanceRule(Request $request, MovementAttendanceRule $rule)
+    {
+        $meta = [
+            'scope_type' => $rule->scope_type,
+            'scope_id' => $rule->scope_id,
+            'is_enabled' => $rule->is_enabled,
+        ];
+
+        $rule->delete();
+
+        activity('attendance')->causedBy($request->user())
+            ->withProperties($meta)
+            ->log('Removed movement auto attendance rule');
+
+        return back()->with('success', 'Movement auto attendance rule removed.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function movementAutoAttendanceData(): array
+    {
+        $activeEmployees = MovementAttendancePolicy::employees()
+            ->where('status', 'active')
+            ->get();
+
+        $headOfficeCount = 0;
+        $rmZmCount = 0;
+        $branchCounts = [];
+        $projectCounts = [];
+        $departmentCounts = [];
+
+        foreach ($activeEmployees as $emp) {
+            if ($emp->current_branch_id) {
+                $branchCounts[(int) $emp->current_branch_id] = ($branchCounts[(int) $emp->current_branch_id] ?? 0) + 1;
+            }
+            if ($emp->project_id) {
+                $projectCounts[(int) $emp->project_id] = ($projectCounts[(int) $emp->project_id] ?? 0) + 1;
+            }
+            if ($emp->department_id) {
+                $departmentCounts[(int) $emp->department_id] = ($departmentCounts[(int) $emp->department_id] ?? 0) + 1;
+            }
+
+            $reason = MovementAttendancePolicy::defaultReason($emp);
+            if ($reason === 'Head Office') {
+                $headOfficeCount++;
+            } elseif (in_array($reason, ['Regional Manager', 'Zonal Manager'], true)) {
+                $rmZmCount++;
+            }
+        }
+
+        $branches = Branch::query()
+            ->where('is_active', true)
+            ->orderByDesc('is_head_office')
+            ->orderBy('name')
+            ->get(['id', 'name', 'branch_code', 'is_head_office'])
+            ->map(fn (Branch $b) => [
+                'id' => $b->id,
+                'name' => $b->name,
+                'code' => $b->branch_code,
+                'is_head_office' => (bool) $b->is_head_office,
+                'staff_count' => $branchCounts[$b->id] ?? 0,
+            ])
+            ->values()
+            ->all();
+
+        $projects = Project::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code'])
+            ->map(fn (Project $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'code' => $p->code,
+                'staff_count' => $projectCounts[$p->id] ?? 0,
+            ])
+            ->values()
+            ->all();
+
+        $departments = Department::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Department $d) => [
+                'id' => $d->id,
+                'name' => $d->name,
+                'staff_count' => $departmentCounts[$d->id] ?? 0,
+            ])
+            ->values()
+            ->all();
+
+        $branchMap = collect($branches)->keyBy('id');
+        $projectMap = collect($projects)->keyBy('id');
+        $departmentMap = collect($departments)->keyBy('id');
+
+        $rules = [];
+
+        if (Schema::hasTable('movement_attendance_rules')) {
+            foreach (MovementAttendanceRule::query()->orderBy('scope_type')->orderBy('id')->get() as $rule) {
+                $target = match ($rule->scope_type) {
+                    MovementAttendanceRule::SCOPE_BRANCH => $branchMap->get($rule->scope_id) ?? Branch::withTrashed()->find($rule->scope_id),
+                    MovementAttendanceRule::SCOPE_PROJECT => $projectMap->get($rule->scope_id) ?? Project::find($rule->scope_id),
+                    MovementAttendanceRule::SCOPE_DEPARTMENT => $departmentMap->get($rule->scope_id) ?? Department::find($rule->scope_id),
+                    default => null,
+                };
+
+                if (! $target) {
+                    continue;
+                }
+
+                $name = is_array($target) ? $target['name'] : $target->name;
+                $code = is_array($target) ? ($target['code'] ?? null) : ($target->branch_code ?? $target->code ?? null);
+                $isHo = is_array($target) ? (bool) ($target['is_head_office'] ?? false) : (bool) ($target->is_head_office ?? false);
+                $staffCount = is_array($target)
+                    ? ($target['staff_count'] ?? 0)
+                    : match ($rule->scope_type) {
+                        MovementAttendanceRule::SCOPE_BRANCH => $branchCounts[$rule->scope_id] ?? 0,
+                        MovementAttendanceRule::SCOPE_PROJECT => $projectCounts[$rule->scope_id] ?? 0,
+                        MovementAttendanceRule::SCOPE_DEPARTMENT => $departmentCounts[$rule->scope_id] ?? 0,
+                        default => 0,
+                    };
+
+                $rules[] = [
+                    'id' => $rule->id,
+                    'key' => "{$rule->scope_type}-{$rule->scope_id}",
+                    'scope_type' => $rule->scope_type,
+                    'scope_id' => $rule->scope_id,
+                    'name' => $name,
+                    'code' => $code,
+                    'is_enabled' => (bool) $rule->is_enabled,
+                    'affected_count' => $staffCount,
+                    'default_note' => $rule->scope_type === MovementAttendanceRule::SCOPE_BRANCH && $isHo
+                        ? 'Head Office (Default: Enabled)'
+                        : ucfirst($rule->scope_type).' rule',
+                ];
+            }
+        }
+
+        foreach ($activeEmployees as $emp) {
+            if ($emp->movement_attendance_override === null) {
+                continue;
+            }
+
+            $defaultReason = MovementAttendancePolicy::defaultReason($emp);
+            $rules[] = [
+                'id' => $emp->id,
+                'key' => "employee-{$emp->id}",
+                'scope_type' => 'employee',
+                'scope_id' => $emp->id,
+                'name' => trim((string) ($emp->name_en ?: $emp->name_bn ?: $emp->employee_id)),
+                'code' => $emp->pin ?: $emp->employee_id,
+                'designation' => $emp->designation?->name,
+                'branch_name' => $emp->branch?->name,
+                'is_enabled' => (bool) $emp->movement_attendance_override,
+                'affected_count' => 1,
+                'default_note' => $defaultReason ? "Default: Enabled ({$defaultReason})" : 'Default: Disabled (Branch staff)',
+            ];
+        }
+
+        return [
+            'defaults' => [
+                'head_office_count' => $headOfficeCount,
+                'rm_zm_count' => $rmZmCount,
+                'total_default_enabled' => $headOfficeCount + $rmZmCount,
+                'total_active_employees' => $activeEmployees->count(),
+            ],
+            'rules' => $rules,
+            'branches' => $branches,
+            'projects' => $projects,
+            'departments' => $departments,
+        ];
     }
 
     /**

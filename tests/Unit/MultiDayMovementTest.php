@@ -251,14 +251,81 @@ test('personal and weekend days do not create punches and a late single-day clos
     expect(Attendance::sole()->check_in)->toBeNull()->and(Attendance::sole()->status)->toBe('absent');
 });
 
-test('legacy movements keep their attendance eligibility after an employee opt-out', function () {
+test('completed historical movements retain their original report eligibility after an employee opt-out', function () {
     Employee::whereKey($this->employee)->update(['movement_attendance_override' => false]);
     $id = DB::table('movements')->insertGetId(['employee_id' => $this->employee->id,
-        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 18:00']);
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 18:00', 'status' => 'completed']);
     $visit = Movement::findOrFail($id);
     $visit->update(['status' => 'completed', 'actual_return_datetime' => '2026-10-12 16:00']);
     expect($visit->auto_attendance_enabled)->toBeNull()
         ->and(Movement::coveringAttendanceDate('2026-10-12')->sole()->id)->toBe($id);
+});
+
+test('web close respects the branch officer rule for an already open movement', function (bool $legacy, ?bool $assignment, ?string $expectedOut) {
+    Carbon::setTestNow('2026-10-12 16:30:00');
+    Employee::whereKey($this->employee)->update(['current_branch_id' => $this->branchA->id, 'movement_attendance_override' => $assignment]);
+    Schema::create('movement_log_books', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('employee_id');
+        $table->unsignedBigInteger('movement_id')->nullable();
+        $table->date('date');
+        $table->time('return_time')->nullable();
+        $table->decimal('end_meter_reading')->nullable();
+    });
+    DB::table('attendances')->insert(['employee_id' => $this->employee->id, 'date' => '2026-10-12', 'check_in' => '08:30:00']);
+    $visit = $legacy ? Movement::findOrFail(DB::table('movements')->insertGetId([
+        'employee_id' => $this->employee->id, 'status' => 'active', 'movement_type' => 'official',
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00',
+    ])) : officialVisit($this->employee);
+    $user = (new User)->forceFill(['employee_id' => $this->employee->id])
+        ->setRelation('employee', $this->employee)->setRelation('role', new \App\Models\Role(['name' => 'Super Admin']))
+        ->setRelation('roles', collect());
+    $this->actingAs($user);
+    $request = Request::create('/', 'POST', ['create_log_book' => false, 'work_result' => 'Visit completed']);
+    app(\App\Http\Controllers\Movement\MovementController::class)->complete($request, $visit);
+    expect($visit->fresh()->status)->toBe('completed')
+        ->and(Attendance::sole()->check_in->format('H:i'))->toBe('08:30')
+        ->and(Attendance::sole()->check_out?->format('H:i'))->toBe($expectedOut);
+})->with([
+    'open before deployment, default off' => [true, null, null],
+    'open before deployment, individually enabled' => [true, true, '16:30'],
+    'new movement, default off' => [false, null, null],
+    'new movement, individually enabled' => [false, true, '16:30'],
+]);
+
+test('approving a penalty leaves attendance alone for an ineligible officer', function (bool $legacy) {
+    Carbon::setTestNow('2026-10-12 16:30');
+    Employee::whereKey($this->employee)->update(['current_branch_id' => $this->branchA->id]);
+    $visit = $legacy ? Movement::findOrFail(DB::table('movements')->insertGetId([
+        'employee_id' => $this->employee->id, 'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00',
+    ])) : officialVisit($this->employee);
+    Schema::table('movement_penalties', function (Blueprint $table) {
+        foreach (['payment_method', 'sender_number', 'transaction_id', 'admin_remarks'] as $column) {
+            $table->string($column)->nullable();
+        }
+        $table->unsignedBigInteger('approved_by')->nullable();
+        $table->timestamp('payment_submitted_at')->nullable();
+        $table->timestamp('approved_at')->nullable();
+    });
+    $penalty = MovementPenalty::create(['movement_id' => $visit->id, 'employee_id' => $this->employee->id, 'status' => 'pending_verification']);
+    $admin = (new User)->forceFill(['id' => 1])->setRelation('role', new \App\Models\Role(['name' => 'Super Admin']))
+        ->setRelation('roles', collect());
+    $this->actingAs($admin);
+    $request = Request::create('/', 'POST', ['action_type' => 'paid']);
+    $request->setUserResolver(fn () => $admin);
+    app(\App\Http\Controllers\Movement\MovementPenaltyController::class)->approvePenalty($request, $penalty->id);
+    expect($penalty->fresh()->status)->toBe('approved')->and(Attendance::count())->toBe(0);
+})->with([true, false]);
+
+test('backfilling a legacy linked attendance cannot synthesize punches for a branch officer', function () {
+    Employee::whereKey($this->employee)->update(['current_branch_id' => $this->branchA->id]);
+    $id = DB::table('movements')->insertGetId(['employee_id' => $this->employee->id,
+        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00', 'status' => 'completed',
+        'actual_return_datetime' => '2026-10-12 16:30']);
+    DB::table('attendances')->insert(['employee_id' => $this->employee->id, 'date' => '2026-10-12',
+        'movement_id' => $id, 'check_in' => '08:30:00']);
+    $this->artisan('movement:backfill-attendance-times')->assertSuccessful();
+    expect(Attendance::sole()->check_in->format('H:i'))->toBe('08:30')->and(Attendance::sole()->check_out)->toBeNull();
 });
 
 test('moving an official visit to another employee uses their policy and removes the previous automatic punch', function () {

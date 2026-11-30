@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import Layout from '@/layouts/AdminLayout';
-import MovementAutoAttendance, { type MovementAttendanceEmployee } from './movement-auto-attendance';
+import MovementAutoAttendance, { type MovementAttendanceEmployee, type MovementAutoAttendanceData } from './movement-auto-attendance';
 import {
   Table,
   TableBody,
@@ -158,6 +158,7 @@ interface AttendanceSettingsIndexProps {
   devicePushes?: DevicePushRow[];
   officeOpenDates?: OfficeOpenDateRow[];
   multiBranchPermissions?: MultiBranchPermissionsData;
+  movementAutoAttendance?: MovementAutoAttendanceData;
 }
 
 interface GuardDesignation {
@@ -187,6 +188,7 @@ export default function AttendanceSettingsIndex({
   devicePushes = [],
   officeOpenDates = [],
   multiBranchPermissions = { projects: [], employees: [], allProjects: [], allEmployees: [] },
+  movementAutoAttendance,
 }: AttendanceSettingsIndexProps) {
   const { auth } = usePage().props as any;
   const isSuperAdminUser = isSuperAdmin(auth);
@@ -645,7 +647,10 @@ export default function AttendanceSettingsIndex({
           </Card>
         )}
 
-        <MovementAutoAttendance employees={multiBranchPermissions.allEmployees} />
+        <MovementAutoAttendance
+          employees={multiBranchPermissions.allEmployees}
+          data={movementAutoAttendance}
+        />
 
         {/* Desktop 2-Grid: Guard Shift & Multi-Day Movement Configuration Tables */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

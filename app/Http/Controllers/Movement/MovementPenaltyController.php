@@ -650,7 +650,7 @@ class MovementPenaltyController extends Controller
         MovementPenalty $penalty,
         bool $wasWaivedWithoutPayment
     ): void {
-        if ($movement->movement_type !== 'official') {
+        if (! $movement->allowsAttendanceWrites()) {
             return;
         }
 

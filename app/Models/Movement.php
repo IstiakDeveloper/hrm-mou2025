@@ -52,6 +52,13 @@ class Movement extends Model
             Employee::whereKey($employeeIds)->orderBy('id')->lockForUpdate()->get(['id']);
             if (! $movement->exists || ($movement->auto_attendance_enabled !== null && $movement->isDirty('employee_id'))) {
                 $movement->auto_attendance_enabled = MovementAttendancePolicy::enabledFor((int) $movement->employee_id);
+            } elseif ($movement->auto_attendance_enabled === null
+                && $movement->movement_type === 'official'
+                && $movement->isDirty(['status', 'employee_id'])
+                && in_array($movement->getRawOriginal('status'), ['pending', 'approved', 'active'], true)
+                && ! $movement->allowsAttendanceWrites()) {
+                // An open legacy visit must not become eligible again during a later sync.
+                $movement->auto_attendance_enabled = false;
             }
         });
         static::saved(function (Movement $movement) {
@@ -176,6 +183,13 @@ class Movement extends Model
     public function scopeEligibleForAttendance($query)
     {
         return $query->where(fn ($q) => $q->whereNull('auto_attendance_enabled')->orWhere('auto_attendance_enabled', true));
+    }
+
+    /** New visits have a fixed decision. Legacy visits need the employee rule before writing a punch. */
+    public function allowsAttendanceWrites(): bool
+    {
+        return $this->movement_type === 'official'
+            && ($this->auto_attendance_enabled ?? MovementAttendancePolicy::enabledFor((int) $this->employee_id));
     }
 
     public function scopeCoveringAttendanceDate($query, string $ymd)
