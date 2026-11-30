@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '500')
+@section('title', 'Server Error')
+@section('subtitle', 'সার্ভারে একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।')
+@section('message', 'An unexpected server error occurred while processing your request. Please try again or contact the system administrator.')

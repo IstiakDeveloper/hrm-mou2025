@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '403')
+@section('title', 'Access Denied')
+@section('subtitle', 'আপনার এই পেজ বা অ্যাকশনে প্রবেশের অনুমতি নেই।')
+@section('message', ($exception?->getMessage() ?: 'You do not have permission to access this resource.'))

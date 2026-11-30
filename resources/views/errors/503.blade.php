@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '503')
+@section('title', 'Service Unavailable')
+@section('subtitle', 'সার্ভার রক্ষণাবেক্ষণ বা সাময়িকভাবে বন্ধ রয়েছে।')
+@section('message', 'The system is currently undergoing maintenance. Please try again shortly.')

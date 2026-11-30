@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '404')
+@section('title', 'Page Not Found')
+@section('subtitle', 'অনুরোধ করা পেজ বা তথ্য পাওয়া যায়নি।')
+@section('message', 'The requested URL or record could not be found. It may have been moved or deleted.')

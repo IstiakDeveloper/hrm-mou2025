@@ -299,6 +299,51 @@ export default function PenaltyPayment({
                     </Button>
                 </div>
 
+                {/* HIGHLIGHTED PENALTY REASON CARD */}
+                <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-4 shadow-sm space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 text-amber-950">
+                            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+                            <h2 className="text-sm font-black">কেন আপনার অ্যাকাউন্ট লক ও জরিমানা হয়েছে:</h2>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
+                            মোট বকেয়া: ৳{payableAmount.toFixed(0)}
+                        </span>
+                    </div>
+
+                    <div className="space-y-2">
+                        {penaltiesList.map((item) => {
+                            const isAbsent = item.penalty_type === 'attendance_absent';
+                            return (
+                                <div
+                                    key={item.id}
+                                    className="bg-white border border-amber-200 rounded-lg p-3 flex items-start justify-between gap-3"
+                                >
+                                    <div className="space-y-1">
+                                        <span
+                                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                                                isAbsent
+                                                    ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                                    : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                                            }`}
+                                        >
+                                            {isAbsent ? 'অনুপস্থিতি জরিমানা (Attendance Absent)' : 'মুভমেন্ট জরিমানা (Movement Overdue)'}
+                                        </span>
+                                        <p className="text-xs font-bold text-zinc-900">
+                                            {isAbsent
+                                                ? `তারিখ: ${item.absent_date ? item.absent_date.slice(0, 10) : 'গতকাল'} — কর্মদিবসে অনুপস্থিত (Absent) থাকায় জরিমানা।`
+                                                : `মুভমেন্ট #${item.movement?.id ?? item.id}${item.movement?.purpose ? ` (${item.movement.purpose})` : ''} — রাত ১২:০০ টার মধ্যে ক্লোজ না করায় ${item.overdue_days} দিনের জরিমানা।`}
+                                        </p>
+                                    </div>
+                                    <span className="text-sm font-black text-rose-600 shrink-0">
+                                        ৳{Number(item.total_fine).toFixed(0)}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
                 {/* STRICT RED WARNING: SEND MONEY STOPPED, PAYMENT ONLY */}
                 <div className="bg-rose-50 border-2 border-rose-500 rounded-xl p-4 shadow-sm text-rose-950 space-y-2">
                     <div className="flex items-center space-x-2 text-rose-700">

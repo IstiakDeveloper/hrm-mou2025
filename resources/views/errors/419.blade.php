@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '419')
+@section('title', 'Session Expired')
+@section('subtitle', 'নিরাপত্তা টোকেন বা সেশনের মেয়াদ শেষ হয়েছে।')
+@section('message', 'Your session expired due to inactivity. Please reload the page and try again.')

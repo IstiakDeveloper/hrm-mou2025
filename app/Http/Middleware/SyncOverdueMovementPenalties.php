@@ -45,7 +45,8 @@ class SyncOverdueMovementPenalties
                 }
 
                 app(MovementPenaltySyncService::class)->sync();
-                app(AbsentPenaltySyncService::class)->sync();
+                // Absent penalty auto-sync temporarily disabled:
+                // app(AbsentPenaltySyncService::class)->sync();
 
                 Cache::put($cacheKey, true, BangladeshDate::now()->endOfDay());
             });

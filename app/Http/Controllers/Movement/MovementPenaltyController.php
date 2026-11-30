@@ -525,15 +525,7 @@ class MovementPenaltyController extends Controller
         $pendingPenalties = $this->inertiaPagination($pendingPaginator);
 
         // Tab 2: Paid Penalties Query (approved WITH payment info)
-        $paidQuery = (clone $baseQuery)->where('status', 'approved')->where(function ($q) {
-            $q->where(function ($sq) {
-                $sq->whereNotNull('sender_number')->where('sender_number', '!=', '');
-            })->orWhere(function ($sq) {
-                $sq->whereNotNull('transaction_id')->where('transaction_id', '!=', '');
-            })->orWhere(function ($sq) {
-                $sq->whereNotNull('payment_method')->where('payment_method', '!=', '');
-            });
-        })->orderByDesc('id');
+        $paidQuery = (clone $baseQuery)->paid()->orderByDesc('id');
 
         $paidPaginator = $stats['paid_count'] > 0
             ? (clone $paidQuery)->paginate($perPage, ['*'], 'paid_page')->withQueryString()

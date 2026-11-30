@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\MovementFineGate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -101,6 +102,15 @@ class MovementPenalty extends Model
     public function isApproved(): bool
     {
         return $this->status === 'approved';
+    }
+
+    public function scopePaid(Builder $query): Builder
+    {
+        return $query->where('status', 'approved')->where(function (Builder $payment) {
+            $payment->where('sender_number', '!=', '')
+                ->orWhere('transaction_id', '!=', '')
+                ->orWhere('payment_method', '!=', '');
+        });
     }
 
     /**

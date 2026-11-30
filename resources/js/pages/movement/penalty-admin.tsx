@@ -869,7 +869,7 @@ export default function PenaltyAdmin({
                                 </button>
                             ))}
                         </div>
-                        <Button
+                        {/* <Button
                             size="sm"
                             onClick={handleSyncPenalties}
                             disabled={isSyncing}
@@ -877,25 +877,47 @@ export default function PenaltyAdmin({
                         >
                             <RefreshCw className={`w-3 h-3 mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
                             {isSyncing ? 'Syncing...' : 'Sync Penalties'}
-                        </Button>
+                        </Button> */}
                     </div>
                 </div>
 
                 {/* 2. COMPACT KPI CARDS */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                     {[
-                        { label: 'Unpaid / Locked', value: stats.unpaid_count, color: 'text-slate-700', bg: 'bg-slate-100', Icon: Lock },
-                        { label: 'Pending Verify', value: stats.pending_count, color: 'text-amber-600', bg: 'bg-amber-50', Icon: Clock },
-                        { label: 'Paid Penalties', value: stats.paid_count ?? stats.approved_count, color: 'text-emerald-600', bg: 'bg-emerald-50', Icon: CheckCircle2 },
-                        { label: 'Waived', value: stats.waived_count ?? 0, color: 'text-indigo-600', bg: 'bg-indigo-50', Icon: ShieldOff },
-                        { label: 'Rejected', value: stats.rejected_count, color: 'text-rose-600', bg: 'bg-rose-50', Icon: X },
-                        { label: 'Total Fine', value: `৳${Number(stats.total_fine_amount || 0).toLocaleString()}`, color: 'text-zinc-900', bg: 'bg-zinc-100', Icon: DollarSign },
+                        { label: 'Unpaid / Locked', value: stats.unpaid_count, sub: null as string | null, color: 'text-slate-700', bg: 'bg-slate-100', Icon: Lock },
+                        { label: 'Pending Verify', value: stats.pending_count, sub: null as string | null, color: 'text-amber-600', bg: 'bg-amber-50', Icon: Clock },
+                        {
+                            label: 'Paid (Collected)',
+                            value: `৳${Number(paidStats?.total_amount ?? 0).toLocaleString()}`,
+                            sub: `${stats.paid_count ?? stats.approved_count} paid`,
+                            color: 'text-emerald-600',
+                            bg: 'bg-emerald-50',
+                            Icon: CheckCircle2,
+                        },
+                        {
+                            label: 'Waived',
+                            value: stats.waived_count ?? 0,
+                            sub: `৳${Number(waivedStats?.total_amount ?? 0).toLocaleString()}`,
+                            color: 'text-indigo-600',
+                            bg: 'bg-indigo-50',
+                            Icon: ShieldOff,
+                        },
+                        { label: 'Rejected', value: stats.rejected_count, sub: null as string | null, color: 'text-rose-600', bg: 'bg-rose-50', Icon: X },
+                        {
+                            label: 'Total Fine',
+                            value: `৳${Number(stats.total_fine_amount || 0).toLocaleString()}`,
+                            sub: `Paid: ৳${Number(paidStats?.total_amount ?? 0).toLocaleString()}`,
+                            color: 'text-zinc-900',
+                            bg: 'bg-zinc-100',
+                            Icon: DollarSign,
+                        },
                     ].map((card) => (
                         <Card key={card.label} className="bg-white border-zinc-200/80 shadow-2xs">
                             <CardContent className="p-2.5 flex items-center justify-between">
                                 <div>
                                     <p className="text-[10px] text-zinc-500 font-medium">{card.label}</p>
                                     <p className={`text-sm sm:text-base font-bold mt-0.5 ${card.color}`}>{card.value}</p>
+                                    {card.sub && <p className="text-[10px] text-zinc-500 font-medium">{card.sub}</p>}
                                 </div>
                                 <div className={`p-1.5 rounded-lg ${card.bg} ${card.color}`}>
                                     <card.Icon className="w-3.5 h-3.5" />

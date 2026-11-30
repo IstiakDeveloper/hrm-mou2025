@@ -28,9 +28,10 @@ class CheckOverdueMovements extends Command
     public function handle(MovementPenaltySyncService $syncService, AbsentPenaltySyncService $absentSyncService): int
     {
         $count = $syncService->sync();
-        $absentCount = $absentSyncService->sync();
+        // Absent penalty auto-sync temporarily disabled:
+        // $absentCount = $absentSyncService->sync();
 
-        $this->info("Successfully processed {$count} overdue movements and {$absentCount} absent attendances for fine calculation.");
+        $this->info("Successfully processed {$count} overdue movements for fine calculation.");
 
         return Command::SUCCESS;
     }

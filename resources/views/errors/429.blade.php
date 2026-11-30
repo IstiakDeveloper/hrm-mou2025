@@ -1,0 +1,5 @@
+@extends('errors::minimal')
+@section('code', '429')
+@section('title', 'Too Many Requests')
+@section('subtitle', 'স্বল্প সময়ে অতিরিক্ত রিকোয়েস্ট পাঠানো হয়েছে।')
+@section('message', 'Please wait a few moments and try again.')
