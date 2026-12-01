@@ -291,7 +291,7 @@ class ConfirmationEvaluationWorkflowService
         return match ($status) {
             'submitted_to_rm' => $this->isUserAuthorizedForRm($user, $evaluation, $roleNames),
             'submitted_to_zm' => $this->isUserAuthorizedForZm($user, $evaluation, $roleNames),
-            'submitted_to_director' => $this->isUserAuthorizedForDirectorMf($user, $roleNames),
+            'submitted_to_director' => ! $this->isExecutiveDirector($user) && in_array('Director (Microfinance)', $roleNames, true),
             'submitted_to_director_fa' => $this->isUserAuthorizedForDirectorFa($user, $roleNames),
             'submitted_to_hr' => $this->isUserAuthorizedForHr($user, $roleNames),
             'submitted_to_ed' => $this->isUserAuthorizedForEd($user, $roleNames),
@@ -388,20 +388,6 @@ class ConfirmationEvaluationWorkflowService
         }
 
         return true;
-    }
-
-    private function isUserAuthorizedForDirectorMf(User $user, array $roleNames): bool
-    {
-        if ($this->isExecutiveDirector($user)) {
-            return false;
-        }
-
-        return in_array('Director (Microfinance)', $roleNames, true)
-            || in_array('Assistant Director (Microfinance)', $roleNames, true)
-            || $user->hasDirectPermission('organogram.microfinance_director')
-            || $user->hasDirectPermission('organogram.microfinance_assistant_director')
-            || OrganogramAccessService::isMicrofinanceDirector($user)
-            || OrganogramAccessService::isMicrofinanceAssistantDirector($user);
     }
 
     private function isUserAuthorizedForDirectorFa(User $user, array $roleNames): bool
@@ -625,9 +611,10 @@ class ConfirmationEvaluationWorkflowService
                 break;
 
             case 'submitted_to_director':
-                $directors = User::whereHas('role', fn ($q) => $q->whereIn('name', ['Director (Microfinance)', 'Assistant Director (Microfinance)']))
-                    ->orWhereHas('roles', fn ($q) => $q->whereIn('name', ['Director (Microfinance)', 'Assistant Director (Microfinance)']))
-                    ->get();
+                $directors = User::whereHas('role', fn ($q) => $q->where('name', 'Director (Microfinance)'))
+                    ->orWhereHas('roles', fn ($q) => $q->where('name', 'Director (Microfinance)'))
+                    ->get()
+                    ->filter(fn ($director) => $this->canUserReview($director, $evaluation));
                 $users = $users->merge($directors);
                 break;
 

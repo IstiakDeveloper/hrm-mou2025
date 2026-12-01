@@ -40,6 +40,7 @@ import {
 
 interface EditProps {
     evaluation: any;
+    canSubmit: boolean;
     isReviewerEdit?: boolean;
     returnComment?: string | null;
     userHasSignature?: boolean;
@@ -48,6 +49,7 @@ interface EditProps {
 
 export default function ConfirmationEvaluationEdit({ 
     evaluation,
+    canSubmit,
     isReviewerEdit = false,
     returnComment = null,
     templates = [],
@@ -387,9 +389,6 @@ export default function ConfirmationEvaluationEdit({
                                     <h4 className="text-xs font-bold text-blue-950">
                                         {lang === 'bn' ? 'অফিসিয়াল ফরম লাইভ প্রিভিউ' : 'Official Appraisal Form Live Preview'}
                                     </h4>
-                                    <p className="text-[11px] text-blue-700">
-                                        {lang === 'bn' ? 'ফরমের সব ইনপুট রিয়েলটাইমে প্রদর্শিত হচ্ছে। আপনি সরাসরি এখান থেকেও সেভ বা দাখিল করতে পারবেন।' : 'All inputs are mapped in real-time. You can submit directly from here or return to edit.'}
-                                    </p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -405,12 +404,12 @@ export default function ConfirmationEvaluationEdit({
                                 </Button>
                                 <Button 
                                     type="button" 
-                                    onClick={() => handleSave(true)} 
+                                    onClick={() => handleSave(canSubmit)}
                                     disabled={processing}
                                     className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-5 font-bold shadow-xs"
                                 >
                                     <Send className="h-3.5 w-3.5 mr-1.5" />
-                                    {processing ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (lang === 'bn' ? 'দাখিল করুন' : 'Submit')}
+                                    {processing ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : canSubmit ? (lang === 'bn' ? 'দাখিল করুন' : 'Submit') : (lang === 'bn' ? 'সংরক্ষণ করুন' : 'Save Changes')}
                                 </Button>
                             </div>
                         </div>
@@ -950,9 +949,9 @@ export default function ConfirmationEvaluationEdit({
                                     className="border-slate-300 text-slate-700 text-xs font-semibold h-9 px-3 flex items-center gap-1.5 hover:bg-slate-50 flex-1 sm:flex-initial"
                                 >
                                     <Save className="h-4 w-4 text-slate-600" />
-                                    <span>{lang === 'bn' ? 'খসড়া সংরক্ষণ' : 'Save Draft'}</span>
+                                    <span>{canSubmit ? (lang === 'bn' ? 'খসড়া সংরক্ষণ' : 'Save Draft') : (lang === 'bn' ? 'সংরক্ষণ করুন' : 'Save Changes')}</span>
                                 </Button>
-                                <Button 
+                                {canSubmit && <Button
                                     type="button" 
                                     size="sm"
                                     disabled={processing} 
@@ -961,7 +960,7 @@ export default function ConfirmationEvaluationEdit({
                                 >
                                     <Send className="h-4 w-4" />
                                     {processing ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (lang === 'bn' ? 'দাখিল করুন' : 'Submit')}
-                                </Button>
+                                </Button>}
                             </div>
                         </div>
                     </div>

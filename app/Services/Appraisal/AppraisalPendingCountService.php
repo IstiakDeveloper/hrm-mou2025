@@ -50,7 +50,7 @@ class AppraisalPendingCountService
                 continue;
             }
 
-            $counts[$key] = $this->countTable($user, $actor, $table, $signatureTable, $foreignKey);
+            $counts[$key] = $this->countTable($user, $this->actorForModule($actor, $key), $table, $signatureTable, $foreignKey);
             $counts['total'] += $counts[$key];
         }
 
@@ -127,7 +127,7 @@ class AppraisalPendingCountService
      */
     public function pendingItems(User $user): array
     {
-        $actor = $this->actor($user);
+        $baseActor = $this->actor($user);
         $labels = [
             'promotion' => 'Promotion appraisal',
             'confirmation' => 'Confirmation appraisal',
@@ -142,6 +142,7 @@ class AppraisalPendingCountService
             }
 
             $hasSignatures = CachedSchema::hasTable($signatureTable);
+            $actor = $this->actorForModule($baseActor, $key);
             $rows = DB::table($table)
                 ->leftJoin('employees', 'employees.id', '=', $table.'.employee_id')
                 ->where(function (Builder $query) use ($user, $actor, $table, $signatureTable, $foreignKey, $hasSignatures) {
@@ -224,7 +225,7 @@ class AppraisalPendingCountService
      * Super Admin is not treated as every approver. Only the role, posting,
      * or office assignment that actually holds the file is counted.
      *
-     * @return array{stages: list<array{status: string, column: ?string, ids: list<int>}>}
+     * @return array{stages: list<array{status: string, column: ?string, ids: list<int>}>, confirmationDirector: bool}
      */
     private function actor(User $user): array
     {
@@ -267,7 +268,16 @@ class AppraisalPendingCountService
             $stages[] = ['status' => 'submitted_to_ed', 'column' => null, 'ids' => []];
         }
 
-        return ['stages' => $stages];
+        return ['stages' => $stages, 'confirmationDirector' => in_array('Director (Microfinance)', $roleNames, true)];
+    }
+
+    private function actorForModule(array $actor, string $module): array
+    {
+        if ($module === 'confirmation' && ! $actor['confirmationDirector']) {
+            $actor['stages'] = array_filter($actor['stages'], fn ($stage) => $stage['status'] !== 'submitted_to_director');
+        }
+
+        return $actor;
     }
 
     /**

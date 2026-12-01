@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\ResetsAppraisalWorkflow;
 use App\Models\ConfirmationEvaluation;
 use App\Models\ConfirmationEvaluationSignature;
 use App\Models\Employee;
+use App\Models\Zone;
 use App\Services\Appraisal\AppraisalEmployeeLookup;
 use App\Services\Appraisal\AppraisalListQuery;
 use App\Services\Appraisal\AppraisalTemplateCache;
@@ -54,11 +55,15 @@ class ConfirmationEvaluationController extends Controller
             }
             $query->where('regional_office_id', $regOfficeId);
         } elseif ($user->hasDirectPermission('organogram.zonal_manager') || in_array('Zonal Manager', $roleNames, true)) {
-            $zoneId = $user->employee?->branch?->regionalOffice?->zone_id;
-            if (! $zoneId) {
+            $zoneIds = $user->employee_id
+                ? Zone::where('zone_manager_employee_id', $user->employee_id)->pluck('id')
+                : collect();
+            $zoneIds->push($user->employee?->branch?->regionalOffice?->zone_id);
+            $zoneIds = $zoneIds->filter()->unique();
+            if ($zoneIds->isEmpty()) {
                 return redirect()->back()->with('error', 'Only Zonal Managers with a linked zone profile can access this.');
             }
-            $query->where('zone_id', $zoneId);
+            $query->whereIn('zone_id', $zoneIds);
         }
 
         MonthlyListFilters::apply($request, $query, 'confirmation.evaluations.index', ['search', 'status', 'form_type', 'per_page']);
@@ -449,6 +454,7 @@ class ConfirmationEvaluationController extends Controller
             'evaluation' => $evaluation,
             'templates' => $templates,
             'isReviewerEdit' => $evaluation->status !== 'draft',
+            'canSubmit' => $isInitiator && ($evaluation->status === 'draft' || $isStuckAtRm),
             'returnComment' => $sentBackSig?->comments,
             'userHasSignature' => $user->hasSignature(),
         ]);
@@ -527,6 +533,12 @@ class ConfirmationEvaluationController extends Controller
 
         $isSubmitting = ! empty($validated['submit_now']);
         $isApproving = ! empty($validated['approve_now']);
+        if ($isSubmitting && (! $isInitiator || ($evaluation->status !== 'draft' && ! $isStuckAtRm))) {
+            abort(403, 'Only the initiator can submit this evaluation at the submission stage.');
+        }
+        if ($isApproving && ($isSubmitting || $evaluation->status === 'draft' || ! $this->workflowService->canUserReview($user, $evaluation))) {
+            abort(403, 'This evaluation is not awaiting your approval.');
+        }
 
         if (! $request->filled('extend_months') && $request->filled('extend_probation_months')) {
             $request->merge(['extend_months' => $request->input('extend_probation_months')]);
@@ -546,6 +558,8 @@ class ConfirmationEvaluationController extends Controller
         }
 
         DB::transaction(function () use ($evaluation, $validated, $user, $isSubmitting, $isApproving, $request) {
+            $current = ConfirmationEvaluation::lockForUpdate()->findOrFail($evaluation->id);
+            abort_if($current->status !== $evaluation->status, 409, 'The evaluation stage has changed. Reload before saving.');
             $newStatus = $evaluation->status;
             if ($isSubmitting) {
                 $newStatus = $this->workflowService->determineNextStatus($evaluation, 'draft');
@@ -849,6 +863,7 @@ class ConfirmationEvaluationController extends Controller
     public function hrVerify(Request $request, ConfirmationEvaluation $evaluation)
     {
         $user = $request->user();
+        abort_unless($evaluation->status === 'submitted_to_hr' && $this->workflowService->canUserReview($user, $evaluation), 403);
 
         if (! $user->hasSignature()) {
             return redirect()->route('settings.profile.edit')->with('error', 'স্থায়ীকরণ মূল্যায়ন যাচাই করার পূর্বে আপনার প্রোফাইলে ডিজিটাল স্বাক্ষর (Signature) আপলোড করা আবশ্যক। অনুগ্রহ করে প্রথমে স্বাক্ষর আপলোড করুন।');
