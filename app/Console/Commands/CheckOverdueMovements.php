@@ -20,7 +20,7 @@ class CheckOverdueMovements extends Command
      *
      * @var string
      */
-    protected $description = 'Check active movements that were not closed by midnight and assign daily penalty';
+    protected $description = 'Sync penalties for overdue movements and attendance absences';
 
     /**
      * Execute the console command.
@@ -28,10 +28,10 @@ class CheckOverdueMovements extends Command
     public function handle(MovementPenaltySyncService $syncService, AbsentPenaltySyncService $absentSyncService): int
     {
         $count = $syncService->sync();
-        // Absent penalty auto-sync temporarily disabled:
-        // $absentCount = $absentSyncService->sync();
+        $absentCount = $absentSyncService->sync();
 
         $this->info("Successfully processed {$count} overdue movements for fine calculation.");
+        $this->info("Absent attendance penalties created: {$absentCount}");
 
         return Command::SUCCESS;
     }

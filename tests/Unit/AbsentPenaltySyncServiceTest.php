@@ -162,9 +162,9 @@ it('creates a 30 taka penalty and locks the user account the next day when absen
 
     expect(MovementFineGate::blockingPenaltyId($user))->toBeNull();
 
-    $count = app(AbsentPenaltySyncService::class)->sync();
-
-    expect($count)->toBe(1);
+    $this->artisan('movements:check-overdue')
+        ->expectsOutput('Absent attendance penalties created: 1')
+        ->assertSuccessful();
 
     $penalty = MovementPenalty::first();
     expect($penalty)->not->toBeNull();
