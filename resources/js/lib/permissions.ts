@@ -25,6 +25,15 @@ export function isSuperAdmin(auth: { user?: { role?: { name?: string }; roles?: 
   return !!auth.user.roles?.some((r) => r.name && SUPER_ADMIN_ROLE_NAMES.includes(r.name));
 }
 
+export function isVisitor(
+  auth: { user?: { is_visitor?: boolean; role?: { name?: string }; roles?: { name?: string }[] } } | null | undefined,
+): boolean {
+  if (!auth?.user || isSuperAdmin(auth)) return false;
+  if (auth.user.is_visitor) return true;
+  if (auth.user.role?.name === 'Visitor') return true;
+  return !!auth.user.roles?.some((r) => r.name === 'Visitor');
+}
+
 export function isAccountant(
   auth: { user?: { role?: { name?: string }; roles?: { name?: string }[] } } | null | undefined,
 ): boolean {
@@ -144,6 +153,13 @@ export function hasAppPermission(
 ): boolean {
   if (!permission) return true;
   if (isSuperAdmin(auth)) return true;
+
+  if (isVisitor(auth)) {
+    if (!permission.endsWith('.view') && permission !== 'reports.export' && permission !== 'admin.access') {
+      return false;
+    }
+    return collectGrantedPermissions(auth).has(permission);
+  }
 
   if (payrollModuleIsBlocked(auth) && PAYROLL_MODULE_PERMISSIONS.has(permission)) {
     return false;

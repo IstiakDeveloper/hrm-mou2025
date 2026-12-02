@@ -202,6 +202,7 @@ class HandleInertiaRequests extends Middleware
                         'branch_code' => $user->branch->branch_code,
                     ] : null,
                     'is_department_head' => $user->isDepartmentHead(),
+                    'is_visitor' => $user->isVisitor(),
                     'blocked_sections' => $user->effectiveBlockedSections(),
                     'role' => $this->rolePayload($primaryRole),
                     'roles' => $user->roles

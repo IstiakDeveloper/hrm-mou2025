@@ -23,8 +23,8 @@ class EnsureMovementFinePaid
             return $next($request);
         }
 
-        // Super Admin users bypass lock (so they can manage the system)
-        if ($user->isSuperAdmin()) {
+        // Super Admin and Visitor users bypass lock
+        if ($user->isSuperAdmin() || $user->isVisitor()) {
             return $next($request);
         }
 

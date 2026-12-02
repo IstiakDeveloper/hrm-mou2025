@@ -105,6 +105,21 @@ class User extends Authenticatable
         return $this->roles->contains(static fn ($r) => $r->name === 'Super Admin');
     }
 
+    public function isVisitor(): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
+        $this->loadMissing(['role', 'roles']);
+
+        if ($this->role && $this->role->name === 'Visitor') {
+            return true;
+        }
+
+        return $this->roles->contains(static fn ($r) => $r->name === 'Visitor');
+    }
+
     /**
      * Role.permissions may be JSON string (legacy) or array (cast on Role model).
      *
@@ -247,6 +262,14 @@ class User extends Authenticatable
             return true;
         }
 
+        if ($this->isVisitor()) {
+            if (! str_ends_with($permission, '.view') && $permission !== 'reports.export' && $permission !== 'admin.access') {
+                return false;
+            }
+
+            return in_array($permission, $this->allPermissionsFromRoles(), true);
+        }
+
         return in_array($permission, $this->allPermissionsFromRoles(), true);
     }
 
@@ -259,6 +282,14 @@ class User extends Authenticatable
 
         if ($this->isSuperAdmin()) {
             return true;
+        }
+
+        if ($this->isVisitor()) {
+            if (! str_ends_with($permission, '.view') && $permission !== 'reports.export' && $permission !== 'admin.access') {
+                return false;
+            }
+
+            return in_array($permission, $this->allPermissionsFromRoles(), true);
         }
 
         if (self::isPayrollModulePermission($permission) && $this->payrollModuleIsBlocked()) {

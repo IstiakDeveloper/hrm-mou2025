@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ActivateScheduledHrActions;
+use App\Http\Middleware\BlockVisitorMutations;
 use App\Http\Middleware\CheckApiPermission;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\EnsureMovementFinePaid;
@@ -45,10 +46,13 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
             EnsureMovementFinePaid::class,
             ActivateScheduledHrActions::class,
+            BlockVisitorMutations::class,
         ]);
 
         // API middleware
-        $middleware->api();
+        $middleware->api(append: [
+            BlockVisitorMutations::class,
+        ]);
 
         // Alias middleware
         $middleware->alias([
