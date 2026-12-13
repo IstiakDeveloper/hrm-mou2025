@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoanApplication;
 use App\Models\User;
 use App\Services\MotorcycleLoanApplicationService;
+use App\Services\PfLoanApplicationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -15,6 +16,7 @@ class MotorcycleLoanRecommendationController extends Controller
 {
     public function __construct(
         protected MotorcycleLoanApplicationService $motorcycle,
+        protected PfLoanApplicationService $pfLoans,
     ) {}
 
     public function index(Request $request)
@@ -40,12 +42,13 @@ class MotorcycleLoanRecommendationController extends Controller
     public function show(Request $request, LoanApplication $loan_application)
     {
         $user = $this->user($request);
-        $this->assertMotorcycle($loan_application);
+        $this->assertReviewable($loan_application);
         if (! $this->motorcycle->canReview($user, $loan_application)) {
             abort(403, 'This recommendation is not waiting for you.');
         }
 
         $loan_application->load('policy:id,name,code,loan_type');
+        $isPf = $loan_application->policy?->loan_type === 'pf_loan';
 
         return Inertia::render('employee/loan/recommendations/show', [
             'application' => [
@@ -54,8 +57,11 @@ class MotorcycleLoanRecommendationController extends Controller
                 'stage_label' => $this->motorcycle->stageLabel((string) $loan_application->workflow_stage),
                 'applied_amount' => (float) $loan_application->applied_amount,
                 'policy_name' => $loan_application->policy?->name,
+                'loan_type' => $loan_application->policy?->loan_type,
             ],
-            'form' => $loan_application->form_snapshot,
+            'form' => $isPf
+                ? $this->pfLoans->formForApplication($loan_application)
+                : $loan_application->form_snapshot,
             'stage' => $loan_application->workflow_stage,
             'has_signature' => (bool) $user->getSignaturePath(),
         ]);
@@ -92,6 +98,7 @@ class MotorcycleLoanRecommendationController extends Controller
 
         $message = match (true) {
             $updated->status === 'disbursed' => 'হিসাব বিভাগ ঋণ প্রদান করেছে।',
+            $updated->policy?->loan_type === 'pf_loan' && $updated->status === 'pending' => 'মানবসম্পদ বিভাগ সুপারিশ করেছে। আবেদন এখন হিসাব বিভাগের কাছে।',
             $previousStage === 'accounts' && $updated->workflow_stage === 'ed' => 'এই আবেদন আগে নির্বাহী পরিচালকের অনুমোদনে গেছে। অনুমোদনের পর হিসাব বিভাগে আসবে।',
             $updated->workflow_stage === 'accounts' => 'নির্বাহী পরিচালক অনুমোদন করেছেন। আবেদন এখন হিসাব বিভাগের কাছে।',
             default => 'সুপারিশ পরের ধাপে পাঠানো হয়েছে।',
@@ -119,10 +126,11 @@ class MotorcycleLoanRecommendationController extends Controller
             ->with('success', 'আবেদন আবেদনকারীর কাছে ফেরত গেছে।');
     }
 
-    protected function assertMotorcycle(LoanApplication $application): void
+    protected function assertReviewable(LoanApplication $application): void
     {
         $application->loadMissing('policy:id,loan_type');
-        if ($application->policy?->loan_type !== 'motorcycle_loan' || $application->channel !== 'employee') {
+        $loanType = $application->policy?->loan_type;
+        if (! in_array($loanType, ['motorcycle_loan', 'pf_loan'], true) || $application->channel !== 'employee') {
             abort(404);
         }
     }

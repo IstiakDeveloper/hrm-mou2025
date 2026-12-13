@@ -73,7 +73,9 @@ export default function ShowPfLoanApplication({ application, form, timeline = []
 
                 <LoanWorkflowTimeline steps={timeline} />
 
-                {form?.form === 'motorcycle' && <MotorcycleLoanReviewBar applicationId={application.id} review={review} appliedAmount={application.applied_amount} />}
+                {(form?.form === 'motorcycle' || review?.can_act) && (
+                    <MotorcycleLoanReviewBar applicationId={application.id} review={review} appliedAmount={application.applied_amount} />
+                )}
 
                 {form?.form === 'motorcycle' ? (
                     <div className="overflow-x-auto">
@@ -90,7 +92,7 @@ export default function ShowPfLoanApplication({ application, form, timeline = []
                 <p className="mx-auto mt-4 max-w-[210mm] text-xs text-zinc-500 print:hidden">
                     {form?.form === 'motorcycle'
                         ? 'সুপারিশ এই পাতা থেকেই হয়। সিল ও স্বাক্ষর প্রোফাইলে থাকলে ফরমে নিজে থেকে বসে।'
-                        : 'ট্রাস্টি বোর্ডের সিল ও স্বাক্ষর এই ফরমের ছাপানো কপিতে Accounts হাতে নেবে। সিস্টেমে শুধু Accounts approval লাগে।'}
+                        : 'আবেদন মানবসম্পদ (HR) বিভাগের সুপারিশের পর হিসাব বিভাগের অনুমোদনে যাবে। ট্রাস্টি বোর্ডের সিল ও স্বাক্ষর ছাপানো কপিতে Accounts হাতে নেবে।'}
                 </p>
             </PageSurface>
         </Layout>

@@ -201,6 +201,7 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
                         {seats.director ? <Seat title="পরিচালক (এমএন্ডই) সুপারিশ:" seat={seats.director} /> : null}
                     </>
                 )}
+                <Seat title="মানবসম্পদ বিভাগের সুপারিশ:" seat={seats.hr} />
                 <Seat title="নির্বাহী পরিচালকের অনুমোদন:" seat={seats.ed} />
             </div>
 

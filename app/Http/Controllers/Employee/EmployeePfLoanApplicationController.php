@@ -112,7 +112,7 @@ class EmployeePfLoanApplicationController extends Controller
             ->route('employee.loan.applications.show', $application)
             ->with('success', $asDraft
                 ? 'আবেদনটি খসড়া হিসেবে সংরক্ষিত হয়েছে। পরে সংশোধন করে জমা দেওয়া যাবে।'
-                : 'পিএফ ঋণের আবেদন Accounts-এ জমা হয়েছে।');
+                : 'পিএফ ঋণের আবেদন মানবসম্পদ (HR) বিভাগে জমা হয়েছে।');
     }
 
     public function show(Request $request, LoanApplication $loan_application)

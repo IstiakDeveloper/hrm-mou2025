@@ -5,6 +5,7 @@ import { PageSurface } from '@/components/page-surface';
 import { Button } from '@/components/ui/button';
 import { FormErrorBanner } from '@/components/employee-loan/FormErrorBanner';
 import { MotorcycleLoanApplicationDocument, type MotorcycleLoanFormFields } from '@/components/employee-loan/MotorcycleLoanApplicationDocument';
+import { PfLoanApplicationDocument, type PfLoanFormFields } from '@/components/employee-loan/PfLoanApplicationDocument';
 import { employeeLoanEmployeePath } from '@/lib/employee-loan-employee-nav';
 
 type Props = {
@@ -14,8 +15,9 @@ type Props = {
         stage_label: string;
         applied_amount: number;
         policy_name: string | null;
+        loan_type?: string | null;
     };
-    form: MotorcycleLoanFormFields;
+    form: PfLoanFormFields & Partial<MotorcycleLoanFormFields>;
     stage?: string;
     has_signature?: boolean;
 };
@@ -73,7 +75,11 @@ export default function MotorcycleRecommendationShow({ application, form, stage,
                 </div>
 
                 <div className="overflow-x-auto">
-                    <MotorcycleLoanApplicationDocument fields={form} />
+                    {application.loan_type === 'pf_loan' ? (
+                        <PfLoanApplicationDocument fields={form} />
+                    ) : (
+                        <MotorcycleLoanApplicationDocument fields={form as MotorcycleLoanFormFields} />
+                    )}
                 </div>
             </PageSurface>
         </Layout>

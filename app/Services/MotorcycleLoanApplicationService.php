@@ -192,7 +192,7 @@ class MotorcycleLoanApplicationService
     /**
      * Seats above the applicant. Branch: BM, RM, ZM (own seat and below are skipped).
      * Head office: Department Head, unless the applicant is that head.
-     * Both paths then go to the Executive Director, and after that approval to Accounts.
+     * Both paths then go to HR Department, Executive Director, and after that approval to Accounts.
      *
      * @return list<string>
      */
@@ -200,8 +200,8 @@ class MotorcycleLoanApplicationService
     {
         if ($this->isHeadOffice($employee)) {
             return $this->isDepartmentHeadApplicant($employee)
-                ? ['ed', 'accounts']
-                : ['department_head', 'ed', 'accounts'];
+                ? ['hr', 'ed', 'accounts']
+                : ['department_head', 'hr', 'ed', 'accounts'];
         }
 
         $skip = match ($this->rank($employee)) {
@@ -212,7 +212,7 @@ class MotorcycleLoanApplicationService
         };
 
         return array_values(array_filter(
-            ['bm', 'rm', 'zm', 'ed', 'accounts'],
+            ['bm', 'rm', 'zm', 'hr', 'ed', 'accounts'],
             fn (string $stage) => ! in_array($stage, $skip, true),
         ));
     }
@@ -243,6 +243,7 @@ class MotorcycleLoanApplicationService
             'rm' => 'আঞ্চলিক ব্যবস্থাপক',
             'zm' => 'জোনাল ম্যানেজার',
             'department_head' => 'বিভাগীয় প্রধান',
+            'hr' => 'মানবসম্পদ বিভাগ (HR)',
             'director' => 'পরিচালক (এমএন্ডই)',
             'ed' => 'নির্বাহী পরিচালক',
             'accounts' => 'হিসাব বিভাগ',
@@ -571,6 +572,17 @@ class MotorcycleLoanApplicationService
                 return $application->fresh(['policy:id,name,code,loan_type', 'recommendations.user']);
             }
 
+            $application->loadMissing('policy:id,loan_type');
+            if ($application->policy?->loan_type === 'pf_loan') {
+                $application->update([
+                    'status' => 'pending',
+                    'workflow_stage' => 'accounts',
+                    'form_snapshot' => $this->snapshotWithRecommendations($application),
+                ]);
+
+                return $application->fresh(['policy:id,name,code,loan_type', 'recommendations.user']);
+            }
+
             $employee = $application->employee()->first();
             $stages = $employee ? $this->stagesFor($employee) : ['ed', 'accounts'];
             $index = array_search($stage, $stages, true);
@@ -658,7 +670,9 @@ class MotorcycleLoanApplicationService
             'approver:id,name',
         ]);
 
-        $loanType = LoanPolicy::query()->whereKey($application->loan_policy_id)->value('loan_type');
+        $loanType = $application->relationLoaded('policy')
+            ? $application->policy?->loan_type
+            : ($application->loan_policy_id ? LoanPolicy::query()->whereKey($application->loan_policy_id)->value('loan_type') : null);
         $snapshot = is_array($application->form_snapshot) ? $application->form_snapshot : [];
         if ($loanType !== 'motorcycle_loan' && ($snapshot['form'] ?? null) !== 'motorcycle') {
             return $this->plainLoanTimeline($application);
@@ -752,7 +766,13 @@ class MotorcycleLoanApplicationService
         }
 
         $application->loadMissing('policy:id,loan_type', 'employee.branch.regionalOffice', 'employee.department:id,head_employee_id');
-        if ($application->policy?->loan_type !== 'motorcycle_loan') {
+        $loanType = $application->policy?->loan_type;
+        if ($loanType === 'pf_loan') {
+            return $user->isSuperAdmin()
+                || $this->isHrReviewer($user)
+                || $this->isAccountsReviewer($user);
+        }
+        if ($loanType !== 'motorcycle_loan') {
             return false;
         }
 
@@ -782,7 +802,7 @@ class MotorcycleLoanApplicationService
                 }
                 $query->orWhere(function ($query) {
                     $query->where('status', '!=', 'draft')
-                        ->whereHas('policy', fn ($policy) => $policy->where('loan_type', 'motorcycle_loan'));
+                        ->whereHas('policy', fn ($policy) => $policy->whereIn('loan_type', ['motorcycle_loan', 'pf_loan']));
                 });
             })
             ->orderByDesc('id')
@@ -811,7 +831,10 @@ class MotorcycleLoanApplicationService
             return true;
         }
 
-        $application->loadMissing('employee.branch.regionalOffice');
+        $application->loadMissing('policy:id,loan_type', 'employee.branch.regionalOffice');
+        if ($application->policy?->loan_type === 'pf_loan' && $application->workflow_stage !== 'hr') {
+            return false;
+        }
         $employee = $application->employee;
         if (! $employee) {
             return false;
@@ -822,6 +845,7 @@ class MotorcycleLoanApplicationService
             'rm' => $this->isRegionalReviewer($user, $employee),
             'zm' => $this->isZonalReviewer($user, $employee),
             'department_head' => $this->isDepartmentHeadReviewer($user, $employee),
+            'hr' => $this->isHrReviewer($user),
             'director' => OrganogramAccessService::isMicrofinanceDirector($user)
                 || OrganogramAccessService::isMicrofinanceAssistantDirector($user),
             'accounts' => $this->isAccountsReviewer($user),
@@ -849,7 +873,7 @@ class MotorcycleLoanApplicationService
                     });
             })
             ->where('channel', 'employee')
-            ->whereHas('policy', fn ($q) => $q->where('loan_type', 'motorcycle_loan'))
+            ->whereHas('policy', fn ($q) => $q->whereIn('loan_type', ['motorcycle_loan', 'pf_loan']))
             ->orderByDesc('id')
             ->limit(150)
             ->get()
@@ -937,7 +961,7 @@ class MotorcycleLoanApplicationService
 
     protected function motorcycleInScope(User $user, LoanApplication $application): bool
     {
-        if ($user->isSuperAdmin() || $this->promotions->isExecutiveDirector($user) || $this->isAccountsReviewer($user)) {
+        if ($user->isSuperAdmin() || $this->isHrReviewer($user) || $this->promotions->isExecutiveDirector($user) || $this->isAccountsReviewer($user)) {
             return true;
         }
 
@@ -975,6 +999,24 @@ class MotorcycleLoanApplicationService
     {
         return $user->hasPermission('employee-loan.edit')
             || OrganogramAccessService::isFinanceAndAccountsDepartmentHead($user);
+    }
+
+    public function isHrReviewer(User $user): bool
+    {
+        if ($this->promotions->isExecutiveDirector($user)) {
+            return false;
+        }
+
+        $roles = OrganogramAccessService::mergedRoleNames($user);
+        if (in_array('HR Manager', $roles, true)
+            || in_array('HR Admin', $roles, true)
+            || in_array('Assistant Director (HR)', $roles, true)) {
+            return true;
+        }
+
+        $user->loadMissing('employee:id,department_id');
+
+        return (int) ($user->employee?->department_id ?? 0) === 5;
     }
 
     protected function approveAndDisburse(LoanApplication $application, User $user): void
@@ -1239,7 +1281,7 @@ class MotorcycleLoanApplicationService
 
     protected function stepIsBefore(string $key, string $current): bool
     {
-        $order = ['applicant', 'bm', 'rm', 'zm', 'department_head', 'director', 'ed', 'accounts', 'disburse'];
+        $order = ['applicant', 'bm', 'rm', 'zm', 'department_head', 'hr', 'director', 'ed', 'accounts', 'disburse'];
         $left = array_search($key, $order, true);
         $right = array_search($current, $order, true);
 
@@ -1257,6 +1299,7 @@ class MotorcycleLoanApplicationService
             'rm' => array_filter([$this->activePersonLabel($employee->branch?->regionalOffice?->regionalManager)]),
             'zm' => array_filter([$this->activePersonLabel($employee->branch?->regionalOffice?->zone?->zoneManager)]),
             'department_head' => array_filter([$this->activePersonLabel($employee->department?->headEmployee)]),
+            'hr' => $this->usersInRoles(['HR Manager', 'HR Admin', 'Assistant Director (HR)']) ?: ['মানবসম্পদ বিভাগ (HR)'],
             'director' => $this->usersInRoles(['Director (Microfinance)', 'Assistant Director (Microfinance)']),
             'ed' => $this->currentExecutiveDirectorLabels(),
             'accounts', 'disburse' => ['হিসাব বিভাগ'],
@@ -1390,35 +1433,66 @@ class MotorcycleLoanApplicationService
         $accountsDone = in_array($status, ['approved', 'disbursed'], true);
         $disbursed = $status === 'disbursed';
 
-        return [
+        $hrRecord = $application->recommendations->sortBy('id')->where('stage', 'hr')->last();
+        $hrDone = $hrRecord && $hrRecord->action === 'recommended';
+        $sentBack = $application->recommendations->sortByDesc('id')->first(fn ($row) => $row->action === 'sent_back');
+        $hasHrStep = $application->channel === 'employee'
+            && ($application->workflow_stage === 'hr' || $application->workflow_stage === 'accounts' || $hrDone || $status === 'draft');
+
+        $applicantState = $status === 'draft'
+            ? ($sentBack ? 'returned' : 'current')
+            : 'done';
+
+        $steps = [
             [
                 'key' => 'applicant',
                 'label' => $application->channel === 'employee' ? 'আবেদনকারী' : 'আবেদন তৈরি',
-                'state' => $status === 'draft' ? 'current' : 'done',
+                'state' => $applicantState,
                 'holders' => $status === 'draft' ? array_filter([$applicant]) : [],
                 'actor' => $status === 'draft' ? null : $applicant,
-                'at' => null,
-                'note' => null,
-            ],
-            [
-                'key' => 'accounts',
-                'label' => 'হিসাব বিভাগ — অনুমোদন',
-                'state' => $status === 'rejected' ? 'rejected' : ($status === 'pending' ? 'current' : ($accountsDone ? 'done' : 'upcoming')),
-                'holders' => $status === 'pending' ? ['হিসাব বিভাগ'] : [],
-                'actor' => $accountsDone ? $application->approver?->name : null,
-                'at' => $application->approved_at?->format('d M Y, h:i A'),
-                'note' => $status === 'rejected' ? $application->rejection_reason : null,
-            ],
-            [
-                'key' => 'disburse',
-                'label' => 'প্রদান (Disburse)',
-                'state' => $disbursed ? 'done' : ($status === 'approved' ? 'current' : 'upcoming'),
-                'holders' => $status === 'approved' ? ['হিসাব বিভাগ'] : [],
-                'actor' => null,
-                'at' => $application->disbursed_at?->format('d M Y, h:i A'),
-                'note' => null,
+                'at' => $applicantState === 'returned' && $sentBack ? $sentBack->signed_at?->format('d M Y, h:i A') : null,
+                'note' => $applicantState === 'returned' && $sentBack ? (string) $sentBack->comments : null,
             ],
         ];
+
+        if ($hasHrStep) {
+            $hrState = $status === 'in_review' && $application->workflow_stage === 'hr'
+                ? 'current'
+                : ($hrDone || $status === 'pending' || $accountsDone ? 'done' : 'upcoming');
+            $hrPerson = $hrDone ? $hrRecord->user?->employee : null;
+
+            $steps[] = [
+                'key' => 'hr',
+                'label' => $this->stageLabel('hr'),
+                'state' => $hrState,
+                'holders' => $hrState === 'current' && $employee ? $this->holdersFor('hr', $employee) : [],
+                'actor' => $hrDone ? ($hrPerson ? $this->personLabel($hrPerson) : $hrRecord->user?->name) : null,
+                'at' => $hrDone ? $hrRecord->signed_at?->format('d M Y, h:i A') : null,
+                'note' => $hrDone && (string) $hrRecord->comments !== '' ? (string) $hrRecord->comments : null,
+            ];
+        }
+
+        $steps[] = [
+            'key' => 'accounts',
+            'label' => 'হিসাব বিভাগ — অনুমোদন',
+            'state' => $status === 'rejected' ? 'rejected' : ($status === 'pending' ? 'current' : ($accountsDone ? 'done' : 'upcoming')),
+            'holders' => $status === 'pending' ? ['হিসাব বিভাগ'] : [],
+            'actor' => $accountsDone ? $application->approver?->name : null,
+            'at' => $application->approved_at?->format('d M Y, h:i A'),
+            'note' => $status === 'rejected' ? $application->rejection_reason : null,
+        ];
+
+        $steps[] = [
+            'key' => 'disburse',
+            'label' => 'প্রদান (Disburse)',
+            'state' => $disbursed ? 'done' : ($status === 'approved' ? 'current' : 'upcoming'),
+            'holders' => $status === 'approved' ? ['হিসাব বিভাগ'] : [],
+            'actor' => null,
+            'at' => $application->disbursed_at?->format('d M Y, h:i A'),
+            'note' => null,
+        ];
+
+        return $steps;
     }
 
     protected function clean(mixed $value, int $max): string

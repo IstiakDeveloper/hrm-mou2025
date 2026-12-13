@@ -93,7 +93,7 @@ class PfLoanApplicationService
         $active = EmployeeLoan::activeOfType((int) $employee->id, 'pf_loan');
         $open = LoanApplication::query()
             ->where('employee_id', $employee->id)
-            ->whereIn('status', ['pending', 'approved'])
+            ->whereIn('status', ['in_review', 'pending', 'approved'])
             ->whereHas('policy', fn ($q) => $q->where('loan_type', 'pf_loan'))
             ->latest('id')
             ->first();
@@ -298,7 +298,7 @@ class PfLoanApplicationService
             $pfPolicyIds = LoanPolicy::query()->where('loan_type', 'pf_loan')->pluck('id');
             $stillOpen = LoanApplication::query()
                 ->where('employee_id', $employee->id)
-                ->whereIn('status', ['pending', 'approved'])
+                ->whereIn('status', ['in_review', 'pending', 'approved'])
                 ->whereIn('loan_policy_id', $pfPolicyIds)
                 ->lockForUpdate()
                 ->exists();
@@ -344,7 +344,8 @@ class PfLoanApplicationService
                     'total_installments' => $calc['total_installments'],
                     'service_charge_amount' => $calc['service_charge_amount'],
                     'total_payable' => $calc['total_payable'],
-                    'status' => 'pending',
+                    'status' => 'in_review',
+                    'workflow_stage' => 'hr',
                     'notes' => $reason,
                     'max_loan_limit_amount' => $ceiling,
                     'max_loan_limit_percentage' => $assessment['max_percent'],
@@ -366,6 +367,8 @@ class PfLoanApplicationService
 
             $application->update([
                 'channel' => 'employee',
+                'status' => 'in_review',
+                'workflow_stage' => 'hr',
                 'notes' => $reason,
                 'max_loan_limit_amount' => $ceiling,
                 'max_loan_limit_percentage' => $assessment['max_percent'],
