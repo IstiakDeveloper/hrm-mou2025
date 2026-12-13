@@ -347,7 +347,10 @@ class FinalClearanceService
                 $outer->orWhere('status', FinalClearance::STATUS_HR);
             }
             if ($this->isAccounts($user)) {
-                $outer->orWhere('status', FinalClearance::STATUS_ACCOUNTS);
+                $outer->orWhereIn('status', [
+                    FinalClearance::STATUS_ACCOUNTS,
+                    FinalClearance::STATUS_PENDING_DISBURSEMENT,
+                ]);
             }
             if ($this->isDirectorFinance($user)) {
                 $outer->orWhere('status', FinalClearance::STATUS_DIRECTOR_FA);
@@ -404,7 +407,7 @@ class FinalClearanceService
         return match ($clearance->status) {
             FinalClearance::STATUS_DRAFT => (int) $clearance->initiator_id === (int) $user->id,
             FinalClearance::STATUS_HR => $this->isHr($user),
-            FinalClearance::STATUS_ACCOUNTS => $this->isAccounts($user),
+            FinalClearance::STATUS_ACCOUNTS, FinalClearance::STATUS_PENDING_DISBURSEMENT => $this->isAccounts($user),
             FinalClearance::STATUS_DIRECTOR_FA => $this->isDirectorFinance($user),
             FinalClearance::STATUS_ED => $this->isExecutiveDirector($user),
             default => false,
@@ -431,7 +434,10 @@ class FinalClearanceService
                 $outer->orWhere('status', FinalClearance::STATUS_HR);
             }
             if ($this->isAccounts($user)) {
-                $outer->orWhere('status', FinalClearance::STATUS_ACCOUNTS);
+                $outer->orWhereIn('status', [
+                    FinalClearance::STATUS_ACCOUNTS,
+                    FinalClearance::STATUS_PENDING_DISBURSEMENT,
+                ]);
             }
             if ($this->isDirectorFinance($user)) {
                 $outer->orWhere('status', FinalClearance::STATUS_DIRECTOR_FA);
@@ -459,11 +465,41 @@ class FinalClearanceService
     public function approve(FinalClearance $clearance, User $user, ?string $comments = null): FinalClearance
     {
         return DB::transaction(function () use ($clearance, $user, $comments) {
+            $clearance = FinalClearance::query()->whereKey($clearance->id)->lockForUpdate()->firstOrFail();
+            if ($clearance->status === FinalClearance::STATUS_PENDING_DISBURSEMENT
+                || $clearance->status === FinalClearance::STATUS_APPROVED) {
+                return $clearance;
+            }
+
+            $this->refreshSecurityFund($clearance);
+            $this->recomputeTotals($clearance);
+            $clearance->status = FinalClearance::STATUS_PENDING_DISBURSEMENT;
+            $clearance->save();
+
+            $this->sign($clearance, $user, 'ed', 'approved', $comments);
+
+            return $clearance->fresh();
+        });
+    }
+
+    public function disburse(
+        FinalClearance $clearance,
+        User $user,
+        Carbon $disbursementDate,
+        ?string $comments = null,
+    ): FinalClearance {
+        return DB::transaction(function () use ($clearance, $user, $disbursementDate, $comments) {
             Employee::query()->whereKey($clearance->employee_id)->lockForUpdate()->firstOrFail();
             $clearance = FinalClearance::query()->whereKey($clearance->id)->lockForUpdate()->firstOrFail();
             if ($clearance->status === FinalClearance::STATUS_APPROVED) {
                 return $clearance;
             }
+            if ($clearance->status !== FinalClearance::STATUS_PENDING_DISBURSEMENT) {
+                throw ValidationException::withMessages([
+                    'status' => 'Clearance must be approved by the Executive Director before disbursement.',
+                ]);
+            }
+
             $clearance->loadMissing('employee');
             $employee = $clearance->employee;
             if (! $employee) {
@@ -483,7 +519,7 @@ class FinalClearanceService
 
             $payment = $this->settlements->markPaid(
                 $payment,
-                Carbon::today(),
+                $disbursementDate,
                 'Final clearance #'.$clearance->id,
                 $user->id,
                 $clearance,
@@ -491,9 +527,10 @@ class FinalClearanceService
 
             $clearance->status = FinalClearance::STATUS_APPROVED;
             $clearance->separation_final_payment_id = $payment->id;
+            $clearance->disbursement_date = $disbursementDate->toDateString();
             $clearance->save();
 
-            $this->sign($clearance, $user, 'ed', 'approved', $comments);
+            $this->sign($clearance, $user, 'disbursement', 'disbursed', $comments);
 
             return $clearance->fresh();
         });
@@ -507,6 +544,7 @@ class FinalClearanceService
             FinalClearance::STATUS_ACCOUNTS => 'Pending with Accounts',
             FinalClearance::STATUS_DIRECTOR_FA => 'Pending with Director (Finance & Accounts)',
             FinalClearance::STATUS_ED => 'Pending with Executive Director',
+            FinalClearance::STATUS_PENDING_DISBURSEMENT => 'Pending Disbursement (Accounts)',
             FinalClearance::STATUS_APPROVED => 'Approved',
             FinalClearance::STATUS_REJECTED => 'Rejected',
             default => $status,

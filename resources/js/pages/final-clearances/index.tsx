@@ -42,6 +42,7 @@ const STATUSES = [
     { value: 'submitted_to_accounts', label: 'Pending with Accounts' },
     { value: 'submitted_to_director_fa', label: 'Pending with Director (F&A)' },
     { value: 'submitted_to_ed', label: 'Pending with Executive Director' },
+    { value: 'pending_disbursement', label: 'Pending Disbursement (Accounts)' },
     { value: 'approved', label: 'Approved' },
     { value: 'rejected', label: 'Rejected' },
 ];
@@ -53,6 +54,7 @@ function statusBadge(status: string, label: string) {
         submitted_to_accounts: 'bg-amber-50 text-amber-800 border-amber-200',
         submitted_to_director_fa: 'bg-indigo-50 text-indigo-800 border-indigo-200',
         submitted_to_ed: 'bg-sky-50 text-sky-800 border-sky-200',
+        pending_disbursement: 'bg-teal-50 text-teal-800 border-teal-200',
         approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
         rejected: 'bg-rose-50 text-rose-800 border-rose-200',
     };
@@ -62,6 +64,7 @@ function statusBadge(status: string, label: string) {
         submitted_to_accounts: 'bg-amber-500',
         submitted_to_director_fa: 'bg-indigo-500',
         submitted_to_ed: 'bg-sky-500',
+        pending_disbursement: 'bg-teal-500',
         approved: 'bg-emerald-500',
         rejected: 'bg-rose-500',
     };
@@ -313,7 +316,13 @@ export default function FinalClearanceIndex({
                                                         Approve
                                                     </Button>
                                                 )}
-                                                {row.can_act && row.status !== 'submitted_to_director_fa' && row.status !== 'submitted_to_ed' && (
+                                                {row.can_act && row.status === 'pending_disbursement' && (
+                                                    <Button size="sm" className="h-7 rounded bg-teal-600 px-2 text-[11px] font-semibold text-white shadow-2xs hover:bg-teal-700" onClick={() => router.visit(`/final-clearances/${row.id}`)}>
+                                                        <HandCoins className="h-3 w-3" />
+                                                        Disburse
+                                                    </Button>
+                                                )}
+                                                {row.can_act && row.status !== 'submitted_to_director_fa' && row.status !== 'submitted_to_ed' && row.status !== 'pending_disbursement' && (
                                                     <Button size="sm" className="h-7 rounded bg-emerald-600 px-2 text-[11px] font-semibold text-white shadow-2xs hover:bg-emerald-700" onClick={() => router.visit(`/final-clearances/${row.id}`)}>
                                                         Open
                                                     </Button>

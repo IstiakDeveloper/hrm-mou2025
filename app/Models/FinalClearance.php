@@ -19,6 +19,8 @@ class FinalClearance extends Model
 
     public const STATUS_ED = 'submitted_to_ed';
 
+    public const STATUS_PENDING_DISBURSEMENT = 'pending_disbursement';
+
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_REJECTED = 'rejected';
@@ -40,7 +42,7 @@ class FinalClearance extends Model
         'laptop_loan', 'laptop_loan_remarks', 'other_loan', 'other_loan_remarks',
         'advance_received', 'advance_remarks', 'accounts_comments',
         'total_payable', 'total_adjustable', 'net_payable',
-        'separation_final_payment_id', 'rejected_reason',
+        'separation_final_payment_id', 'disbursement_date', 'rejected_reason',
     ];
 
     protected $casts = [
@@ -67,6 +69,7 @@ class FinalClearance extends Model
         'total_payable' => 'decimal:2',
         'total_adjustable' => 'decimal:2',
         'net_payable' => 'decimal:2',
+        'disbursement_date' => 'date',
     ];
 
     protected function idCardReturned(): Attribute

@@ -91,6 +91,7 @@ class FinalClearanceController extends Controller
                     'joining_date' => optional($row->joining_date)->toDateString(),
                     'confirmation_date' => optional($row->confirmation_date)->toDateString(),
                     'dropout_date' => optional($row->dropout_date)->toDateString(),
+                    'disbursement_date' => optional($row->disbursement_date)->toDateString(),
                     'service_length_label' => $row->service_length_label,
                     'leave_balance' => $row->leave_balance,
                     'id_card_returned' => (bool) $row->id_card_returned,
@@ -474,10 +475,40 @@ class FinalClearanceController extends Controller
         if ($finalClearance->status === FinalClearance::STATUS_ED) {
             $this->clearances->approve($finalClearance, $user, $data['comments'] ?? null);
 
-            return back()->with('success', 'Final payment approved.');
+            return back()->with('success', 'Approved and sent to Accounts for disbursement.');
         }
 
         abort(403);
+    }
+
+    public function disburse(Request $request, FinalClearance $finalClearance)
+    {
+        $user = $request->user();
+        $this->assertCanAct($user, $finalClearance);
+        if ($redirect = $this->requireSignature($user)) {
+            return $redirect;
+        }
+
+        if ($finalClearance->status !== FinalClearance::STATUS_PENDING_DISBURSEMENT) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'disbursement_date' => ['required', 'date', 'before_or_equal:'.\App\Support\BangladeshDate::todayString()],
+            'comments' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'disbursement_date.required' => 'Disbursement date is required.',
+            'disbursement_date.before_or_equal' => 'Disbursement date cannot be in the future.',
+        ]);
+
+        $this->clearances->disburse(
+            $finalClearance,
+            $user,
+            \Carbon\Carbon::parse($data['disbursement_date']),
+            $data['comments'] ?? null,
+        );
+
+        return back()->with('success', 'Final payment disbursed.');
     }
 
     public function reject(Request $request, FinalClearance $finalClearance)
@@ -569,7 +600,7 @@ class FinalClearanceController extends Controller
     private function payload(FinalClearance $clearance): array
     {
         $data = $clearance->toArray();
-        foreach (['joining_date', 'confirmation_date', 'dropout_date'] as $date) {
+        foreach (['joining_date', 'confirmation_date', 'dropout_date', 'disbursement_date'] as $date) {
             $value = $clearance->getAttribute($date);
             $data[$date] = $value ? $value->format('Y-m-d') : null;
         }

@@ -272,10 +272,13 @@ export default function LoanApplicationShow({ application, timeline = [], review
                     </div>
                 </div>
             ) : application.official_form ? (
-                <div className="mt-4 overflow-x-auto">
-                    <PfLoanApplicationDocument fields={application.official_form} />
+                <div className="mt-4">
+                    <MotorcycleLoanReviewBar applicationId={application.id} review={review} appliedAmount={application.applied_amount} />
+                    <div className="overflow-x-auto">
+                        <PfLoanApplicationDocument fields={application.official_form} />
+                    </div>
                     <p className="mx-auto mt-3 max-w-[210mm] text-xs text-zinc-500 print:hidden">
-                        Trustee board seal and signature are collected on this printed copy. Accounts approval in the system is enough to disburse.
+                        HR Department recommendation appears on the form above. Trustee board seal and signature are collected on this printed copy before/with Accounts approval.
                     </p>
                 </div>
             ) : null}

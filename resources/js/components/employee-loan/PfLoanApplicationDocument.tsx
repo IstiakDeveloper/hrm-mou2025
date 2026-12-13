@@ -1,6 +1,13 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { DocumentSignatureImage } from '@/components/common/DocumentSignatureImage';
 
+export type PfRecommendation = {
+    comments?: string;
+    name?: string;
+    date?: string;
+    signature?: string | null;
+};
+
 export type PfLoanFormFields = {
     day: string;
     month: string;
@@ -22,6 +29,10 @@ export type PfLoanFormFields = {
     pin: string;
     address: string;
     signature: string | null;
+    recommendations?: Record<string, PfRecommendation>;
+    accounts_approver?: string;
+    accounts_date?: string;
+    accounts_signature?: string | null;
 };
 
 type Props = {
@@ -75,6 +86,9 @@ function Dotted({ children, suffix = '|' }: { children: React.ReactNode; suffix?
 export function PfLoanApplicationDocument({ fields, editing = false, onChange }: Props) {
     const set = (key: keyof PfLoanFormFields) => (value: string) => onChange?.(key, value);
     const sign = signatureUrl(fields.signature);
+    const hrSeat = fields.recommendations?.hr;
+    const hrSign = signatureUrl(hrSeat?.signature ?? null);
+    const accountsSign = signatureUrl(fields.accounts_signature ?? null);
     const pageRef = useRef<HTMLElement>(null);
 
     useLayoutEffect(() => {
@@ -260,6 +274,19 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                 </div>
             </div>
 
+            <div className="mt-4 border-t border-dotted border-black pt-3">
+                <p className="font-semibold underline underline-offset-2">মানবসম্পদ বিভাগের সুপারিশ (HR):</p>
+                {hrSeat?.comments ? <p className="mt-1 text-[11px] leading-4">{hrSeat.comments}</p> : null}
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <p className="flex flex-wrap items-center gap-1.5">
+                        <span>সিল ও স্বাক্ষর:</span>
+                        {hrSign ? <DocumentSignatureImage src={hrSign} size="md" inline /> : '........................'}
+                    </p>
+                    <p>নাম: {hrSeat?.name || '........................'}</p>
+                    <p>তারিখ: {hrSeat?.date || '........................'}</p>
+                </div>
+            </div>
+
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                     <p className="font-semibold underline underline-offset-2">ট্রাস্টি বোর্ডের সদস্যদের সুপারিশ ও স্বাক্ষর:</p>
@@ -269,9 +296,18 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                         <p>৩.</p>
                     </div>
                 </div>
-                <div className="sm:pt-8 sm:text-right">
+                <div className="sm:pt-4 sm:text-right">
                     <p>ঋণ অনুমোদন/ বাতিল করা হলো।</p>
-                    <p className="mt-8">ঋণ অনুমোদনকারী ট্রাস্টি বোর্ডের আহ্বায়কের স্বাক্ষর</p>
+                    <div className="mt-2 flex min-h-10 items-end sm:justify-end">
+                        {accountsSign ? <DocumentSignatureImage src={accountsSign} size="md" inline /> : null}
+                    </div>
+                    {fields.accounts_approver ? (
+                        <p className="text-[11px] font-semibold">
+                            {fields.accounts_approver}
+                            {fields.accounts_date ? ` (${fields.accounts_date})` : ''}
+                        </p>
+                    ) : null}
+                    <p className="mt-2">ঋণ অনুমোদনকারী ট্রাস্টি বোর্ডের আহ্বায়কের স্বাক্ষর</p>
                 </div>
             </div>
         </article>

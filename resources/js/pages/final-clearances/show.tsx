@@ -17,6 +17,7 @@ type Clearance = ClearanceRecord & {
     id: number;
     status: string;
     status_label: string;
+    disbursement_date?: string | null;
     rejected_reason?: string | null;
 };
 
@@ -27,6 +28,7 @@ function statusClass(status: string) {
         submitted_to_accounts: 'bg-amber-50 text-amber-800 border-amber-200',
         submitted_to_director_fa: 'bg-indigo-50 text-indigo-800 border-indigo-200',
         submitted_to_ed: 'bg-sky-50 text-sky-800 border-sky-200',
+        pending_disbursement: 'bg-teal-50 text-teal-800 border-teal-200',
         approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
         rejected: 'bg-rose-50 text-rose-800 border-rose-200',
     };
@@ -124,6 +126,10 @@ export default function FinalClearanceShow({
         comments: '',
     });
     const decision = useForm({ comments: '' });
+    const disburse = useForm({
+        disbursement_date: new Date().toISOString().slice(0, 10),
+        comments: '',
+    });
 
     const postDecision = (url: string) => {
         if (blockWithoutSignature(userHasSignature, isSuperAdmin || isExecutiveDirector)) return;
@@ -165,6 +171,11 @@ export default function FinalClearanceShow({
                                 <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusClass(clearance.status)}`}>
                                     {clearance.status_label}
                                 </span>
+                                {clearance.status === 'approved' && clearance.disbursement_date && (
+                                    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                        Disbursed: {clearance.disbursement_date}
+                                    </span>
+                                )}
                             </div>
                             <h1 className="mt-1 text-xl font-bold text-slate-900 md:text-2xl">{clearance.employee_name}</h1>
                             <p className="mt-0.5 text-xs text-slate-500 md:text-sm">
@@ -444,10 +455,73 @@ export default function FinalClearanceShow({
                                 <p className="mt-1 text-xs text-slate-500">Approve, send back, বা reject করতে কমেন্ট লিখতে হবে।</p>
                                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                                     <Button type="button" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" disabled={decision.processing} onClick={() => postDecision(`/final-clearances/${clearance.id}/approve`)}>
-                                        {clearance.status === 'submitted_to_ed' ? 'Approve and close' : 'Approve'}
+                                        Approve
                                     </Button>
                                     <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={decision.processing} onClick={() => postDecision(`/final-clearances/${clearance.id}/send-back`)}>Send back</Button>
                                     <Button type="button" variant="outline" className="w-full border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 sm:w-auto" disabled={decision.processing} onClick={() => postDecision(`/final-clearances/${clearance.id}/reject`)}>Reject</Button>
+                                </div>
+                            </form>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {canAct && clearance.status === 'pending_disbursement' && (
+                    <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm">Disbursement (Accounts)</CardTitle>
+                            <p className="text-xs text-slate-500">
+                                Executive Director অনুমোদনের পর ডিসবার্সমেন্টের তারিখ দিয়ে Final Payment সম্পন্ন করুন। নির্বাচিত তারিখ অনুযায়ী ডিসবার্স রেকর্ড হবে।
+                            </p>
+                        </CardHeader>
+                        <CardContent>
+                            {Object.entries(disburse.errors)
+                                .filter(([key]) => !['disbursement_date', 'payment_date', 'comments'].includes(key))
+                                .map(([key, message]) => (
+                                    <p key={key} role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                                        {message}
+                                    </p>
+                                ))}
+                            <form
+                                className="grid gap-3 md:grid-cols-2"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    if (blockWithoutSignature(userHasSignature, isSuperAdmin)) return;
+                                    disburse.post(`/final-clearances/${clearance.id}/disburse`);
+                                }}
+                            >
+                                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm md:col-span-2">
+                                    <span className="text-xs font-semibold text-emerald-800">Net Payable Amount: </span>
+                                    <span className="font-mono font-bold text-emerald-900">
+                                        ৳{Number(clearance.net_payable ?? 0).toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                </div>
+                                <label className="text-xs font-semibold text-slate-700">
+                                    Disbursement Date<Req />
+                                    <Input
+                                        required
+                                        type="date"
+                                        max={new Date().toISOString().slice(0, 10)}
+                                        className="mt-1 h-9 font-normal"
+                                        value={disburse.data.disbursement_date}
+                                        onChange={(e) => disburse.setData('disbursement_date', e.target.value)}
+                                    />
+                                    <FieldError message={disburse.errors.disbursement_date || (disburse.errors as Record<string, string>).payment_date} />
+                                </label>
+                                <label className="text-xs font-semibold text-slate-700 md:col-span-2">
+                                    Disbursement Remarks / Note
+                                    <Textarea
+                                        className="mt-1 font-normal"
+                                        rows={2}
+                                        placeholder="Optional note (e.g. cheque/bank transfer reference)"
+                                        value={disburse.data.comments}
+                                        onChange={(e) => disburse.setData('comments', e.target.value)}
+                                    />
+                                    <FieldError message={disburse.errors.comments} />
+                                </label>
+                                <div className="md:col-span-2">
+                                    <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" disabled={disburse.processing}>
+                                        Disburse Final Payment
+                                    </Button>
                                 </div>
                             </form>
                         </CardContent>

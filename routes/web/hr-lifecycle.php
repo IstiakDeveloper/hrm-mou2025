@@ -331,6 +331,7 @@ Route::prefix('final-clearances')->name('final-clearances.')->group(function () 
     Route::post('/{finalClearance}/forward', [\App\Http\Controllers\FinalClearanceController::class, 'forward'])->name('forward');
     Route::post('/{finalClearance}/send-back', [\App\Http\Controllers\FinalClearanceController::class, 'sendBack'])->name('send-back');
     Route::post('/{finalClearance}/approve', [\App\Http\Controllers\FinalClearanceController::class, 'approve'])->name('approve');
+    Route::post('/{finalClearance}/disburse', [\App\Http\Controllers\FinalClearanceController::class, 'disburse'])->name('disburse');
     Route::post('/{finalClearance}/reject', [\App\Http\Controllers\FinalClearanceController::class, 'reject'])->name('reject');
     Route::put('/{finalClearance}/signatures/{signature}/comment', [\App\Http\Controllers\FinalClearanceController::class, 'correctComment'])->name('signatures.comment');
 });

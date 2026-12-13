@@ -668,15 +668,20 @@ class FixedAssetReportService
      */
     private function depreciationScheduleMovement(array $filters, string $groupBy, AssetFinancialYear $fy): array
     {
-        $from = Carbon::parse($filters['date_from'] ?? $fy->start_date);
-        $to = Carbon::parse($filters['date_to'] ?? $fy->end_date);
+        $from = Carbon::parse($filters['date_from'] ?? $fy->start_date)->startOfDay();
+        $to = Carbon::parse($filters['date_to'] ?? $fy->end_date)->endOfDay();
+        $afterTo = $to->copy()->startOfMonth()->addMonth();
 
         $query = FixedAsset::query()
             ->with(['branch:id,name,branch_code', 'category:id,code,name', 'subCategory:id,code,name'])
-            ->where(function ($q) use ($from, $to) {
-                $q->whereBetween('purchase_date', [$from, $to])
-                    ->orWhere('status', '!=', FixedAsset::STATUS_DISPOSED)
-                    ->orWhereBetween('disposal_date', [$from, $to]);
+            ->where(function ($q) use ($to) {
+                $q->whereNull('purchase_date')
+                    ->orWhere('purchase_date', '<=', $to->toDateString());
+            })
+            ->where(function ($q) use ($from) {
+                $q->where('status', '!=', FixedAsset::STATUS_DISPOSED)
+                    ->orWhereNull('disposal_date')
+                    ->orWhere('disposal_date', '>=', $from->toDateString());
             });
 
         $this->applyAssetFilters($query, $filters);
@@ -689,7 +694,7 @@ class FixedAssetReportService
             'Deduction Total', 'Cumulative Deduction', 'Closing Value', 'Passed Day',
         ];
 
-        $mapRow = function (FixedAsset $a) use ($from, $to) {
+        $mapRow = function (FixedAsset $a) use ($from, $to, $afterTo) {
             $opening = $this->openingValueAt($a, $from);
             $newPurchase = $this->purchaseAdditionBetween($a, $from, $to);
             $transferIn = $this->transferValue($a->id, $from, $to, 'in');
@@ -716,7 +721,7 @@ class FixedAssetReportService
                 'disposal' => $disposal,
                 'transfer_out' => $transferOut,
                 'deduction_total' => $deductionTotal,
-                'cumulative_deduction' => (float) ($a->accumulated_depreciation ?? 0),
+                'cumulative_deduction' => $this->depreciationBefore($a->id, $afterTo, $a),
                 'closing_value' => $closing,
                 'passed_day' => $passedDays,
             ];

@@ -29,6 +29,7 @@ const STEPS: Step[] = [
     { id: 'accounts', key: 'submitted_to_accounts', stageMatch: ['accounts'], title: 'Accounts', role: 'Accounts' },
     { id: 'director_fa', key: 'submitted_to_director_fa', stageMatch: ['director_fa'], title: 'Director (F&A)', role: 'Director (Finance & Accounts)' },
     { id: 'ed', key: 'submitted_to_ed', stageMatch: ['ed'], title: 'Executive Director', role: 'Executive Director' },
+    { id: 'disbursement', key: 'pending_disbursement', stageMatch: ['disbursement'], title: 'Disbursement', role: 'Accounts' },
 ];
 
 export default function ClearanceWorkflowStepper({
@@ -93,17 +94,19 @@ export default function ClearanceWorkflowStepper({
                                     ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
                                     : status === 'rejected'
                                       ? 'border-rose-300 bg-rose-100 text-rose-800'
-                                      : status === 'draft'
-                                        ? 'border-slate-300 bg-slate-100 text-slate-700'
-                                        : 'border-blue-300 bg-blue-100 text-blue-800'
+                                      : status === 'pending_disbursement'
+                                        ? 'border-teal-300 bg-teal-100 text-teal-800'
+                                        : status === 'draft'
+                                          ? 'border-slate-300 bg-slate-100 text-slate-700'
+                                          : 'border-blue-300 bg-blue-100 text-blue-800'
                             }`}
                         >
-                            {status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : status === 'draft' ? 'Draft Stage' : 'In Progress'}
+                            {status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : status === 'pending_disbursement' ? 'Pending Disbursement' : status === 'draft' ? 'Draft Stage' : 'In Progress'}
                         </Badge>
                     </div>
 
                     <div className="hidden md:block">
-                        <div className="relative grid grid-cols-5 gap-2">
+                        <div className="relative grid grid-cols-6 gap-2">
                             {STEPS.map((step, idx) => {
                                 const isPassed = status === 'approved' || idx < currentStepIndex;
                                 const isCurrent = status !== 'approved' && status !== 'rejected' && idx === currentStepIndex;

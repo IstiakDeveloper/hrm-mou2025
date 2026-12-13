@@ -170,10 +170,21 @@ class LoanApplicationService
             return app(MotorcycleLoanApplicationService::class)->accountsApprove($application, $approver, $approvedAmount, $disbursementDate);
         }
 
+        $approverId = $approvedBy ?? auth()->id();
+        if ($snapshot !== null) {
+            $approver = $approverId ? \App\Models\User::query()->with('employee:id,name_en,name_bn')->find($approverId) : null;
+            if ($approver) {
+                $person = $approver->employee;
+                $snapshot['accounts_approver'] = trim((string) ($person?->name_bn ?: $person?->name_en ?: $approver->name));
+                $snapshot['accounts_date'] = now()->format('d/m/Y');
+                $snapshot['accounts_signature'] = $approver->getSignaturePath();
+            }
+        }
+
         $application->update([
             'status' => 'approved',
             'workflow_stage' => $application->workflow_stage,
-            'approved_by' => $approvedBy ?? auth()->id(),
+            'approved_by' => $approverId,
             'approved_at' => now(),
             'rejection_reason' => null,
             'form_snapshot' => $snapshot,

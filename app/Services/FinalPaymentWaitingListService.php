@@ -348,6 +348,11 @@ class FinalPaymentWaitingListService
                 'code' => 'approved',
                 'badge' => 'success',
             ],
+            FinalClearance::STATUS_PENDING_DISBURSEMENT => [
+                'label' => 'Pending Disbursement',
+                'code' => 'in_progress',
+                'badge' => 'warning',
+            ],
             FinalClearance::STATUS_ED => [
                 'label' => 'Submitted to ED',
                 'code' => 'in_progress',

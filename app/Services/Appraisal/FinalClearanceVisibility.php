@@ -21,6 +21,7 @@ class FinalClearanceVisibility
         'initiator' => 0,
         'hr' => 1,
         'accounts' => 2,
+        'disbursement' => 2,
         'director_fa' => 3,
         'ed' => 4,
     ];
