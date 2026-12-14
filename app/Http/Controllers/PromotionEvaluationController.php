@@ -14,8 +14,11 @@ use App\Services\OrganogramAccessService;
 use App\Services\PromotionEvaluationWorkflowService;
 use App\Support\AppraisalRequiredFields;
 use App\Support\MonthlyListFilters;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class PromotionEvaluationController extends Controller
@@ -194,14 +197,14 @@ class PromotionEvaluationController extends Controller
             'otr_pct' => 'nullable|numeric',
             'par_pct' => 'nullable|numeric',
             'has_cashier' => 'nullable|boolean',
-            'total_score' => 'required|numeric',
-            'calculated_grade' => 'required|string',
+            'total_score' => 'nullable|numeric',
+            'calculated_grade' => 'nullable|string|in:excellent,very_good,good,not_satisfactory',
             'strengths' => 'nullable|string',
             'weaknesses' => 'nullable|string',
             'training_need' => 'nullable|string',
-            'recommendation_status' => 'required|string|in:recommended,consider_later,not_suitable',
-            'consider_after_months' => 'nullable|required_if:recommendation_status,consider_later|integer',
-            'scores' => 'required|array|min:1', // individual section scores
+            'recommendation_status' => 'nullable|string|in:recommended,consider_later,not_suitable',
+            'consider_after_months' => 'nullable|integer',
+            'scores' => 'nullable|array', // individual section scores
         ]);
 
         // 1. Strictly forbid self-evaluation
@@ -227,8 +230,6 @@ class PromotionEvaluationController extends Controller
 
         $formType = $this->workflowService->determineFormType($employee);
 
-        AppraisalRequiredFields::assertInitiator($request, 'promotion', $formType);
-
         $currentStationDate = null;
         if (! empty($validated['current_station_joining_date'])) {
             try {
@@ -242,60 +243,69 @@ class PromotionEvaluationController extends Controller
             }
         }
 
-        $evaluation = PromotionEvaluation::create([
-            'employee_id' => $employee->id,
-            'initiator_id' => Auth::id(),
-            'branch_id' => $employee->current_branch_id,
-            'regional_office_id' => $employee->branch->regional_office_id ?? null,
-            'zone_id' => $employee->branch->regionalOffice->zone_id ?? null,
-            'form_type' => $formType,
+        $evaluation = DB::transaction(function () use ($employee, $formType, $currentStationDate, $validated) {
+            $evaluation = PromotionEvaluation::create([
+                'employee_id' => $employee->id,
+                'initiator_id' => Auth::id(),
+                'branch_id' => $employee->current_branch_id,
+                'regional_office_id' => $employee->branch->regional_office_id ?? null,
+                'zone_id' => $employee->branch->regionalOffice->zone_id ?? null,
+                'form_type' => $formType,
 
-            'current_station_joining_date' => $currentStationDate,
-            'service_length_current_post' => $validated['service_length_current_post'] ?? null,
-            'education_at_joining' => $validated['education_at_joining'] ?? null,
-            'education_current' => $validated['education_current'] ?? null,
+                'current_station_joining_date' => $currentStationDate,
+                'service_length_current_post' => $validated['service_length_current_post'] ?? null,
+                'education_at_joining' => $validated['education_at_joining'] ?? null,
+                'education_current' => $validated['education_current'] ?? null,
 
-            'closing_month' => $validated['closing_month'] ?? null,
-            'members_count' => $validated['members_count'] ?? null,
-            'borrowers_count' => $validated['borrowers_count'] ?? null,
-            'loan_balance' => $validated['loan_balance'] ?? null,
-            'savings_balance' => $validated['savings_balance'] ?? null,
-            'overdue_borrowers' => $validated['overdue_borrowers'] ?? null,
-            'overdue_amount' => $validated['overdue_amount'] ?? null,
-            'otr_pct' => $validated['otr_pct'] ?? null,
-            'par_pct' => $validated['par_pct'] ?? null,
-            'has_cashier' => $validated['has_cashier'] ?? null,
+                'closing_month' => $validated['closing_month'] ?? null,
+                'members_count' => $validated['members_count'] ?? null,
+                'borrowers_count' => $validated['borrowers_count'] ?? null,
+                'loan_balance' => $validated['loan_balance'] ?? null,
+                'savings_balance' => $validated['savings_balance'] ?? null,
+                'overdue_borrowers' => $validated['overdue_borrowers'] ?? null,
+                'overdue_amount' => $validated['overdue_amount'] ?? null,
+                'otr_pct' => $validated['otr_pct'] ?? null,
+                'par_pct' => $validated['par_pct'] ?? null,
+                'has_cashier' => $validated['has_cashier'] ?? null,
 
-            'total_score' => $validated['total_score'],
-            'calculated_grade' => $validated['calculated_grade'],
+                'total_score' => $validated['total_score'] ?? 0,
+                'calculated_grade' => $validated['calculated_grade'] ?? 'not_satisfactory',
 
-            'strengths' => $validated['strengths'] ?? null,
-            'weaknesses' => $validated['weaknesses'] ?? null,
-            'training_need' => $validated['training_need'] ?? null,
-            'recommendation_status' => $validated['recommendation_status'],
-            'consider_after_months' => $validated['consider_after_months'] ?? null,
+                'strengths' => $validated['strengths'] ?? null,
+                'weaknesses' => $validated['weaknesses'] ?? null,
+                'training_need' => $validated['training_need'] ?? null,
+                'recommendation_status' => $validated['recommendation_status'] ?? 'recommended',
+                'consider_after_months' => $validated['consider_after_months'] ?? null,
 
-            'status' => 'draft',
-        ]);
-
-        foreach ($validated['scores'] as $score) {
-            $evaluation->scores()->create([
-                'section_key' => $score['section_key'],
-                'section_name' => $score['section_name'],
-                'criteria_key' => $score['criteria_key'],
-                'criteria_name' => $score['criteria_name'],
-                'max_score' => $score['max_score'],
-                'obtained_score' => $score['obtained_score'],
+                'status' => 'draft',
             ]);
-        }
 
-        $evaluation->signatures()->create([
-            'user_id' => Auth::id(),
-            'stage' => 'initiator',
-            'action' => 'drafted',
-            'comments' => 'Initial Evaluation Drafted',
-            'signed_at' => now(),
-        ]);
+            foreach ($validated['scores'] ?? [] as $score) {
+                $evaluation->scores()->create([
+                    'section_key' => $score['section_key'],
+                    'section_name' => $score['section_name'],
+                    'criteria_key' => $score['criteria_key'],
+                    'criteria_name' => $score['criteria_name'],
+                    'max_score' => $score['max_score'],
+                    'obtained_score' => $this->extractScoreValue($score),
+                ]);
+            }
+
+            $evaluation->signatures()->create([
+                'user_id' => Auth::id(),
+                'stage' => 'initiator',
+                'action' => 'drafted',
+                'comments' => 'Initial Evaluation Drafted',
+                'signed_at' => now(),
+            ]);
+
+            return $evaluation;
+        });
+
+        if ($this->hasIncompleteDraftFields($evaluation)) {
+            return redirect()->route('promotions.evaluations.show', $evaluation)
+                ->with('warning', 'খসড়া (Draft) হিসেবে এই পর্যন্ত সংরক্ষণ করা হয়েছে। তবে নিচের প্রয়োজনীয় তথ্যগুলো অসম্পূর্ণ রয়েছে — চূড়ান্ত দাখিলের আগে সেগুলো পূরণ করুন।');
+        }
 
         return redirect()->route('promotions.evaluations.show', $evaluation)->with('success', 'Promotion evaluation draft created successfully.');
     }
@@ -428,19 +438,19 @@ class PromotionEvaluationController extends Controller
             'otr_pct' => 'nullable|numeric',
             'par_pct' => 'nullable|numeric',
             'has_cashier' => 'nullable|boolean',
-            'total_score' => 'required|numeric',
-            'calculated_grade' => 'required|string',
+            'total_score' => 'nullable|numeric',
+            'calculated_grade' => 'nullable|string|in:excellent,very_good,good,not_satisfactory',
             'strengths' => 'nullable|string',
             'weaknesses' => 'nullable|string',
             'training_need' => 'nullable|string',
-            'recommendation_status' => 'required|string|in:recommended,consider_later,not_suitable',
-            'consider_after_months' => 'nullable|required_if:recommendation_status,consider_later|integer',
+            'recommendation_status' => 'nullable|string|in:recommended,consider_later,not_suitable',
+            'consider_after_months' => 'nullable|integer',
             'hr_financial_irregularity' => 'nullable|boolean',
             'hr_disciplinary_action' => 'nullable|boolean',
             'hr_audit_objection' => 'nullable|boolean',
             'hr_leave_without_pay' => 'nullable|boolean',
             'hr_acr_satisfactory' => 'nullable|boolean',
-            'scores' => 'required|array|min:1',
+            'scores' => 'nullable|array',
             'submit_now' => 'nullable|boolean',
             'approve_now' => 'nullable|boolean',
             'comments' => 'nullable|string',
@@ -449,7 +459,9 @@ class PromotionEvaluationController extends Controller
         $isSubmitting = ! empty($validated['submit_now']);
         $isApproving = ! empty($validated['approve_now']);
 
-        AppraisalRequiredFields::assertInitiator($request, 'promotion', $evaluation->form_type);
+        if ($isSubmitting || $isApproving) {
+            AppraisalRequiredFields::assertInitiator($request, 'promotion', $evaluation->form_type);
+        }
         if ($isApproving) {
             $actor = match ($evaluation->status) {
                 'submitted_to_hr' => 'hr',
@@ -501,12 +513,12 @@ class PromotionEvaluationController extends Controller
                 'otr_pct' => $validated['otr_pct'] ?? null,
                 'par_pct' => $validated['par_pct'] ?? null,
                 'has_cashier' => $validated['has_cashier'] ?? null,
-                'total_score' => $validated['total_score'],
-                'calculated_grade' => $validated['calculated_grade'],
+                'total_score' => $validated['total_score'] ?? 0,
+                'calculated_grade' => $validated['calculated_grade'] ?? 'not_satisfactory',
                 'strengths' => $validated['strengths'] ?? null,
                 'weaknesses' => $validated['weaknesses'] ?? null,
                 'training_need' => $validated['training_need'] ?? null,
-                'recommendation_status' => $validated['recommendation_status'],
+                'recommendation_status' => $validated['recommendation_status'] ?? 'recommended',
                 'consider_after_months' => $validated['consider_after_months'] ?? null,
                 'status' => $newStatus,
             ];
@@ -531,14 +543,14 @@ class PromotionEvaluationController extends Controller
 
             // Sync scores
             $evaluation->scores()->delete();
-            foreach ($validated['scores'] as $score) {
+            foreach ($validated['scores'] ?? [] as $score) {
                 $evaluation->scores()->create([
                     'section_key' => $score['section_key'],
                     'section_name' => $score['section_name'],
                     'criteria_key' => $score['criteria_key'],
                     'criteria_name' => $score['criteria_name'],
                     'max_score' => $score['max_score'],
-                    'obtained_score' => $score['obtained_score'],
+                    'obtained_score' => $this->extractScoreValue($score),
                 ]);
             }
 
@@ -584,6 +596,11 @@ class PromotionEvaluationController extends Controller
             $msg = "মূল্যায়নটি সফলভাবে দাখিল করা হয়েছে ({$stageLabel})।";
         } elseif ($isApproving) {
             $msg = 'মূল্যায়নটি সফলভাবে সংশোধনপূর্বক অনুমোদন ও পরবর্তী স্তরে অগ্রবর্তী করা হয়েছে।';
+        }
+
+        if (! $isSubmitting && ! $isApproving && $this->hasIncompleteDraftFields($evaluation)) {
+            return redirect()->route('promotions.evaluations.show', $evaluation)
+                ->with('warning', 'খসড়া (Draft) হিসেবে এই পর্যন্ত সংরক্ষণ করা হয়েছে। তবে নিচের প্রয়োজনীয় তথ্যগুলো অসম্পূর্ণ রয়েছে — চূড়ান্ত দাখিলের আগে সেগুলো পূরণ করুন।');
         }
 
         return redirect()->route('promotions.evaluations.show', $evaluation)->with('success', $msg);
@@ -796,5 +813,33 @@ class PromotionEvaluationController extends Controller
     public function correctComment(Request $request, PromotionEvaluation $evaluation, PromotionEvaluationSignature $signature)
     {
         return $this->correctSignatureComment($request, $signature, (int) $evaluation->id, 'promotion_evaluation_id');
+    }
+
+    /**
+     * Extract numeric score or null when a scorecard criterion was left unentered in a draft.
+     */
+    private function extractScoreValue(array $score): ?float
+    {
+        $raw = $score['raw_input'] ?? null;
+        if (array_key_exists('entered', $score) && ! $score['entered'] && (is_null($raw) || trim((string) $raw) === '')) {
+            return null;
+        }
+
+        if (! array_key_exists('obtained_score', $score) || $score['obtained_score'] === null || $score['obtained_score'] === '') {
+            return null;
+        }
+
+        return (float) $score['obtained_score'];
+    }
+
+    private function hasIncompleteDraftFields(PromotionEvaluation $evaluation): bool
+    {
+        try {
+            AppraisalRequiredFields::assertStored('promotion', $evaluation);
+
+            return false;
+        } catch (ValidationException) {
+            return true;
+        }
     }
 }

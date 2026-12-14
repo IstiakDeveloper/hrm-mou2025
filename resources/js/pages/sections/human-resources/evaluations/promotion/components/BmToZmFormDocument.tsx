@@ -347,7 +347,7 @@ export default function BmToZmFormDocument({
                                                         {formatMark(it.max)}
                                                     </td>
                                                     <td className="border border-black px-1 py-0.5 text-center font-mono font-bold">
-                                                        {entry?.obtained_score !== undefined ? formatMark(entry.obtained_score) : ''}
+                                                        {entry?.obtained_score !== null && entry?.obtained_score !== undefined ? formatMark(entry.obtained_score) : ''}
                                                     </td>
                                                 </tr>
                                             );
@@ -417,7 +417,7 @@ export default function BmToZmFormDocument({
                                                         {formatMark(it.max)}
                                                     </td>
                                                     <td className="border border-black px-1 py-0.5 text-center font-mono font-bold">
-                                                        {entry?.obtained_score !== undefined ? formatMark(entry.obtained_score) : ''}
+                                                        {entry?.obtained_score !== null && entry?.obtained_score !== undefined ? formatMark(entry.obtained_score) : ''}
                                                     </td>
                                                 </tr>
                                             );

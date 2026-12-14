@@ -93,8 +93,8 @@ export default function PromotionEvaluationEdit({
         comments: '',
         scores: (evaluation.scores || []).map((s: any) => ({
             ...s,
-            touched: true,
-            raw_input: s.obtained_score !== undefined ? String(s.obtained_score) : '',
+            touched: s.obtained_score !== null && s.obtained_score !== undefined && s.obtained_score !== '',
+            raw_input: s.obtained_score !== null && s.obtained_score !== undefined ? String(s.obtained_score) : '',
         })),
         submit_now: false,
     });
@@ -175,12 +175,14 @@ export default function PromotionEvaluationEdit({
     const handleSave = (approveOrSubmit: boolean = false) => {
         const approving = approveOrSubmit && isReviewerEdit;
         setCheckApprove(approving);
-        const gaps = collectGaps(approving);
-        setAttempted(true);
-        setClientErrors(gapMap(gaps));
-        if (gaps.length > 0) {
-            scrollToMissingFields();
-            return;
+        if (approveOrSubmit) {
+            const gaps = collectGaps(approving);
+            setAttempted(true);
+            setClientErrors(gapMap(gaps));
+            if (gaps.length > 0) {
+                scrollToMissingFields();
+                return;
+            }
         }
 
         transform((payload) => ({
@@ -192,6 +194,7 @@ export default function PromotionEvaluationEdit({
             ...(isReviewerEdit ? { is_approved: true } : {}),
         }));
         put(`/promotion-evaluations/${evaluation.id}`, {
+            preserveState: true,
             onError: () => scrollToMissingFields(),
         });
     };

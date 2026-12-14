@@ -122,3 +122,101 @@ test('when zonal manager creates promotion evaluation for regional manager it su
 
     expect($service->canUserReview($dmfUser, $eval))->toBeTrue();
 });
+
+test('branch manager promotion evaluation saves partial progress as draft and requires completion before forward', function () {
+    $controller = app(\App\Http\Controllers\PromotionEvaluationController::class);
+    $token = strtoupper(substr(str_replace('.', '', uniqid('', true)), -8));
+
+    $dept = Department::create(['name' => 'Microfinance '.$token]);
+    $zone = Zone::create(['name' => 'Zone '.$token, 'code' => $token]);
+    $ro = RegionalOffice::create(['zone_id' => $zone->id, 'name' => 'Region '.$token, 'code' => substr($token, 0, 20)]);
+    $branch = Branch::create(['name' => 'Branch '.$token, 'branch_code' => substr($token, 0, 20), 'regional_office_id' => $ro->id]);
+
+    $rmDesig = Designation::create(['name' => 'Regional Manager '.$token, 'department_id' => $dept->id]);
+    $bmDesig = Designation::create(['name' => 'Branch Manager '.$token, 'department_id' => $dept->id]);
+
+    $rmPin = strtoupper(substr(str_replace('.', '', uniqid('', true)), -8));
+    $rmEmp = Employee::create([
+        'employee_id' => $rmPin,
+        'pin' => $rmPin,
+        'name_en' => 'RM Initiator',
+        'email' => $rmPin.'@example.test',
+        'designation_id' => $rmDesig->id,
+        'department_id' => $dept->id,
+        'current_branch_id' => $branch->id,
+        'joining_date' => '2025-01-01',
+        'status' => 'active',
+    ]);
+    $rmRole = Role::firstOrCreate(['name' => 'Regional Manager'], ['permissions' => []]);
+    $rmUser = User::factory()->create([
+        'name' => 'RM User',
+        'employee_id' => $rmEmp->id,
+        'role_id' => $rmRole->id,
+        'signature' => 'signatures/test.png',
+    ]);
+    $rmUser->roles()->attach($rmRole->id);
+
+    $bmPin = strtoupper(substr(str_replace('.', '', uniqid('', true)), -8));
+    $bmEmp = Employee::create([
+        'employee_id' => $bmPin,
+        'pin' => $bmPin,
+        'name_en' => 'BM Candidate',
+        'email' => $bmPin.'@example.test',
+        'designation_id' => $bmDesig->id,
+        'department_id' => $dept->id,
+        'current_branch_id' => $branch->id,
+        'joining_date' => '2025-01-01',
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($rmUser);
+
+    $request = \Illuminate\Http\Request::create('/promotion-evaluations', 'POST', [
+        'employee_id' => $bmEmp->id,
+        'current_station_joining_date' => '15/02/2025',
+        'education_at_joining' => 'MBA',
+        'scores' => [
+            [
+                'section_key' => 'A',
+                'section_name' => 'A. Loan Recovery',
+                'criteria_key' => 'bm_regular_installment_recovery',
+                'criteria_name' => '1. Regular collection',
+                'max_score' => 3,
+                'obtained_score' => 2.5,
+                'raw_input' => '2.5',
+                'entered' => true,
+            ],
+            [
+                'section_key' => 'A',
+                'section_name' => 'A. Loan Recovery',
+                'criteria_key' => 'bm_overdue_identify_control',
+                'criteria_name' => '2. Overdue control',
+                'max_score' => 3,
+                'obtained_score' => 0,
+                'raw_input' => '',
+                'entered' => false,
+            ],
+        ],
+    ]);
+    $request->setUserResolver(fn () => $rmUser);
+
+    $response = $controller->store($request);
+    expect($response->isRedirect())->toBeTrue();
+    expect(session('warning'))->not->toBeEmpty();
+
+    $evaluation = PromotionEvaluation::where('employee_id', $bmEmp->id)->first();
+    expect($evaluation)->not->toBeNull();
+    expect($evaluation->status)->toBe('draft');
+    expect($evaluation->form_type)->toBe('bm_and_above');
+    expect($evaluation->current_station_joining_date)->toBe('2025-02-15');
+
+    $scores = $evaluation->scores->keyBy('criteria_key');
+    expect($scores['bm_regular_installment_recovery']->obtained_score)->toBe(2.5);
+    expect($scores['bm_overdue_identify_control']->obtained_score)->toBeNull();
+
+    // Forwarding an incomplete draft must still throw ValidationException
+    $forwardReq = \Illuminate\Http\Request::create("/promotion-evaluations/{$evaluation->id}/forward", 'POST', []);
+    $forwardReq->setUserResolver(fn () => $rmUser);
+    expect(fn () => $controller->forward($forwardReq, $evaluation))
+        ->toThrow(\Illuminate\Validation\ValidationException::class);
+});

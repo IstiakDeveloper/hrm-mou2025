@@ -41,7 +41,7 @@ import { format } from 'date-fns';
 
 export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promotion-evaluations/employees/lookup', templates = [] }: any) {
     const listReturnUrl = useListReturnUrl('/promotion-evaluations');
-    const { auth } = usePage<SharedData>().props;
+    const { auth, flash } = usePage<SharedData & { flash?: { error?: string; warning?: string; success?: string } }>().props;
     const [lang, setLang] = useState<'bn' | 'en'>(() => {
         if (typeof window !== 'undefined') {
             return (localStorage.getItem('eval_lang') as 'bn' | 'en') || 'bn';
@@ -227,9 +227,9 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         const gaps = initiatorGaps('promotion', data, lang, formType);
-        setAttempted(true);
-        setClientErrors(gapMap(gaps));
-        if (gaps.length > 0) {
+        if (!data.employee_id) {
+            setAttempted(true);
+            setClientErrors(gapMap(gaps));
             setViewMode('edit');
             scrollToMissingFields();
             return;
@@ -240,9 +240,10 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
             scores: withEnteredScores(payload.scores),
         }));
         post('/promotion-evaluations', {
+            preserveState: true,
             onError: () => {
                 setViewMode('edit');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                scrollToMissingFields();
             }
         });
     };
@@ -446,6 +447,12 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
                 ) : (
                     <form onSubmit={handleSubmit} className="space-y-6 pb-24">
                         {/* Top Error Alert Banner */}
+                        {flash?.error && (
+                            <div className="flex items-start gap-3 rounded-xl border-2 border-red-400 bg-red-50 p-4 text-red-900 shadow-sm">
+                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                                <p className="text-sm font-semibold text-red-900">{flash.error}</p>
+                            </div>
+                        )}
                         <MissingFieldsAlert
                             gaps={liveGaps.length > 0 ? liveGaps : Object.entries(errors).map(([key, message]) => ({ key, message: String(message) }))}
                             lang={lang}
