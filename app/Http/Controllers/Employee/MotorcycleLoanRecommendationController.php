@@ -98,7 +98,7 @@ class MotorcycleLoanRecommendationController extends Controller
 
         $message = match (true) {
             $updated->status === 'disbursed' => 'হিসাব বিভাগ ঋণ প্রদান করেছে।',
-            $updated->policy?->loan_type === 'pf_loan' && $updated->status === 'pending' => 'মানবসম্পদ বিভাগ সুপারিশ করেছে। আবেদন এখন হিসাব বিভাগের কাছে।',
+            $updated->policy?->loan_type === 'pf_loan' && $updated->status === 'approved' => 'মানবসম্পদ বিভাগ অনুমোদন করেছে। আবেদন এখন প্রদানের (Disburse) জন্য প্রস্তুত।',
             $previousStage === 'accounts' && $updated->workflow_stage === 'ed' => 'এই আবেদন আগে নির্বাহী পরিচালকের অনুমোদনে গেছে। অনুমোদনের পর হিসাব বিভাগে আসবে।',
             $updated->workflow_stage === 'accounts' => 'নির্বাহী পরিচালক অনুমোদন করেছেন। আবেদন এখন হিসাব বিভাগের কাছে।',
             default => 'সুপারিশ পরের ধাপে পাঠানো হয়েছে।',

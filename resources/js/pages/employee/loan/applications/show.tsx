@@ -92,7 +92,7 @@ export default function ShowPfLoanApplication({ application, form, timeline = []
                 <p className="mx-auto mt-4 max-w-[210mm] text-xs text-zinc-500 print:hidden">
                     {form?.form === 'motorcycle'
                         ? 'সুপারিশ এই পাতা থেকেই হয়। সিল ও স্বাক্ষর প্রোফাইলে থাকলে ফরমে নিজে থেকে বসে।'
-                        : 'আবেদন মানবসম্পদ (HR) বিভাগের সুপারিশের পর হিসাব বিভাগের অনুমোদনে যাবে। ট্রাস্টি বোর্ডের সিল ও স্বাক্ষর ছাপানো কপিতে Accounts হাতে নেবে।'}
+                        : 'আবেদন মানবসম্পদ (HR) বিভাগের অনুমোদনের পর সরাসরি প্রদানের (Disburse) জন্য যাবে।'}
                 </p>
             </PageSurface>
         </Layout>

@@ -119,6 +119,7 @@ use Inertia\Inertia;
             Route::get('/{loan_application}', [\App\Http\Controllers\EmployeeLoan\LoanApplicationController::class, 'show'])->name('show');
             Route::get('/{loan_application}/edit', [\App\Http\Controllers\EmployeeLoan\LoanApplicationController::class, 'edit'])->name('edit')->middleware('permission:employee-loan.edit');
             Route::put('/{loan_application}', [\App\Http\Controllers\EmployeeLoan\LoanApplicationController::class, 'update'])->name('update')->middleware('permission:employee-loan.edit');
+            Route::post('/{loan_application}/reset-workflow', [\App\Http\Controllers\EmployeeLoan\LoanApplicationController::class, 'resetWorkflow'])->name('reset-workflow');
             Route::delete('/{loan_application}', [\App\Http\Controllers\EmployeeLoan\LoanApplicationController::class, 'destroy'])->name('destroy')->middleware('permission:employee-loan.delete');
         });
 

@@ -45,7 +45,7 @@ test('pf self service requires two full years from confirmation', function () {
     expect($service->eligibleFrom($confirmed)?->toDateString())->toBe('2026-10-25');
 });
 
-test('pf loan timeline includes hr review stage before accounts for employee applications', function () {
+test('pf loan timeline goes from hr approval directly to disburse for employee applications', function () {
     $service = app(\App\Services\MotorcycleLoanApplicationService::class);
 
     $policy = new \App\Models\LoanPolicy(['loan_type' => 'pf_loan']);
@@ -53,13 +53,13 @@ test('pf loan timeline includes hr review stage before accounts for employee app
     $hrRec = new \App\Models\LoanApplicationRecommendation([
         'stage' => 'hr',
         'action' => 'recommended',
-        'comments' => 'Verified by HR',
+        'comments' => 'Approved by HR',
     ]);
     $hrRec->setRelation('user', $hrUser);
 
     $application = new \App\Models\LoanApplication([
-        'status' => 'pending',
-        'workflow_stage' => 'accounts',
+        'status' => 'approved',
+        'workflow_stage' => null,
         'channel' => 'employee',
     ]);
     $application->setRelation('policy', $policy);
@@ -70,8 +70,8 @@ test('pf loan timeline includes hr review stage before accounts for employee app
     $keys = array_column($timeline, 'key');
     $states = array_column($timeline, 'state', 'key');
 
-    expect($keys)->toBe(['applicant', 'hr', 'accounts', 'disburse']);
+    expect($keys)->toBe(['applicant', 'hr', 'disburse']);
     expect($states['applicant'])->toBe('done');
     expect($states['hr'])->toBe('done');
-    expect($states['accounts'])->toBe('current');
+    expect($states['disburse'])->toBe('current');
 });

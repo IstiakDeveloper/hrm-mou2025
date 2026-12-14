@@ -4,7 +4,8 @@ import EmployeeLoanLayout from '@/layouts/EmployeeLoanLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { AppraisalWorkflowResetDialog } from '@/components/appraisal/AppraisalWorkflowResetDialog';
 import { PfLoanApplicationDocument, type PfLoanFormFields } from '@/components/employee-loan/PfLoanApplicationDocument';
 import { MotorcycleLoanApplicationDocument, type MotorcycleLoanFormFields } from '@/components/employee-loan/MotorcycleLoanApplicationDocument';
 import { LoanWorkflowTimeline, type WorkflowStep } from '@/components/employee-loan/LoanWorkflowTimeline';
@@ -74,6 +75,8 @@ export default function LoanApplicationShow({ application, timeline = [], review
     const canCancel = hasAppPermission(auth, 'employee-loan.edit');
     const editable = ['draft', 'pending'].includes(application.status);
     const canCancelApplication = canCancel && application.status === 'approved' && !application.employee_loan_id;
+    const canResetWorkflow = isSuperAdmin(auth) && application.status !== 'draft' && application.status !== 'disbursed' && !application.employee_loan_id;
+    const [resetOpen, setResetOpen] = React.useState(false);
 
     const cancelApplication = () => {
         if (!confirm(`Cancel ${application.application_number} without disbursing? It leaves the disburse queue and a new application can be created. The record stays as cancelled.`)) return;
@@ -122,6 +125,11 @@ export default function LoanApplicationShow({ application, timeline = [], review
                                 View loan {application.loan_number ? `(${application.loan_number})` : ''}
                             </Button>
                         </Link>
+                    )}
+                    {canResetWorkflow && (
+                        <Button size="sm" variant="outline" className="h-7 text-xs text-amber-700 hover:bg-amber-50 border-amber-200" onClick={() => setResetOpen(true)}>
+                            <RotateCcw className="mr-1 h-3 w-3" /> ওয়ার্কফ্লো রিসেট
+                        </Button>
                     )}
                     {isSuperAdmin(auth) && (
                         <Button size="sm" variant="outline" className="h-7 text-xs text-red-600 hover:bg-red-50 border-red-200" onClick={deleteApplication}>
@@ -278,10 +286,16 @@ export default function LoanApplicationShow({ application, timeline = [], review
                         <PfLoanApplicationDocument fields={application.official_form} />
                     </div>
                     <p className="mx-auto mt-3 max-w-[210mm] text-xs text-zinc-500 print:hidden">
-                        HR Department recommendation appears on the form above. Trustee board seal and signature are collected on this printed copy before/with Accounts approval.
+                        HR Department approval moves the application directly to the Disburse queue.
                     </p>
                 </div>
             ) : null}
+            <AppraisalWorkflowResetDialog
+                open={resetOpen}
+                onOpenChange={setResetOpen}
+                url={route('loan-applications.reset-workflow', application.id)}
+                lang="bn"
+            />
         </EmployeeLoanLayout>
     );
 }

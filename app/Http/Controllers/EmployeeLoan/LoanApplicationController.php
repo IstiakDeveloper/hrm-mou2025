@@ -193,6 +193,29 @@ class LoanApplicationController extends Controller
             ->with('success', 'Application updated.');
     }
 
+    public function resetWorkflow(Request $request, LoanApplication $loan_application)
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->isSuperAdmin(), 403, 'শুধুমাত্র সুপার অ্যাডমিন ওয়ার্কফ্লো রিসেট করতে পারবেন।');
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'current_password'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'password.required' => 'রিসেট করতে আপনার পাসওয়ার্ড দিন।',
+            'password.current_password' => 'পাসওয়ার্ড সঠিক নয়।',
+            'reason.required' => 'রিসেটের কারণ লেখা আবশ্যক।',
+        ]);
+
+        try {
+            app(MotorcycleLoanApplicationService::class)->resetWorkflow($loan_application, $user, $validated['reason']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'ওয়ার্কফ্লো রিসেট হয়েছে। আবেদনটি আবেদনকারীর খসড়ায় ফিরে গেছে।');
+    }
+
     public function destroy(Request $request, LoanApplication $loan_application)
     {
         abort_unless($request->user()?->isSuperAdmin(), 403, 'Only Super Admin can delete loan applications.');

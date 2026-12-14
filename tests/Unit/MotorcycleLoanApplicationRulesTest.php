@@ -95,3 +95,21 @@ test('motorcycle recommendation is blocked when seal and signature file is missi
 
     expect($service->hasSealAndSignature($user))->toBeFalse();
 });
+
+test('workflow reset requires super admin and rejects draft or disbursed applications', function () {
+    $service = app(MotorcycleLoanApplicationService::class);
+
+    $regularUser = userWithRole('HR Admin');
+    $superAdmin = userWithRole('Super Admin');
+
+    $inReview = new \App\Models\LoanApplication(['status' => 'in_review', 'workflow_stage' => 'hr']);
+    $draft = new \App\Models\LoanApplication(['status' => 'draft']);
+    $disbursed = new \App\Models\LoanApplication(['status' => 'disbursed', 'employee_loan_id' => 10]);
+
+    expect(fn () => $service->resetWorkflow($inReview, $regularUser, 'Mistake'))
+        ->toThrow(InvalidArgumentException::class);
+    expect(fn () => $service->resetWorkflow($draft, $superAdmin, 'Mistake'))
+        ->toThrow(InvalidArgumentException::class);
+    expect(fn () => $service->resetWorkflow($disbursed, $superAdmin, 'Mistake'))
+        ->toThrow(InvalidArgumentException::class);
+});

@@ -575,8 +575,11 @@ class MotorcycleLoanApplicationService
             $application->loadMissing('policy:id,loan_type');
             if ($application->policy?->loan_type === 'pf_loan') {
                 $application->update([
-                    'status' => 'pending',
-                    'workflow_stage' => 'accounts',
+                    'status' => 'approved',
+                    'workflow_stage' => null,
+                    'approved_by' => $user->id,
+                    'approved_at' => now(),
+                    'rejection_reason' => null,
                     'form_snapshot' => $this->snapshotWithRecommendations($application),
                 ]);
 
@@ -648,6 +651,52 @@ class MotorcycleLoanApplicationService
                 'workflow_stage' => null,
                 'notes' => $comments,
                 'form_snapshot' => $this->snapshotWithRecommendations($application),
+            ]);
+
+            return $application->fresh();
+        });
+    }
+
+    public function resetWorkflow(LoanApplication $application, User $user, string $reason): LoanApplication
+    {
+        if (! $user->isSuperAdmin()) {
+            throw new InvalidArgumentException('শুধুমাত্র সুপার অ্যাডমিন ওয়ার্কফ্লো রিসেট করতে পারবেন।');
+        }
+        if ($application->status === 'draft') {
+            throw new InvalidArgumentException('খসড়া আবেদনের ওয়ার্কফ্লো রিসেট করার প্রয়োজন নেই।');
+        }
+        if ($application->status === 'disbursed' || $application->employee_loan_id) {
+            throw new InvalidArgumentException('প্রদান করা (Disbursed) ঋণের ওয়ার্কফ্লো রিসেট করা যাবে না। প্রয়োজনে Loan Rollback ব্যবহার করুন।');
+        }
+
+        $reason = $this->clean($reason, 1000);
+        if ($reason === '') {
+            throw new InvalidArgumentException('রিসেটের কারণ লেখা আবশ্যক।');
+        }
+
+        return DB::transaction(function () use ($application, $reason) {
+            $application->recommendations()->delete();
+
+            $snapshot = is_array($application->form_snapshot) ? $application->form_snapshot : null;
+            if ($snapshot !== null) {
+                unset(
+                    $snapshot['recommendations'],
+                    $snapshot['accounts_amount'],
+                    $snapshot['accounts_amount_words'],
+                    $snapshot['accounts_date'],
+                    $snapshot['accounts_signature'],
+                    $snapshot['accounts_approver'],
+                );
+            }
+
+            $application->update([
+                'status' => 'draft',
+                'workflow_stage' => null,
+                'approved_by' => null,
+                'approved_at' => null,
+                'rejection_reason' => null,
+                'notes' => $reason,
+                'form_snapshot' => $snapshot,
             ]);
 
             return $application->fresh();
@@ -1437,7 +1486,7 @@ class MotorcycleLoanApplicationService
         $hrDone = $hrRecord && $hrRecord->action === 'recommended';
         $sentBack = $application->recommendations->sortByDesc('id')->first(fn ($row) => $row->action === 'sent_back');
         $hasHrStep = $application->channel === 'employee'
-            && ($application->workflow_stage === 'hr' || $application->workflow_stage === 'accounts' || $hrDone || $status === 'draft');
+            && ($application->workflow_stage === 'hr' || $hrDone || $status === 'draft');
 
         $applicantState = $status === 'draft'
             ? ($sentBack ? 'returned' : 'current')
@@ -1456,9 +1505,11 @@ class MotorcycleLoanApplicationService
         ];
 
         if ($hasHrStep) {
-            $hrState = $status === 'in_review' && $application->workflow_stage === 'hr'
-                ? 'current'
-                : ($hrDone || $status === 'pending' || $accountsDone ? 'done' : 'upcoming');
+            $hrState = $status === 'rejected'
+                ? 'rejected'
+                : ($status === 'in_review' && $application->workflow_stage === 'hr'
+                    ? 'current'
+                    : ($hrDone || $accountsDone ? 'done' : 'upcoming'));
             $hrPerson = $hrDone ? $hrRecord->user?->employee : null;
 
             $steps[] = [
@@ -1468,19 +1519,21 @@ class MotorcycleLoanApplicationService
                 'holders' => $hrState === 'current' && $employee ? $this->holdersFor('hr', $employee) : [],
                 'actor' => $hrDone ? ($hrPerson ? $this->personLabel($hrPerson) : $hrRecord->user?->name) : null,
                 'at' => $hrDone ? $hrRecord->signed_at?->format('d M Y, h:i A') : null,
-                'note' => $hrDone && (string) $hrRecord->comments !== '' ? (string) $hrRecord->comments : null,
+                'note' => $hrState === 'rejected'
+                    ? $application->rejection_reason
+                    : ($hrDone && (string) $hrRecord->comments !== '' ? (string) $hrRecord->comments : null),
+            ];
+        } else {
+            $steps[] = [
+                'key' => 'accounts',
+                'label' => 'হিসাব বিভাগ — অনুমোদন',
+                'state' => $status === 'rejected' ? 'rejected' : ($status === 'pending' ? 'current' : ($accountsDone ? 'done' : 'upcoming')),
+                'holders' => $status === 'pending' ? ['হিসাব বিভাগ'] : [],
+                'actor' => $accountsDone ? $application->approver?->name : null,
+                'at' => $application->approved_at?->format('d M Y, h:i A'),
+                'note' => $status === 'rejected' ? $application->rejection_reason : null,
             ];
         }
-
-        $steps[] = [
-            'key' => 'accounts',
-            'label' => 'হিসাব বিভাগ — অনুমোদন',
-            'state' => $status === 'rejected' ? 'rejected' : ($status === 'pending' ? 'current' : ($accountsDone ? 'done' : 'upcoming')),
-            'holders' => $status === 'pending' ? ['হিসাব বিভাগ'] : [],
-            'actor' => $accountsDone ? $application->approver?->name : null,
-            'at' => $application->approved_at?->format('d M Y, h:i A'),
-            'note' => $status === 'rejected' ? $application->rejection_reason : null,
-        ];
 
         $steps[] = [
             'key' => 'disburse',
