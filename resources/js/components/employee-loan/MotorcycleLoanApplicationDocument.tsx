@@ -75,10 +75,10 @@ function Seat({ title, seat }: { title: string; seat?: MotorcycleRecommendation 
     const sign = signatureUrl(seat?.signature);
 
     return (
-        <div className="min-h-[4.2rem] print:min-h-[3.8rem]">
+        <div className="min-h-[5rem] print:min-h-[4.6rem]">
             <p className="font-semibold">{title}</p>
             {seat?.comments ? <p className="mt-0.5 text-[11px] leading-4">{seat.comments}</p> : null}
-            <p className="mt-1 flex items-center gap-1.5 flex-wrap">
+            <p className="mt-1 flex min-h-8 flex-wrap items-end gap-1.5">
                 <span>সিল ও স্বাক্ষর:</span>
                 {sign ? <DocumentSignatureImage src={sign} size="md" inline /> : '........................'}
             </p>
@@ -98,9 +98,9 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
         const fit = () => {
             if (!page) return;
             page.style.zoom = '1';
-            const available = Math.floor((266 * 96) / 25.4);
+            const available = Math.floor((274 * 96) / 25.4);
             if (page.scrollHeight > available) {
-                page.style.zoom = Math.max(0.5, (available * 0.94) / page.scrollHeight).toFixed(3);
+                page.style.zoom = Math.max(0.65, (available * 0.99) / page.scrollHeight).toFixed(3);
             }
         };
         const reset = () => {
@@ -118,12 +118,12 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
     return (
         <article
             ref={pageRef}
-            className="mc-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-6 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:bg-white print:px-0 print:py-0 print:text-[11px] print:leading-[1.35] print:shadow-none"
+            className="mc-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-6 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:bg-white print:px-0 print:py-0 print:text-[11.5px] print:leading-[1.42] print:shadow-none"
             style={{ fontFamily: font }}
         >
             <style>{`
                 @media print {
-                    @page { size: A4 portrait; margin: 8mm 12mm; }
+                    @page { size: A4 portrait; margin: 10mm 12mm; }
                     html, body, #app, main, main > div, .mc-loan-print-page {
                         background: #fff !important;
                         border: 0 !important;
