@@ -876,14 +876,14 @@ class MotorcycleLoanApplicationService
         if ($user->employee_id && (int) $user->employee_id === (int) $application->employee_id) {
             return false;
         }
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
         $application->loadMissing('policy:id,loan_type', 'employee.branch.regionalOffice');
         if ($application->policy?->loan_type === 'pf_loan' && $application->workflow_stage !== 'hr') {
             return false;
         }
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         $employee = $application->employee;
         if (! $employee) {
             return false;
@@ -918,7 +918,9 @@ class MotorcycleLoanApplicationService
             ->where(function ($query) {
                 $query->where('status', 'in_review')
                     ->orWhere(function ($query) {
-                        $query->where('status', 'pending')->where('workflow_stage', 'accounts');
+                        $query->where('status', 'pending')
+                            ->where('workflow_stage', 'accounts')
+                            ->whereHas('policy', fn ($q) => $q->where('loan_type', 'motorcycle_loan'));
                     });
             })
             ->where('channel', 'employee')
