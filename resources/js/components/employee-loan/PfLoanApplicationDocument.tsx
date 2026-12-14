@@ -96,10 +96,10 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
         const fit = () => {
             if (!page) return;
             page.style.zoom = '1';
-            const available = Math.floor((277 * 96) / 25.4);
+            const available = Math.floor((266 * 96) / 25.4);
             const contentHeight = page.scrollHeight;
             if (contentHeight > available) {
-                page.style.zoom = Math.max(0.55, (available * 0.98) / contentHeight).toFixed(3);
+                page.style.zoom = Math.max(0.5, (available * 0.94) / contentHeight).toFixed(3);
             }
         };
         const reset = () => {
@@ -117,12 +117,12 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
     return (
         <article
             ref={pageRef}
-            className="pf-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-8 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:px-0 print:py-0 print:shadow-none"
+            className="pf-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-8 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:px-0 print:py-0 print:text-[11px] print:leading-[1.35] print:shadow-none"
             style={{ fontFamily: font }}
         >
             <style>{`
                 @media print {
-                    @page { size: A4 portrait; margin: 12mm 14mm; }
+                    @page { size: A4 portrait; margin: 8mm 12mm; }
                     html, body, #app, main, main > div {
                         background: #fff !important;
                         border: 0 !important;
@@ -246,8 +246,8 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                 উপরোক্ত তথ্যাদি আমার জানা মতে সঠিক। অতএব পিএফ ঋণটি অনুমোদনের জন্য বিনীত অনুরোধ করছি।
             </p>
 
-            <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <p className="pt-6">
+            <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 print:mt-3 print:gap-4">
+                <p className="pt-6 print:pt-4">
                     তারিখ: <span className="inline-block min-w-[2.2rem] border-b border-dotted border-black text-center">{fields.day}</span>
                     {' / '}
                     <span className="inline-block min-w-[2.2rem] border-b border-dotted border-black text-center">{fields.month}</span>
@@ -257,7 +257,7 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                 </p>
                 <div>
                     <p>আবেদনকারীর স্বাক্ষর:</p>
-                    <div className="flex h-14 items-end">
+                    <div className="flex h-12 items-end print:h-9">
                         <DocumentSignatureImage src={fields.signature} size="lg" />
                     </div>
                     <div className="mt-1 space-y-1">
@@ -274,10 +274,10 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                 </div>
             </div>
 
-            <div className="mt-4 border-t border-dotted border-black pt-3">
+            <div className="mt-3 border-t border-dotted border-black pt-2 print:mt-2 print:pt-1.5">
                 <p className="font-semibold underline underline-offset-2">মানবসম্পদ বিভাগের সুপারিশ (HR):</p>
                 {hrSeat?.comments ? <p className="mt-1 text-[11px] leading-4">{hrSeat.comments}</p> : null}
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <p className="flex flex-wrap items-center gap-1.5">
                         <span>সিল ও স্বাক্ষর:</span>
                         {hrSign ? <DocumentSignatureImage src={hrSign} size="md" inline /> : '........................'}
@@ -287,18 +287,18 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                 </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 print:mt-2 print:gap-3">
                 <div>
                     <p className="font-semibold underline underline-offset-2">ট্রাস্টি বোর্ডের সদস্যদের সুপারিশ ও স্বাক্ষর:</p>
-                    <div className="mt-4 space-y-4">
+                    <div className="mt-3 space-y-3 print:mt-2 print:space-y-2">
                         <p>১.</p>
                         <p>২.</p>
                         <p>৩.</p>
                     </div>
                 </div>
-                <div className="sm:pt-4 sm:text-right">
+                <div className="sm:pt-3 sm:text-right print:pt-2">
                     <p>ঋণ অনুমোদন/ বাতিল করা হলো।</p>
-                    <div className="mt-2 flex min-h-10 items-end sm:justify-end">
+                    <div className="mt-1.5 flex min-h-8 items-end sm:justify-end">
                         {accountsSign ? <DocumentSignatureImage src={accountsSign} size="md" inline /> : null}
                     </div>
                     {fields.accounts_approver ? (
@@ -307,7 +307,7 @@ export function PfLoanApplicationDocument({ fields, editing = false, onChange }:
                             {fields.accounts_date ? ` (${fields.accounts_date})` : ''}
                         </p>
                     ) : null}
-                    <p className="mt-2">ঋণ অনুমোদনকারী ট্রাস্টি বোর্ডের আহ্বায়কের স্বাক্ষর</p>
+                    <p className="mt-1.5">ঋণ অনুমোদনকারী ট্রাস্টি বোর্ডের আহ্বায়কের স্বাক্ষর</p>
                 </div>
             </div>
         </article>

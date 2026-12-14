@@ -75,10 +75,10 @@ function Seat({ title, seat }: { title: string; seat?: MotorcycleRecommendation 
     const sign = signatureUrl(seat?.signature);
 
     return (
-        <div className="min-h-[5.5rem]">
+        <div className="min-h-[4.2rem] print:min-h-[3.8rem]">
             <p className="font-semibold">{title}</p>
-            {seat?.comments ? <p className="mt-1 text-[11px] leading-4">{seat.comments}</p> : null}
-            <p className="mt-2 flex items-center gap-1.5 flex-wrap">
+            {seat?.comments ? <p className="mt-0.5 text-[11px] leading-4">{seat.comments}</p> : null}
+            <p className="mt-1 flex items-center gap-1.5 flex-wrap">
                 <span>সিল ও স্বাক্ষর:</span>
                 {sign ? <DocumentSignatureImage src={sign} size="md" inline /> : '........................'}
             </p>
@@ -98,9 +98,9 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
         const fit = () => {
             if (!page) return;
             page.style.zoom = '1';
-            const available = Math.floor((273 * 96) / 25.4);
+            const available = Math.floor((266 * 96) / 25.4);
             if (page.scrollHeight > available) {
-                page.style.zoom = Math.max(0.55, (available * 0.98) / page.scrollHeight).toFixed(3);
+                page.style.zoom = Math.max(0.5, (available * 0.94) / page.scrollHeight).toFixed(3);
             }
         };
         const reset = () => {
@@ -118,12 +118,12 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
     return (
         <article
             ref={pageRef}
-            className="mc-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-6 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:bg-white print:px-0 print:py-0 print:shadow-none"
+            className="mc-loan-print-page mx-auto box-border w-full min-w-[720px] max-w-[210mm] bg-white px-6 py-4 text-[12px] leading-5 text-black shadow-sm print:min-w-0 print:max-w-none print:bg-white print:px-0 print:py-0 print:text-[11px] print:leading-[1.35] print:shadow-none"
             style={{ fontFamily: font }}
         >
             <style>{`
                 @media print {
-                    @page { size: A4 portrait; margin: 12mm 14mm; }
+                    @page { size: A4 portrait; margin: 8mm 12mm; }
                     html, body, #app, main, main > div, .mc-loan-print-page {
                         background: #fff !important;
                         border: 0 !important;
@@ -131,7 +131,13 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
                         box-shadow: none !important;
                         border-radius: 0 !important;
                     }
-                    .mc-loan-print-page { width: 100% !important; max-width: none !important; min-width: 0 !important; }
+                    .mc-loan-print-page {
+                        width: 100% !important;
+                        max-width: none !important;
+                        min-width: 0 !important;
+                        break-inside: avoid !important;
+                        page-break-inside: avoid !important;
+                    }
                     .mc-loan-print-page input { background: transparent !important; border: 0 !important; box-shadow: none !important; color: #000 !important; }
                 }
             `}</style>
@@ -190,7 +196,7 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
                 <p>তারিখ: <span className="font-semibold">{fields.date}</span></p>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
+            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 print:mt-2 print:gap-y-1.5">
                 {fields.office === 'head_office' ? (
                     <Seat title="বিভাগীয় প্রধানের সুপারিশ:" seat={seats.department_head} />
                 ) : (
@@ -205,7 +211,7 @@ export function MotorcycleLoanApplicationDocument({ fields, editing = false, onC
                 <Seat title="নির্বাহী পরিচালকের অনুমোদন:" seat={seats.ed} />
             </div>
 
-            <div className="mt-4 border border-black p-2 text-[11px] leading-5 print:border-black">
+            <div className="mt-3 border border-black p-2 text-[11px] leading-5 print:mt-2 print:p-1.5 print:leading-4 print:border-black">
                 <p className="mb-1 text-center font-bold">প্রধান কার্যালয়ের হিসাব বিভাগ কর্তৃক পূরণীয়</p>
                 <p>অনুমোদনকৃত লোনের পরিমাণ: {fields.accounts_amount || '....................'} টাকা</p>
                 <p>কথায় ({fields.accounts_amount_words || '................................'})</p>
