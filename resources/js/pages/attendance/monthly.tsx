@@ -892,7 +892,7 @@ export default function AttendanceMonthly({
                     (() => {
                         const singleEmp = employees.data[0];
                         const summary = getEmployeeSummary(singleEmp.id, singleEmp.branch?.id || 0);
-                        const firstDayOfWeek = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1).getDay();
+                        const firstDayOfWeek = new Date(parsedCurrentDate.getFullYear(), parsedCurrentDate.getMonth(), 1).getDay();
 
                         return (
                             <div className="space-y-4">
