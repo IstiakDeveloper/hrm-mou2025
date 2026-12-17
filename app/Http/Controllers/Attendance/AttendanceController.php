@@ -1327,7 +1327,10 @@ class AttendanceController extends Controller
 
         if ($generated) {
             if (function_exists('ini_set')) {
-                @ini_set('memory_limit', '512M');
+                @ini_set('memory_limit', '1024M');
+            }
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(180);
             }
             $this->assertAccessibleSheetFilters($request, $user);
             $attendanceData = $this->getAttendancePreviewData($request, $user, $startDate, $endDate);
@@ -1683,10 +1686,9 @@ class AttendanceController extends Controller
     private function getAttendancePreviewData($request, $user, $startDate, $endDate)
     {
         try {
-            // Validate date range (max 3 months for performance)
             $daysDifference = $startDate->diffInDays($endDate);
-            if ($daysDifference > 90) {
-                throw new \Exception('Date range cannot exceed 90 days for preview');
+            if ($endDate->lt($startDate)) {
+                throw new \Exception('End date must be on or after start date.');
             }
 
             // Get all dates in the range for the report
@@ -1756,7 +1758,7 @@ class AttendanceController extends Controller
 
             // Preload all attendances for the entire date range in ONE query (eliminates per-day queries)
             $baseQuery = Attendance::with([
-                'employee:id,employee_id,name_en,full_name_en,designation_id,department_id,current_branch_id,branch_id',
+                'employee:id,employee_id,name_en,designation_id,department_id,current_branch_id',
                 'employee.department:id,name',
                 'employee.designation:id,name',
                 'employee.branch:id,name',
@@ -2139,8 +2141,11 @@ class AttendanceController extends Controller
     private function buildSheetReportDocumentData(Request $request): array
     {
         if (function_exists('ini_set')) {
-            @ini_set('memory_limit', '512M');
+            @ini_set('memory_limit', '1024M');
             @ini_set('pcre.backtrack_limit', '10000000');
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
         }
 
         $user = Auth::user();
@@ -2188,8 +2193,11 @@ class AttendanceController extends Controller
     private function downloadAttendanceSheetViaMpdf(string $html, string $fileName)
     {
         if (function_exists('ini_set')) {
-            @ini_set('memory_limit', '512M');
+            @ini_set('memory_limit', '1024M');
             @ini_set('pcre.backtrack_limit', '10000000');
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
         }
 
         $mpdf = new Mpdf([
