@@ -18,6 +18,9 @@ Route::middleware(['permission:attendance.view'])->prefix('attendance')->name('a
     Route::get('/daily-branch-summary', [AttendanceController::class, 'dailyBranchSummary'])->name('daily-branch-summary');
     Route::get('/report', [AttendanceController::class, 'report'])->name('report');
     Route::get('/sheet-report', [AttendanceController::class, 'sheetReport'])->name('sheet-report');
+    Route::get('/sheet-report/print', [AttendanceController::class, 'sheetReportPrint'])->name('sheet-report.print');
+    Route::get('/sheet-report/pdf', [AttendanceController::class, 'generatePdf'])->name('sheet-report.pdf');
+    Route::get('/sheet-report/excel', [AttendanceController::class, 'sheetReportExcel'])->name('sheet-report.excel');
     Route::get('/pdf', [AttendanceController::class, 'generatePdf'])->name('pdf');
 
     // Super Admin Bulk Attendance Operations

@@ -15,10 +15,11 @@ use App\Models\LeaveApplication;
 use App\Models\Movement;
 use App\Models\Project;
 use App\Services\OrganogramAccessService;
+use App\Support\AttendanceSheetXlsxExporter;
 use App\Support\BranchOrganogram;
 use App\Support\HeadOfficeOrganogram;
 use App\Support\MonthlyAttendanceCalculator;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PayrollReportPrintPdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
+use Mpdf\HTMLParserMode;
+use Mpdf\Mpdf;
 
 class AttendanceController extends Controller
 {
@@ -375,7 +378,7 @@ class AttendanceController extends Controller
     /**
      * Generate remarks for the attendance record based on settings
      */
-    private function generateRemarks($attendance)
+    private function generateRemarks($attendance, ?AttendanceSetting $preloadedSettings = null, ?array $preloadedBranchWeekendDays = null, ?array $globalWeekendDays = null)
     {
         if ($attendance->status === 'leave') {
             $attendance->auto_remarks = 'Leave';
@@ -403,14 +406,18 @@ class AttendanceController extends Controller
                 ?? null;
 
             if ($branchId) {
-                $settings = AttendanceSetting::where('branch_id', $branchId)->first();
-                if ($settings) {
-                    $weekendDays = $this->normalizeJsonArray($settings->weekend_days);
+                if ($preloadedBranchWeekendDays !== null) {
+                    $weekendDays = $preloadedBranchWeekendDays[$branchId] ?? [];
+                } else {
+                    $settings = AttendanceSetting::where('branch_id', $branchId)->first();
+                    if ($settings) {
+                        $weekendDays = $this->normalizeJsonArray($settings->weekend_days);
+                    }
                 }
             }
 
             if (empty($weekendDays)) {
-                $weekendDays = $this->normalizeJsonArray(AttendanceSetting::global()->weekend_days);
+                $weekendDays = $globalWeekendDays ?? $this->normalizeJsonArray(AttendanceSetting::global()->weekend_days);
             }
 
             if (empty($weekendDays)) {
@@ -442,7 +449,7 @@ class AttendanceController extends Controller
         }
 
         // Get company-wide attendance settings (or employee custom override)
-        $settings = AttendanceSetting::forEmployee($attendance->employee_id);
+        $settings = $preloadedSettings ?? AttendanceSetting::forEmployee($attendance->employee_id);
 
         try {
             // Parse date, extracting only the date portion
@@ -1314,12 +1321,50 @@ class AttendanceController extends Controller
         $branches = $this->getAccessibleBranches($user);
         $departments = $this->getAccessibleDepartments($user);
 
+        $generated = $request->boolean('generate');
+        $reportData = null;
+        $error = null;
+
+        if ($generated) {
+            if (function_exists('ini_set')) {
+                @ini_set('memory_limit', '512M');
+            }
+            $this->assertAccessibleSheetFilters($request, $user);
+            $attendanceData = $this->getAttendancePreviewData($request, $user, $startDate, $endDate);
+
+            if (! empty($attendanceData['error'])) {
+                $error = (string) ($attendanceData['message'] ?? 'Unable to generate attendance sheet report.');
+            } else {
+                $reportData = $this->serializeAttendanceSheetPreview($attendanceData);
+            }
+        }
+
+        $queryParams = array_filter([
+            'start_date' => $startDate->format('Y-m-d'),
+            'end_date' => $endDate->format('Y-m-d'),
+            'branch_id' => $request->branch_id,
+            'department_id' => $request->department_id,
+            'excluded_departments' => $request->input('excluded_departments', []),
+        ], fn ($v) => $v !== null && $v !== '' && $v !== []);
+        $queryString = http_build_query($queryParams);
+
         return Inertia::render('attendance/sheet-report', [
             'branches' => $branches,
             'departments' => $departments,
-            'filters' => $request->only(['start_date', 'end_date', 'branch_id', 'department_id']),
+            'filters' => $request->only(['start_date', 'end_date', 'branch_id', 'department_id', 'excluded_departments']),
             'startDate' => $startDate->format('Y-m-d'),
             'endDate' => $endDate->format('Y-m-d'),
+            'generated' => $generated,
+            'reportData' => $reportData,
+            'error' => $error,
+            'companyName' => config('payroll_reports.company_name', config('app.name', 'MOUSUMI')),
+            'companyAddress' => config('payroll_reports.company_address', ''),
+            'signatureBlocks' => config('payroll_reports.signature_blocks', []),
+            'exportUrls' => [
+                'print' => route('attendance.sheet-report.print').($queryString !== '' ? '?'.$queryString : ''),
+                'pdf' => route('attendance.sheet-report.pdf').($queryString !== '' ? '?'.$queryString : ''),
+                'excel' => route('attendance.sheet-report.excel').($queryString !== '' ? '?'.$queryString : ''),
+            ],
             'userPermissions' => [
                 'canExportPdf' => true,
             ],
@@ -1709,6 +1754,91 @@ class AttendanceController extends Controller
                 'on_duty' => 0,
             ];
 
+            // Preload all attendances for the entire date range in ONE query (eliminates per-day queries)
+            $baseQuery = Attendance::with([
+                'employee:id,employee_id,name_en,full_name_en,designation_id,department_id,current_branch_id,branch_id',
+                'employee.department:id,name',
+                'employee.designation:id,name',
+                'employee.branch:id,name',
+                'device:id,name',
+            ])->whereBetween('attendances.date', [
+                $startDate->copy()->startOfDay(),
+                $endDate->copy()->endOfDay(),
+            ]);
+
+            $this->applyUserFilters($baseQuery, $user, $request);
+
+            if ($request->branch_id) {
+                $baseQuery->whereHas('employee', function ($q) use ($request) {
+                    $q->where('current_branch_id', $request->branch_id);
+                });
+            }
+
+            if ($request->department_id && $request->department_id !== 'all') {
+                $baseQuery->whereHas('employee', function ($q) use ($request) {
+                    $q->where('department_id', $request->department_id);
+                });
+            } elseif ($request->has('excluded_departments') && is_array($request->excluded_departments)) {
+                $excludedDepartments = $request->excluded_departments;
+                if (! empty($excludedDepartments)) {
+                    $baseQuery->whereHas('employee', function ($q) use ($excludedDepartments) {
+                        $q->whereNotIn('department_id', $excludedDepartments);
+                    });
+                }
+            }
+
+            HeadOfficeOrganogram::applyToAttendanceQuery($baseQuery);
+
+            $allAttendances = $baseQuery->orderBy('attendances.date')->get();
+
+            // Group attendances by Y-m-d date
+            $attendancesByDateMap = $allAttendances->groupBy(function ($att) {
+                return $att->date instanceof Carbon ? $att->date->format('Y-m-d') : substr((string) $att->date, 0, 10);
+            });
+
+            // Preload ALL movements for these employees across the entire date range in ONE query
+            $employeeIds = $allAttendances->pluck('employee_id')->unique()->values()->all();
+            $movementsByEmployeeDate = [];
+            if (! empty($employeeIds)) {
+                $rangeFrom = $startDate->format('Y-m-d');
+                $rangeTo = $endDate->format('Y-m-d');
+                $allMovements = Movement::whereIn('employee_id', $employeeIds)
+                    ->overlappingAttendancePeriod($rangeFrom, $rangeTo)
+                    ->orderBy('from_datetime')
+                    ->get();
+
+                foreach ($allMovements as $movement) {
+                    $mStart = Carbon::parse($movement->from_datetime)->startOfDay();
+                    $mEndRaw = $movement->is_multi_day
+                        ? ($movement->actual_return_datetime ?: $movement->to_datetime)
+                        : $movement->from_datetime;
+                    $mEnd = $mEndRaw ? Carbon::parse($mEndRaw)->startOfDay() : $mStart->copy();
+
+                    if ($mStart->lt($startDate->copy()->startOfDay())) {
+                        $mStart = $startDate->copy()->startOfDay();
+                    }
+                    if ($mEnd->gt($endDate->copy()->startOfDay())) {
+                        $mEnd = $endDate->copy()->startOfDay();
+                    }
+
+                    $cursor = $mStart->copy();
+                    while ($cursor->lte($mEnd)) {
+                        $dKey = $cursor->format('Y-m-d');
+                        $movementsByEmployeeDate[$movement->employee_id][$dKey][] = $movement;
+                        $cursor->addDay();
+                    }
+                }
+            }
+
+            // Preload AttendanceSettings once in memory to eliminate per-row queries in generateRemarks()
+            $branchWeekendMap = [];
+            foreach (AttendanceSetting::whereNotNull('branch_id')->get(['branch_id', 'weekend_days']) as $bs) {
+                $branchWeekendMap[$bs->branch_id] = $this->normalizeJsonArray($bs->weekend_days);
+            }
+            $globalSetting = AttendanceSetting::global();
+            $globalWeekendDays = $this->normalizeJsonArray($globalSetting->weekend_days);
+            $employeeSettingsCache = [];
+
             // Process each date
             foreach ($dateRange as $date) {
                 $dateObj = Carbon::parse($date);
@@ -1725,43 +1855,7 @@ class AttendanceController extends Controller
                     $totalWorkingDays++;
                 }
 
-                // Base query with appropriate relationships
-                $query = Attendance::with([
-                    'employee.department',
-                    'employee.designation',
-                    'employee.branch',
-                    'device',
-                ])->whereDate('date', $date);
-
-                // Apply filters based on user permissions and role
-                $this->applyUserFilters($query, $user, $request);
-
-                // Apply branch filter if requested
-                if ($request->branch_id) {
-                    $query->whereHas('employee', function ($q) use ($request) {
-                        $q->where('current_branch_id', $request->branch_id);
-                    });
-                }
-
-                // Apply department filter if requested (NEW LOGIC FOR EXCLUSIONS)
-                if ($request->department_id && $request->department_id !== 'all') {
-                    // Specific department selected
-                    $query->whereHas('employee', function ($q) use ($request) {
-                        $q->where('department_id', $request->department_id);
-                    });
-                } elseif ($request->has('excluded_departments') && is_array($request->excluded_departments)) {
-                    // All departments selected but some are excluded
-                    $excludedDepartments = $request->excluded_departments;
-                    if (! empty($excludedDepartments)) {
-                        $query->whereHas('employee', function ($q) use ($excludedDepartments) {
-                            $q->whereNotIn('department_id', $excludedDepartments);
-                        });
-                    }
-                }
-
-                HeadOfficeOrganogram::applyToAttendanceQuery($query);
-
-                $attendances = $query->get();
+                $attendances = $attendancesByDateMap->get($date, collect());
                 $totalAttendanceRecords += $attendances->count();
 
                 // Get unique employee count for this date
@@ -1770,8 +1864,8 @@ class AttendanceController extends Controller
                     $totalEmployees = $uniqueEmployees;
                 }
 
-                // Format attendances with movement data
-                $attendances->transform(function ($attendance) use ($date, &$totalMovements) {
+                // Format attendances with preloaded movement data
+                $attendances->transform(function ($attendance) use ($date, &$totalMovements, &$movementsByEmployeeDate, &$employeeSettingsCache, $branchWeekendMap, $globalWeekendDays) {
                     // Format check-in and check-out times
                     if ($attendance->check_in) {
                         $attendance->check_in_formatted = date('h:i A', strtotime($attendance->check_in));
@@ -1780,23 +1874,17 @@ class AttendanceController extends Controller
                         $attendance->check_out_formatted = date('h:i A', strtotime($attendance->check_out));
                     }
 
-                    // Get ALL movements for this employee on this date (start day only)
-                    $movements = \App\Models\Movement::where('employee_id', $attendance->employee_id)
-                        ->coveringAttendanceDate($date)
-                        ->orderBy('from_datetime')
-                        ->get();
+                    $movements = collect($movementsByEmployeeDate[$attendance->employee_id][$date] ?? []);
 
                     if ($movements->count() > 0) {
                         $attendance->has_movement = true;
 
                         if ($movements->count() > 1) {
-                            // Multiple movements on the same day
                             $attendance->multiple_movements = true;
                             $attendance->movements = $movements;
                             $attendance->total_movements = $movements->count();
                             $totalMovements += $movements->count();
 
-                            // For display purposes, use the first movement details
                             $firstMovement = $movements->first();
                             $attendance->movement_type = $firstMovement->movement_type;
                             $attendance->movement_purpose = $firstMovement->purpose;
@@ -1806,7 +1894,6 @@ class AttendanceController extends Controller
                             $movementTo = $firstMovement->actual_return_datetime ?: $firstMovement->to_datetime;
                             $attendance->movement_to = $movementTo ? Carbon::parse($movementTo)->format('h:i A') : null;
                         } else {
-                            // Single movement
                             $movement = $movements->first();
                             $attendance->multiple_movements = false;
                             $attendance->movement_type = $movement->movement_type;
@@ -1823,8 +1910,16 @@ class AttendanceController extends Controller
                         $attendance->multiple_movements = false;
                     }
 
-                    // Generate automatic remarks based on attendance settings
-                    $this->generateRemarks($attendance);
+                    if (! array_key_exists($attendance->employee_id, $employeeSettingsCache)) {
+                        $employeeSettingsCache[$attendance->employee_id] = AttendanceSetting::forEmployee($attendance->employee_id);
+                    }
+
+                    $this->generateRemarks(
+                        $attendance,
+                        $employeeSettingsCache[$attendance->employee_id],
+                        $branchWeekendMap,
+                        $globalWeekendDays
+                    );
 
                     return $attendance;
                 });
@@ -1987,69 +2082,251 @@ class AttendanceController extends Controller
 
     public function generatePdf(Request $request)
     {
+        $doc = $this->buildSheetReportDocumentData($request);
+        $viewData = array_merge($doc['viewData'], ['pdfMode' => true, 'printMode' => false]);
+        $fileName = $doc['baseFileName'].'.pdf';
+
+        $html = view('reports.attendance-sheet', $viewData)->render();
+
+        try {
+            $pdfContent = PayrollReportPrintPdf::generate($html);
+
+            return response()->make($pdfContent, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$fileName.'"',
+                'Cache-Control' => 'public, must-revalidate, max-age=0',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Browsershot failed for attendance sheet PDF, falling back to chunked mPDF: '.$e->getMessage());
+
+            return $this->downloadAttendanceSheetViaMpdf($html, $fileName);
+        }
+    }
+
+    public function sheetReportPrint(Request $request)
+    {
+        $doc = $this->buildSheetReportDocumentData($request);
+
+        return view('reports.attendance-sheet', array_merge($doc['viewData'], [
+            'printMode' => true,
+            'pdfMode' => false,
+        ]));
+    }
+
+    public function sheetReportExcel(Request $request)
+    {
+        $doc = $this->buildSheetReportDocumentData($request);
+
+        return AttendanceSheetXlsxExporter::download(
+            $doc['baseFileName'].'.xlsx',
+            $doc['attendanceData'],
+            [
+                'companyName' => $doc['viewData']['companyName'],
+                'companyAddress' => $doc['viewData']['companyAddress'],
+                'title' => 'Daily Attendance Sheet Report',
+                'startDate' => $doc['viewData']['startDate'],
+                'endDate' => $doc['viewData']['endDate'],
+                'branchName' => $doc['viewData']['branchName'],
+                'departmentName' => $doc['viewData']['departmentName'],
+                'excludedDepartments' => $doc['viewData']['excludedDepartments'],
+            ]
+        );
+    }
+
+    /**
+     * @return array{attendanceData: array<string, mixed>, viewData: array<string, mixed>, baseFileName: string}
+     */
+    private function buildSheetReportDocumentData(Request $request): array
+    {
+        if (function_exists('ini_set')) {
+            @ini_set('memory_limit', '512M');
+            @ini_set('pcre.backtrack_limit', '10000000');
+        }
+
         $user = Auth::user();
         $this->assertAccessibleSheetFilters($request, $user);
 
-        $startDate = $request->start_date ? Carbon::parse($request->start_date) : Carbon::today()->subDays(30);
+        $startDate = $request->start_date ? Carbon::parse($request->start_date) : Carbon::today()->subDays(7);
         $endDate = $request->end_date ? Carbon::parse($request->end_date) : Carbon::today();
 
-        // Get all the data using the same method as preview
         $attendanceData = $this->getAttendancePreviewData($request, $user, $startDate, $endDate);
-
-        // Get branch and department names
-        $branchName = null;
-        $departmentName = null;
-        $excludedDepartmentNames = [];
-
-        if ($request->branch_id) {
-            $branch = Branch::find($request->branch_id);
-            $branchName = $branch ? $branch->name : null;
+        if (! empty($attendanceData['error'])) {
+            abort(422, (string) ($attendanceData['message'] ?? 'Unable to generate attendance sheet report.'));
         }
 
-        if ($request->department_id && $request->department_id !== 'all') {
-            $department = Department::find($request->department_id);
-            $departmentName = $department ? $department->name : null;
-        }
+        $branchName = $attendanceData['summary']['branch_name'] ?? null;
+        $departmentName = $attendanceData['summary']['department_name'] ?? null;
+        $excludedDepartmentNames = $attendanceData['summary']['excluded_departments'] ?? [];
 
-        // Get excluded department names
-        if ($request->has('excluded_departments') && is_array($request->excluded_departments)) {
-            $excludedDepartments = Department::whereIn('id', $request->excluded_departments)->get();
-            $excludedDepartmentNames = $excludedDepartments->pluck('name')->toArray();
-        }
-
-        // Create the PDF with enhanced data
-        $pdf = Pdf::loadView('reports.attendance-sheet', [
-            'attendanceByDate' => $attendanceData['attendanceByDate'],
-            'dateRange' => $attendanceData['dateRange'],
-            'summary' => $attendanceData['summary'],
-            'startDate' => $startDate->format('Y-m-d'),
-            'endDate' => $endDate->format('Y-m-d'),
-            'branchName' => $branchName,
-            'departmentName' => $departmentName,
-            'excludedDepartments' => $excludedDepartmentNames,
-            'filterType' => $request->department_id === 'all' || ! $request->department_id ? 'all_with_exclusions' : 'specific_department',
-            'companyName' => config('payroll_reports.company_name', config('app.name', 'Mousumi')),
-            'companyAddress' => config('payroll_reports.company_address', ''),
-            'generatedBy' => $user->name,
-            'generatedAt' => now(),
-        ]);
-
-        $pdf->setPaper('a4', 'landscape');
-        $pdf->setOptions([
-            'isRemoteEnabled' => true,
-            'isHtml5ParserEnabled' => true,
-        ]);
-
-        // Create filename with excluded departments info
-        $fileName = 'attendance_report_'.$startDate->format('Y-m-d').'_to_'.$endDate->format('Y-m-d');
-
+        $baseFileName = 'attendance_report_'.$startDate->format('Y-m-d').'_to_'.$endDate->format('Y-m-d');
         if (! empty($excludedDepartmentNames)) {
-            $fileName .= '_excluding_'.count($excludedDepartmentNames).'_depts';
+            $baseFileName .= '_excluding_'.count($excludedDepartmentNames).'_depts';
         }
 
-        $fileName .= '.pdf';
+        return [
+            'attendanceData' => $attendanceData,
+            'baseFileName' => $baseFileName,
+            'viewData' => [
+                'attendanceByDate' => $attendanceData['attendanceByDate'],
+                'dateRange' => $attendanceData['dateRange'],
+                'summary' => $attendanceData['summary'],
+                'startDate' => $startDate->format('Y-m-d'),
+                'endDate' => $endDate->format('Y-m-d'),
+                'branchName' => $branchName,
+                'departmentName' => $departmentName,
+                'excludedDepartments' => $excludedDepartmentNames,
+                'filterType' => $request->department_id === 'all' || ! $request->department_id ? 'all_with_exclusions' : 'specific_department',
+                'companyName' => config('payroll_reports.company_name', config('app.name', 'MOUSUMI')),
+                'companyAddress' => config('payroll_reports.company_address', ''),
+                'signatureBlocks' => config('payroll_reports.signature_blocks', []),
+                'generatedBy' => $user->name,
+                'generatedAt' => now(),
+            ],
+        ];
+    }
 
-        return $pdf->download($fileName);
+    private function downloadAttendanceSheetViaMpdf(string $html, string $fileName)
+    {
+        if (function_exists('ini_set')) {
+            @ini_set('memory_limit', '512M');
+            @ini_set('pcre.backtrack_limit', '10000000');
+        }
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8',
+            'format' => 'A4-L',
+            'margin_left' => 6,
+            'margin_right' => 6,
+            'margin_top' => 6,
+            'margin_bottom' => 8,
+            'default_font' => 'dejavusans',
+            'shrink_tables_to_fit' => 1.4,
+            'simpleTables' => true,
+            'packTableData' => true,
+        ]);
+
+        $mpdf->SetTitle('Daily Attendance Sheet Report');
+        $mpdf->SetAuthor(config('app.name', 'MOUSUMI'));
+
+        if (preg_match('/<style\b[^>]*>.*?<\/style>/is', $html, $styleMatch)) {
+            $mpdf->WriteHTML($styleMatch[0], HTMLParserMode::HEADER_CSS);
+        }
+
+        $body = preg_match('/<body[^>]*>(.*)<\/body>/is', $html, $bodyMatch) ? trim($bodyMatch[1]) : $html;
+
+        // Chunk by date-section blocks so mPDF never processes a monolithic HTML string.
+        $parts = preg_split('/(?=<div class="date-section")/i', $body);
+        if ($parts !== false && count($parts) > 1) {
+            foreach ($parts as $part) {
+                $chunk = trim($part);
+                if ($chunk !== '') {
+                    $mpdf->WriteHTML($chunk);
+                }
+            }
+        } else {
+            $mpdf->WriteHTML($body);
+        }
+
+        return response()->make($mpdf->Output($fileName, 'S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$fileName.'"',
+            'Cache-Control' => 'public, must-revalidate, max-age=0',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attendanceData
+     * @return array<string, mixed>
+     */
+    private function serializeAttendanceSheetPreview(array $attendanceData): array
+    {
+        $days = [];
+        $attendanceByDate = $attendanceData['attendanceByDate'];
+
+        foreach ($attendanceData['dateRange'] as $date) {
+            $dateData = $attendanceByDate->get($date);
+            $attendances = $dateData['attendances'] ?? collect();
+
+            $rows = [];
+            foreach ($attendances as $attendance) {
+                $emp = $attendance->employee;
+                $movements = [];
+                if (! empty($attendance->multiple_movements) && ! empty($attendance->movements)) {
+                    foreach ($attendance->movements as $m) {
+                        $movements[] = [
+                            'type' => ucfirst((string) $m->movement_type),
+                            'purpose' => (string) ($m->purpose ?? ''),
+                            'destination' => (string) ($m->destination ?? ''),
+                            'from' => Carbon::parse($m->from_datetime)->format('h:i A'),
+                            'to' => $m->actual_return_datetime ? Carbon::parse($m->actual_return_datetime)->format('h:i A') : '-',
+                            'status' => ucfirst((string) ($m->status ?? '')),
+                        ];
+                    }
+                } elseif (! empty($attendance->has_movement)) {
+                    $movements[] = [
+                        'type' => ucfirst((string) ($attendance->movement_type ?? '')),
+                        'purpose' => (string) ($attendance->movement_purpose ?? ''),
+                        'destination' => (string) ($attendance->movement_destination ?? ''),
+                        'from' => (string) ($attendance->movement_from ?? '-'),
+                        'to' => (string) ($attendance->movement_to ?? '-'),
+                        'status' => ucfirst((string) ($attendance->movement_status ?? '')),
+                    ];
+                }
+
+                $rows[] = [
+                    'id' => $attendance->id,
+                    'employee_name' => (string) ($emp->name_en ?? $emp->full_name_en ?? ''),
+                    'employee_id' => (string) ($emp->employee_id ?? ''),
+                    'designation' => (string) ($emp->designation->name ?? 'N/A'),
+                    'department' => (string) ($emp->department->name ?? 'N/A'),
+                    'branch' => (string) ($emp->branch->name ?? 'N/A'),
+                    'check_in' => $attendance->check_in_formatted ?? null,
+                    'check_out' => $attendance->check_out_formatted ?? null,
+                    'status' => (string) $attendance->status,
+                    'device' => (string) ($attendance->device->name ?? 'Manual'),
+                    'movements' => $movements,
+                    'auto_remarks' => $attendance->auto_remarks ?? null,
+                    'remarks' => $attendance->remarks ?? null,
+                ];
+            }
+
+            $holiday = $dateData['holiday'] ?? null;
+            $days[] = [
+                'date' => $date,
+                'date_label' => Carbon::parse($date)->format('l, d F Y'),
+                'is_weekend' => (bool) ($dateData['is_weekend'] ?? false),
+                'is_holiday' => (bool) ($dateData['is_holiday'] ?? false),
+                'holiday_title' => $holiday?->title,
+                'holiday_description' => $holiday?->description,
+                'stats' => [
+                    'present' => (int) ($dateData['total_present'] ?? 0),
+                    'absent' => (int) ($dateData['total_absent'] ?? 0),
+                    'late' => (int) ($dateData['total_late'] ?? 0),
+                    'movements' => (int) ($dateData['total_movements'] ?? 0),
+                ],
+                'rows' => $rows,
+            ];
+        }
+
+        $summary = $attendanceData['summary'] ?? [];
+
+        return [
+            'summary' => [
+                'total_days' => (int) ($summary['total_days'] ?? 0),
+                'total_working_days' => (int) ($summary['total_working_days'] ?? 0),
+                'total_weekends' => (int) ($summary['total_weekends'] ?? 0),
+                'total_holidays' => (int) ($summary['total_holidays'] ?? 0),
+                'total_employees' => (int) ($summary['total_employees'] ?? 0),
+                'total_attendance_records' => (int) ($summary['total_attendance_records'] ?? 0),
+                'total_movements' => (int) ($summary['total_movements'] ?? 0),
+                'overall_stats' => $summary['overall_stats'] ?? [],
+                'branch_name' => $summary['branch_name'] ?? null,
+                'department_name' => $summary['department_name'] ?? null,
+                'excluded_departments' => $summary['excluded_departments'] ?? [],
+                'date_range_formatted' => $summary['date_range_formatted'] ?? '',
+            ],
+            'days' => $days,
+        ];
     }
 
     /**
