@@ -746,6 +746,7 @@ return [
             'permissions' => [
                 'attendance.view',
                 'attendance.create',
+                'attendance.self',
                 'leave-applications.view',
                 'leave-applications.create',
                 'leave-applications.cancel',

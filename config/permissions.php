@@ -147,6 +147,7 @@ return [
         'attendance.delete' => ['label' => 'Delete Attendance Records', 'category' => 'attendance'],
         'attendance.sync' => ['label' => 'Sync Attendance Devices', 'category' => 'attendance'],
         'attendance.admin' => ['label' => 'Advanced Attendance Management', 'category' => 'attendance'],
+        'attendance.self' => ['label' => 'Manage Own Attendance', 'category' => 'attendance'],
 
         'leave-types.view' => ['label' => 'View Leave Types', 'category' => 'leave'],
         'leave-types.create' => ['label' => 'Create Leave Types', 'category' => 'leave'],

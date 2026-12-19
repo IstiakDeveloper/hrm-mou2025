@@ -212,8 +212,8 @@ export default function Dashboard({
 
         {/* Leave and Movement Stats */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 mb-8">
-          {/* Leave stats - only if has leaves.view permission */}
-          {hasPermission('leaves.view') && (
+          {/* Leave stats - only if has leave-applications.view permission */}
+          {hasPermission('leave-applications.view') && (
             <Card className="shadow-sm border border-gray-200">
               <CardHeader className="pb-0">
                 <div className="flex items-center justify-between mb-2">
@@ -313,7 +313,7 @@ export default function Dashboard({
         </div>
 
         {/* Recent Activities - Only show if user has at least one of these permissions */}
-        {(hasPermission('leaves.view') || hasPermission('movements.view') || hasPermission('transfers.view')) && (
+        {(hasPermission('leave-applications.view') || hasPermission('movements.view') || hasPermission('transfers.view')) && (
           <div className="mb-8">
             <Card className="shadow-sm border border-gray-200">
               <CardHeader className="pb-2">
@@ -323,7 +323,7 @@ export default function Dashboard({
               <CardContent className="pt-4">
                 <Tabs defaultValue={getDefaultTab(hasPermission)} className="w-full">
                   <TabsList className="w-full bg-gray-100 p-1 rounded-md mb-6">
-                    {hasPermission('leaves.view') && (
+                    {hasPermission('leave-applications.view') && (
                       <TabsTrigger
                         value="leaves"
                         className="flex items-center px-4 py-2 data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm"
@@ -354,7 +354,7 @@ export default function Dashboard({
                     )}
                   </TabsList>
 
-                  {hasPermission('leaves.view') && (
+                  {hasPermission('leave-applications.view') && (
                     <TabsContent value="leaves">
                       {recentLeaves.length > 0 ? (
                         <div className="space-y-4">
@@ -439,7 +439,7 @@ export default function Dashboard({
 
 // Helper functions for conditionally rendering tabs
 function getDefaultTab(hasPermission: (permission?: string) => boolean): string {
-  if (hasPermission('leaves.view')) return 'leaves';
+  if (hasPermission('leave-applications.view')) return 'leaves';
   if (hasPermission('movements.view')) return 'movements';
   if (hasPermission('transfers.view')) return 'transfers';
   return '';
