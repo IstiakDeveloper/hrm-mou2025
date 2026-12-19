@@ -11,6 +11,7 @@ use App\Models\Movement;
 use App\Models\MovementPenalty;
 use App\Models\User;
 use App\Support\BangladeshDate;
+use App\Support\MovementFineGate;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 
@@ -28,6 +29,8 @@ class AbsentPenaltySyncService
         if (! Schema::hasTable('movement_penalties') || ! Schema::hasColumn('movement_penalties', 'penalty_type')) {
             return 0;
         }
+
+        $this->cleanupInvalidPenalties();
 
         $yesterday = BangladeshDate::now()->subDay()->startOfDay();
 
@@ -118,13 +121,51 @@ class AbsentPenaltySyncService
         return $count;
     }
 
+    /**
+     * Remove unpaid absent penalties that fall on a weekend or holiday for the employee.
+     */
+    public function cleanupInvalidPenalties(): int
+    {
+        $penalties = MovementPenalty::query()
+            ->where('penalty_type', MovementPenalty::TYPE_ATTENDANCE_ABSENT)
+            ->where('status', 'unpaid')
+            ->whereNotNull('absent_date')
+            ->with('employee:id,status,current_branch_id')
+            ->get();
+
+        $removed = 0;
+
+        foreach ($penalties as $penalty) {
+            $employee = $penalty->employee;
+            if (! $employee) {
+                continue;
+            }
+
+            $day = $penalty->absent_date instanceof Carbon
+                ? $penalty->absent_date->copy()->startOfDay()
+                : Carbon::parse($penalty->absent_date, BangladeshDate::TIMEZONE)->startOfDay();
+
+            if (! AttendanceSetting::isWeekendForEmployee($day, (int) $employee->id)
+                && ! Holiday::isHolidayForEmployee($employee, $day)) {
+                continue;
+            }
+
+            $userId = $penalty->user_id;
+            $penalty->delete();
+            MovementFineGate::forget($userId ? (int) $userId : null);
+            $removed++;
+        }
+
+        return $removed;
+    }
+
     private function shouldSkip(Employee $employee, Carbon $day, string $date): bool
     {
         if (AttendanceSetting::isWeekendForEmployee($day, (int) $employee->id)) {
             return true;
         }
 
-        if ($this->isHoliday($employee, $date, $day)) {
+        if (Holiday::isHolidayForEmployee($employee, $day)) {
             return true;
         }
 
@@ -145,31 +186,5 @@ class AbsentPenaltySyncService
         }
 
         return false;
-    }
-
-    private function isHoliday(Employee $employee, string $date, Carbon $day): bool
-    {
-        $branchId = $employee->current_branch_id;
-
-        return Holiday::query()
-            ->where(function ($query) use ($date, $day) {
-                $query->whereDate('date', $date)
-                    ->orWhere(function ($recurring) use ($day) {
-                        $recurring->where('is_recurring', true)
-                            ->whereMonth('date', $day->month)
-                            ->whereDay('date', $day->day);
-                    });
-            })
-            ->where(function ($query) use ($branchId) {
-                if ($branchId) {
-                    $query->whereJsonContains('applicable_branches', (string) $branchId)
-                        ->orWhereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                } else {
-                    $query->whereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                }
-            })
-            ->exists();
     }
 }

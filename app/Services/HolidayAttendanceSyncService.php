@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\Holiday;
+use App\Models\MovementPenalty;
+use App\Support\MovementFineGate;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class HolidayAttendanceSyncService
 {
@@ -118,7 +121,47 @@ class HolidayAttendanceSyncService
             $query->whereIn('employees.current_branch_id', $branchIds);
         }
 
-        return $query->update(['attendances.status' => 'holiday']);
+        $updated = $query->update(['attendances.status' => 'holiday']);
+
+        $this->clearAbsentPenaltiesForHolidayDate($dateStr, $branchIds);
+
+        return $updated;
+    }
+
+    /**
+     * Remove unpaid absent penalties on a holiday date for the applicable branches.
+     *
+     * @param  list<int|string>  $branchIds  Empty = all branches
+     */
+    private function clearAbsentPenaltiesForHolidayDate(string $dateStr, array $branchIds = []): void
+    {
+        if (! Schema::hasTable('movement_penalties') || ! Schema::hasColumn('movement_penalties', 'penalty_type')) {
+            return;
+        }
+
+        $penaltyQuery = MovementPenalty::query()
+            ->where('penalty_type', MovementPenalty::TYPE_ATTENDANCE_ABSENT)
+            ->where('status', 'unpaid')
+            ->whereDate('absent_date', $dateStr);
+
+        if ($branchIds !== []) {
+            $intIds = array_values(array_unique(array_map('intval', $branchIds)));
+            $penaltyQuery->whereHas('employee', function ($q) use ($intIds) {
+                $q->whereIn('current_branch_id', $intIds);
+            });
+        }
+
+        $penalties = $penaltyQuery->get(['id', 'user_id']);
+        if ($penalties->isEmpty()) {
+            return;
+        }
+
+        $userIds = $penalties->pluck('user_id')->filter()->unique()->all();
+        MovementPenalty::query()->whereIn('id', $penalties->pluck('id')->all())->delete();
+
+        foreach ($userIds as $userId) {
+            MovementFineGate::forget((int) $userId);
+        }
     }
 
     /**

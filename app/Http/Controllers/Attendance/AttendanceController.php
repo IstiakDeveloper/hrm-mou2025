@@ -1712,35 +1712,35 @@ class AttendanceController extends Controller
 
             // Get weekend settings
             $weekendDays = [];
-            $attendanceSettings = null;
+            $weekendDays = AttendanceSetting::weekendDaysForBranch($branchId ? (int) $branchId : null);
+
+            // Get holidays within date range (including recurring holidays)
+            $holidaysQuery = Holiday::query()->where(function ($q) use ($startDate, $endDate) {
+                $q->whereBetween('date', [$startDate, $endDate])
+                    ->orWhere('is_recurring', true);
+            });
+
             if ($branchId) {
-                $attendanceSettings = AttendanceSetting::where('branch_id', $branchId)->first();
-                if ($attendanceSettings) {
-                    $weekendDays = $this->normalizeJsonArray($attendanceSettings->weekend_days);
+                $holidaysQuery->forBranch($branchId);
+            }
+
+            $holidayMap = collect();
+            $rangeStart = Carbon::parse($startDate)->startOfDay();
+            $rangeEnd = Carbon::parse($endDate)->startOfDay();
+
+            foreach ($holidaysQuery->get() as $holidayItem) {
+                $hDate = Carbon::parse($holidayItem->date)->startOfDay();
+                if ($holidayItem->is_recurring) {
+                    for ($y = $rangeStart->year; $y <= $rangeEnd->year; $y++) {
+                        $occ = Carbon::create($y, $hDate->month, $hDate->day)->startOfDay();
+                        if ($occ->betweenIncluded($rangeStart, $rangeEnd)) {
+                            $holidayMap->put($occ->toDateString(), $holidayItem);
+                        }
+                    }
+                } elseif ($hDate->betweenIncluded($rangeStart, $rangeEnd)) {
+                    $holidayMap->put($hDate->toDateString(), $holidayItem);
                 }
             }
-
-            // If no branch-specific settings, use default weekend (Friday & Saturday for Bangladesh)
-            if (empty($weekendDays)) {
-                $weekendDays = [5, 6]; // Friday = 5, Saturday = 6
-            }
-
-            // Get holidays within date range
-            $holidays = Holiday::whereBetween('date', [$startDate, $endDate]);
-
-            // If branch is specified, filter holidays by applicable branches
-            if ($branchId) {
-                $holidays->where(function ($query) use ($branchId) {
-                    $query->whereJsonContains('applicable_branches', (string) $branchId)
-                        ->orWhereNull('applicable_branches')
-                        ->orWhere('applicable_branches', '[]')
-                        ->orWhere('applicable_branches', '');
-                });
-            }
-
-            // Get holidays and create lookup map
-            $holidaysCollection = $holidays->get();
-            $holidayMap = $holidaysCollection->keyBy('date');
 
             // Initialize counters for summary
             $totalEmployees = 0;

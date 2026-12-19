@@ -159,7 +159,7 @@ class ZktecoAttendanceIngestService
 
             if (AttendanceSetting::isWeekendForEmployee($today, (int) $employee->id)) {
                 $attendance->status = 'weekend';
-            } elseif ($this->isHolidayForEmployeeOnDate($employee, $today)) {
+            } elseif (Holiday::isHolidayForEmployee($employee, $today)) {
                 $attendance->status = 'holiday';
             } elseif ($this->isEmployeeOnLeave($employee->id, $today)) {
                 $attendance->status = 'leave';
@@ -329,33 +329,6 @@ class ZktecoAttendanceIngestService
             ->where('status', 'approved')
             ->where('start_date', '<=', $dateObj)
             ->where('end_date', '>=', $dateObj)
-            ->exists();
-    }
-
-    private function isHolidayForEmployeeOnDate(Employee $employee, string $date): bool
-    {
-        $d = Carbon::parse($date);
-        $branchId = $employee->current_branch_id;
-
-        return Holiday::query()
-            ->where(function ($q) use ($date, $d) {
-                $q->whereDate('date', $date)
-                    ->orWhere(function ($sq) use ($d) {
-                        $sq->where('is_recurring', true)
-                            ->whereMonth('date', $d->month)
-                            ->whereDay('date', $d->day);
-                    });
-            })
-            ->where(function ($q) use ($branchId) {
-                if ($branchId) {
-                    $q->whereJsonContains('applicable_branches', (string) $branchId)
-                        ->orWhereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                } else {
-                    $q->whereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                }
-            })
             ->exists();
     }
 }

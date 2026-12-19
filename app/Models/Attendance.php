@@ -161,15 +161,8 @@ class Attendance extends Model
         $weekendDays = AttendanceSetting::weekendDaysForBranch($branchId ? (int) $branchId : null);
 
         $isHoliday = Holiday::query()
-            ->whereDate('date', $carbonDate->format('Y-m-d'))
-            ->when(
-                $branchId,
-                fn ($q) => $q->forBranch((string) $branchId),
-                fn ($q) => $q->where(function ($x) {
-                    $x->orWhereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                })
-            )
+            ->onDate($carbonDate)
+            ->forBranch($branchId)
             ->exists();
 
         $guardStatus = GuardShiftSetting::punchedShiftStatus(

@@ -69,7 +69,7 @@ class AutoAttendanceService
             return 'skipped';
         }
 
-        if ($this->isHoliday($employee, $date, $today)) {
+        if (Holiday::isHolidayForEmployee($employee, $today)) {
             return 'skipped';
         }
 
@@ -140,32 +140,6 @@ class AutoAttendanceService
             ->where('status', 'approved')
             ->whereDate('start_date', '<=', $day->toDateString())
             ->whereDate('end_date', '>=', $day->toDateString())
-            ->exists();
-    }
-
-    private function isHoliday(Employee $employee, string $date, Carbon $day): bool
-    {
-        $branchId = $employee->current_branch_id;
-
-        return Holiday::query()
-            ->where(function ($query) use ($date, $day) {
-                $query->whereDate('date', $date)
-                    ->orWhere(function ($recurring) use ($day) {
-                        $recurring->where('is_recurring', true)
-                            ->whereMonth('date', $day->month)
-                            ->whereDay('date', $day->day);
-                    });
-            })
-            ->where(function ($query) use ($branchId) {
-                if ($branchId) {
-                    $query->whereJsonContains('applicable_branches', (string) $branchId)
-                        ->orWhereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                } else {
-                    $query->whereNull('applicable_branches')
-                        ->orWhereJsonLength('applicable_branches', 0);
-                }
-            })
             ->exists();
     }
 }

@@ -7,8 +7,10 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\MovementPenalty;
+use App\Models\OfficeOpenDate;
 use App\Models\User;
 use App\Services\AbsentPenaltySyncService;
+use App\Services\HolidayAttendanceSyncService;
 use App\Support\BangladeshDate;
 use App\Support\MovementFineGate;
 use Illuminate\Database\Schema\Blueprint;
@@ -131,10 +133,13 @@ beforeEach(function () {
 });
 
 it('creates a 30 taka penalty and locks the user account the next day when absent on a working day', function () {
+    $yesterday = BangladeshDate::now()->subDay()->toDateString();
+    $nonWeekendDay = ((int) BangladeshDate::now()->subDay()->dayOfWeek + 2) % 7;
+
     $branch = Branch::create(['name' => 'Branch A']);
     AttendanceSetting::create([
         'branch_id' => $branch->id,
-        'weekend_days' => [],
+        'weekend_days' => [$nonWeekendDay],
     ]);
 
     $emp = Employee::withoutEvents(fn () => Employee::create([
@@ -150,8 +155,6 @@ it('creates a 30 taka penalty and locks the user account the next day when absen
         'password' => bcrypt('secret'),
         'employee_id' => $emp->id,
     ]);
-
-    $yesterday = BangladeshDate::now()->subDay()->toDateString();
 
     Attendance::withoutEvents(fn () => Attendance::create([
         'employee_id' => $emp->id,
@@ -243,4 +246,144 @@ it('skips absent penalty when employee is on approved leave or holiday', functio
     ]);
 
     expect(app(AbsentPenaltySyncService::class)->sync())->toBe(0);
+});
+
+it('skips absent penalty for branch-specific integer applicable_branches holidays and recurring holidays', function () {
+    $branchA = Branch::create(['name' => 'Branch A']);
+    $branchB = Branch::create(['name' => 'Branch B']);
+    $nonWeekendDay = ((int) BangladeshDate::now()->subDay()->dayOfWeek + 2) % 7;
+
+    AttendanceSetting::create([
+        'branch_id' => $branchA->id,
+        'weekend_days' => [$nonWeekendDay],
+    ]);
+    AttendanceSetting::create([
+        'branch_id' => $branchB->id,
+        'weekend_days' => [$nonWeekendDay],
+    ]);
+
+    $empA = Employee::withoutEvents(fn () => Employee::create([
+        'employee_id' => 'EMP-BA',
+        'name_en' => 'Branch A Staff',
+        'current_branch_id' => $branchA->id,
+        'status' => 'active',
+    ]));
+    $empB = Employee::withoutEvents(fn () => Employee::create([
+        'employee_id' => 'EMP-BB',
+        'name_en' => 'Branch B Staff',
+        'current_branch_id' => $branchB->id,
+        'status' => 'active',
+    ]));
+
+    $yesterday = BangladeshDate::now()->subDay()->toDateString();
+
+    Attendance::withoutEvents(fn () => Attendance::create([
+        'employee_id' => $empA->id,
+        'date' => $yesterday,
+        'status' => 'absent',
+    ]));
+    Attendance::withoutEvents(fn () => Attendance::create([
+        'employee_id' => $empB->id,
+        'date' => $yesterday,
+        'status' => 'absent',
+    ]));
+
+    // Integer branch ID in applicable_branches should skip Branch A, but still penalize Branch B
+    Holiday::create([
+        'name' => 'Branch A Holiday',
+        'date' => $yesterday,
+        'is_recurring' => false,
+        'applicable_branches' => [(int) $branchA->id],
+    ]);
+
+    expect(app(AbsentPenaltySyncService::class)->sync())->toBe(1);
+    expect(MovementPenalty::where('employee_id', $empA->id)->exists())->toBeFalse();
+    expect(MovementPenalty::where('employee_id', $empB->id)->exists())->toBeTrue();
+
+    // Recurring holiday from previous year should skip Branch B on another date
+    $twoDaysAgo = BangladeshDate::now()->subDays(2);
+    $empC = Employee::withoutEvents(fn () => Employee::create([
+        'employee_id' => 'EMP-REC',
+        'name_en' => 'Recurring Holiday Staff',
+        'current_branch_id' => $branchB->id,
+        'status' => 'active',
+    ]));
+    Attendance::withoutEvents(fn () => Attendance::create([
+        'employee_id' => $empC->id,
+        'date' => $twoDaysAgo->toDateString(),
+        'status' => 'absent',
+    ]));
+    Holiday::create([
+        'name' => 'Recurring Holiday',
+        'date' => $twoDaysAgo->copy()->subYear()->toDateString(),
+        'is_recurring' => true,
+        'applicable_branches' => null,
+    ]);
+
+    expect(app(AbsentPenaltySyncService::class)->sync())->toBe(0);
+});
+
+it('skips weekend absent penalties unless marked office-open, and cleans up invalid unpaid penalties', function () {
+    $branch = Branch::create(['name' => 'Branch W']);
+    $yesterday = BangladeshDate::now()->subDay()->startOfDay();
+    $yesterdayDow = (int) $yesterday->dayOfWeek;
+
+    AttendanceSetting::create([
+        'branch_id' => $branch->id,
+        'weekend_days' => [$yesterdayDow],
+    ]);
+
+    $emp = Employee::withoutEvents(fn () => Employee::create([
+        'employee_id' => 'EMP-W',
+        'name_en' => 'Weekend Staff',
+        'current_branch_id' => $branch->id,
+        'status' => 'active',
+    ]));
+    $user = User::create([
+        'name' => 'Weekend Staff',
+        'email' => 'weekend@example.com',
+        'password' => bcrypt('secret'),
+        'employee_id' => $emp->id,
+    ]);
+
+    $att = Attendance::withoutEvents(fn () => Attendance::create([
+        'employee_id' => $emp->id,
+        'date' => $yesterday->toDateString(),
+        'status' => 'absent',
+    ]));
+
+    // Pre-existing invalid unpaid penalty on a weekend should be cleaned up by sync()
+    MovementPenalty::create([
+        'penalty_type' => MovementPenalty::TYPE_ATTENDANCE_ABSENT,
+        'attendance_id' => $att->id,
+        'absent_date' => $yesterday->toDateString(),
+        'employee_id' => $emp->id,
+        'user_id' => $user->id,
+        'overdue_days' => 1,
+        'fine_per_day' => 30.00,
+        'total_fine' => 30.00,
+        'status' => 'unpaid',
+        'resolution_status' => 'pending',
+    ]);
+
+    expect(app(AbsentPenaltySyncService::class)->sync())->toBe(0);
+    expect(MovementPenalty::count())->toBe(0);
+    expect(MovementFineGate::blockingPenaltyId($user))->toBeNull();
+
+    // If marked office-open, weekend override allows penalty creation
+    OfficeOpenDate::create(['date' => $yesterday->toDateString()]);
+    expect(app(AbsentPenaltySyncService::class)->sync())->toBe(1);
+    expect(MovementPenalty::count())->toBe(1);
+
+    // If a holiday is then synced for that date, HolidayAttendanceSyncService clears the unpaid penalty
+    $holiday = Holiday::create([
+        'name' => 'Emergency Holiday',
+        'date' => $yesterday->toDateString(),
+        'is_recurring' => false,
+        'applicable_branches' => [(int) $branch->id],
+    ]);
+    app(HolidayAttendanceSyncService::class)->syncForHoliday($holiday);
+
+    expect(MovementPenalty::count())->toBe(0);
+    expect($att->fresh()->status)->toBe('holiday');
 });
