@@ -5,6 +5,7 @@ use App\Http\Middleware\BlockVisitorMutations;
 use App\Http\Middleware\CheckApiPermission;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\EnsureMovementFinePaid;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\VerifyZktecoApiKey;
 use App\Support\ApiError;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Web middleware
         $middleware->web(append: [
+            EnsureUserIsActive::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             EnsureMovementFinePaid::class,

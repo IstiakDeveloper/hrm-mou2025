@@ -14,6 +14,7 @@ use App\Http\Controllers\API\V1\TasksController;
 use App\Http\Middleware\AssignRequestCorrelationId;
 use App\Http\Middleware\EnsureApiJson;
 use App\Http\Middleware\EnsureApiMovementFinePaid;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\IdempotencyKey;
 use Illuminate\Support\Facades\Route;
 
@@ -33,7 +34,7 @@ Route::prefix('v1')
             ->middleware('throttle:60,1')
             ->name('api.v1.office-map');
 
-        Route::middleware(['auth:sanctum', IdempotencyKey::class, EnsureApiMovementFinePaid::class])->group(function () {
+        Route::middleware(['auth:sanctum', EnsureUserIsActive::class, IdempotencyKey::class, EnsureApiMovementFinePaid::class])->group(function () {
             Route::get('/bootstrap', [AuthController::class, 'bootstrap'])->name('api.v1.bootstrap');
             Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.v1.auth.logout');
             Route::post('/auth/logout-all', [AuthController::class, 'logoutAll'])->name('api.v1.auth.logout-all');

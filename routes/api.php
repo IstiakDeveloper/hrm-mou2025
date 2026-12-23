@@ -6,6 +6,7 @@ use App\Http\Controllers\API\ZKTecoAPIController;
 use App\Http\Controllers\API\BranchEmployeeAPIController;
 use App\Http\Controllers\API\EmployeeAPIController;
 use App\Http\Controllers\API\OrganizationSyncAPIController;
+use App\Http\Middleware\EnsureUserIsActive;
 
 /*
 |--------------------------------------------------------------------------
@@ -18,7 +19,7 @@ use App\Http\Controllers\API\OrganizationSyncAPIController;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->get('/user', function (Request $request) {
     return $request->user();
 });
 

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use App\Traits\TracksActivity;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -38,6 +40,65 @@ class User extends Authenticatable
         'password' => 'hashed',
         'active_status' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $user): void {
+            if ($user->wasChanged('active_status') && ! $user->active_status) {
+                $user->revokeAllSessionsAndTokens();
+            }
+        });
+    }
+
+    /**
+     * Whether this user account is active and permitted to hold an authenticated session or API token.
+     */
+    public function isAccountActive(): bool
+    {
+        if (! $this->active_status) {
+            return false;
+        }
+
+        if ($this->employee_id) {
+            $employeeStatus = $this->relationLoaded('employee')
+                ? $this->employee?->status
+                : Employee::query()->whereKey($this->employee_id)->value('status');
+
+            if ($employeeStatus !== null && $employeeStatus !== '' && $employeeStatus !== 'active') {
+                return false;
+            }
+        }
+
+        if ($this->isBranchAccount() && $this->branch_id) {
+            $branchActive = $this->relationLoaded('branch')
+                ? $this->branch?->is_active
+                : Branch::query()->whereKey($this->branch_id)->value('is_active');
+
+            if ($branchActive === false || $branchActive === 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Immediately invalidate all persisted sessions, remember tokens, and API tokens for this user.
+     */
+    public function revokeAllSessionsAndTokens(): void
+    {
+        if ($this->remember_token !== null) {
+            $this->forceFill(['remember_token' => null])->saveQuietly();
+        }
+
+        if (Schema::hasTable('personal_access_tokens')) {
+            $this->tokens()->delete();
+        }
+
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $this->id)->delete();
+        }
+    }
 
     public function role()
     {

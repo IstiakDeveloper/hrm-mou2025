@@ -8,10 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Employee extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $employee): void {
+            if ($employee->wasChanged('status') && $employee->status !== 'active') {
+                $employee->syncLinkedUserActiveStatus();
+            }
+        });
+    }
 
     /**
      * Transient metadata for EmployeeAssignmentObserver (not persisted).
@@ -662,7 +673,7 @@ class Employee extends Model
         $isActive = $status === 'active';
         $email = strtolower(trim((string) ($this->email ?? '')));
 
-        User::query()
+        $query = User::query()
             ->where(function (Builder $query) use ($email) {
                 $query->where('employee_id', $this->id);
                 if ($email !== '') {
@@ -670,7 +681,30 @@ class Employee extends Model
                         $inner->whereNull('employee_id')->whereRaw('LOWER(email) = ?', [$email]);
                     });
                 }
-            })
-            ->update(['active_status' => $isActive]);
+            });
+
+        $userIds = (clone $query)->pluck('id');
+
+        $updatePayload = ['active_status' => $isActive];
+        if (! $isActive) {
+            $updatePayload['remember_token'] = null;
+        }
+
+        $query->update($updatePayload);
+
+        if (! $isActive && $userIds->isNotEmpty()) {
+            if (Schema::hasTable('personal_access_tokens')) {
+                DB::table('personal_access_tokens')
+                    ->where('tokenable_type', User::class)
+                    ->whereIn('tokenable_id', $userIds)
+                    ->delete();
+            }
+
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')
+                    ->whereIn('user_id', $userIds)
+                    ->delete();
+            }
+        }
     }
 }

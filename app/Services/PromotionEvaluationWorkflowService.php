@@ -52,7 +52,8 @@ class PromotionEvaluationWorkflowService
             str_contains($title, 'area coordinator') ||
             str_contains($title, 'শাখা ব্যবস্থাপক') ||
             str_contains($title, 'আঞ্চলিক ব্যবস্থাপক') ||
-            str_contains($title, 'জোনাল ম্যানেজার')
+            str_contains($title, 'জোনাল ম্যানেজার') ||
+            preg_match('/(?:^|[^a-z0-9])(bm|rm|zm)(?:[\s-]*\d+)?(?=$|[^a-z0-9])/u', $title) === 1
         ) {
             return 'bm_and_above';
         }

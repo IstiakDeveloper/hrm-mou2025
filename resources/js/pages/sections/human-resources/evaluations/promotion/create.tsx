@@ -138,7 +138,8 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
             title.includes('area coordinator') ||
             title.includes('শাখা ব্যবস্থাপক') || 
             title.includes('আঞ্চলিক ব্যবস্থাপক') || 
-            title.includes('জোনাল ম্যানেজার')
+            title.includes('জোনাল ম্যানেজার') ||
+            /(?:^|[^a-z0-9])(bm|rm|zm)(?:[\s-]*\d+)?(?=$|[^a-z0-9])/.test(title)
         ) {
             return 'bm_and_above';
         }

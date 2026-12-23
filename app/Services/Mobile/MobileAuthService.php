@@ -48,7 +48,7 @@ class MobileAuthService
             ]);
         }
 
-        if ($user->active_status === false) {
+        if (! $user->isAccountActive()) {
             throw ValidationException::withMessages([
                 'login' => ['This account is inactive. Please contact your administrator.'],
             ]);
@@ -85,7 +85,7 @@ class MobileAuthService
             $user = $this->branchAccounts->ensureForBranch($branch);
         }
 
-        if (! $user->active_status) {
+        if (! $user->isAccountActive()) {
             throw ValidationException::withMessages([
                 'pin' => ['This branch account is inactive. Contact admin.'],
             ]);
