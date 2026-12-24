@@ -267,23 +267,25 @@ class ProbationIncrementWorkflowService
 
         $status = $evaluation->status;
 
-        // Draft stage: only creator can review/submit draft
+        // Draft stage: only creator or Super Admin can review/submit draft
         if ($status === 'draft') {
-            return (int) $evaluation->initiator_id === (int) $user->id;
+            return $user->isSuperAdmin() || (int) $evaluation->initiator_id === (int) $user->id;
         }
 
-        // 2. Creator can NEVER act as reviewer/approver in subsequent stages
-        if ((int) $evaluation->initiator_id === (int) $user->id) {
+        // 2. Creator can NEVER act as reviewer/approver in subsequent stages (unless Super Admin)
+        if ((int) $evaluation->initiator_id === (int) $user->id && ! $user->isSuperAdmin()) {
             return false;
         }
 
-        // 3. If user has already signed, they cannot act again
-        $alreadySigned = $evaluation->signatures
-            ->where('user_id', $user->id)
-            ->whereIn('action', ['submitted', 'forwarded', 'approved'])
-            ->isNotEmpty();
-        if ($alreadySigned) {
-            return false;
+        // 3. If user has already signed, they cannot act again (unless Super Admin)
+        if (! $user->isSuperAdmin()) {
+            $alreadySigned = $evaluation->signatures
+                ->where('user_id', $user->id)
+                ->whereIn('action', ['submitted', 'forwarded', 'approved'])
+                ->isNotEmpty();
+            if ($alreadySigned) {
+                return false;
+            }
         }
 
         $roleNames = OrganogramAccessService::mergedRoleNames($user);
@@ -314,6 +316,10 @@ class ProbationIncrementWorkflowService
 
     private function isUserAuthorizedForRm(User $user, ProbationIncrementEvaluation $evaluation, array $roleNames): bool
     {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         if ($this->isBranchManager($user) || $this->isExecutiveDirector($user)) {
             return false;
         }
@@ -353,6 +359,10 @@ class ProbationIncrementWorkflowService
 
     private function isUserAuthorizedForZm(User $user, ProbationIncrementEvaluation $evaluation, array $roleNames): bool
     {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         if ($this->isBranchManager($user) || OrganogramAccessService::isRegionalManager($user) || $this->isExecutiveDirector($user)) {
             return false;
         }
@@ -392,6 +402,10 @@ class ProbationIncrementWorkflowService
 
     private function isUserAuthorizedForDirectorMf(User $user, array $roleNames): bool
     {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         if ($this->isExecutiveDirector($user)) {
             return false;
         }
@@ -406,6 +420,10 @@ class ProbationIncrementWorkflowService
 
     private function isUserAuthorizedForDirectorFa(User $user, array $roleNames): bool
     {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         if ($this->isExecutiveDirector($user)) {
             return false;
         }
@@ -418,6 +436,10 @@ class ProbationIncrementWorkflowService
 
     private function isUserAuthorizedForHr(User $user, array $roleNames): bool
     {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
         if ($this->isExecutiveDirector($user)) {
             return false;
         }

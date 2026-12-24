@@ -105,7 +105,7 @@ class ProbationIncrementEvaluationController extends Controller
         // Attach reviewer eligibility
         $evaluations->getCollection()->transform(function ($ev) use ($user) {
             $hasSigned = $ev->signatures->where('user_id', $user->id)->whereIn('action', ['forwarded', 'submitted', 'approved'])->isNotEmpty();
-            $canReview = ! $hasSigned && $this->workflowService->canUserReview($user, $ev);
+            $canReview = (! $hasSigned || $user->isSuperAdmin()) && $this->workflowService->canUserReview($user, $ev);
             $sentBackSig = $ev->signatures->where('action', 'sent_back')->last();
 
             $isInitiator = (int) $ev->initiator_id === (int) $user->id;
@@ -115,7 +115,7 @@ class ProbationIncrementEvaluationController extends Controller
             $ev->can_edit = (($ev->status === 'draft' || $isStuckAtRm) && $isInitiator) || ($canReview && ! in_array($ev->status, ['approved', 'rejected'])) || $user->isSuperAdmin();
             $ev->can_send_back = $canReview && ! in_array($ev->status, ['draft', 'approved', 'rejected']);
             $ev->can_delete = ($ev->status === 'draft' && $isInitiator) || $user->isSuperAdmin();
-            $ev->can_submit = ($ev->status === 'draft' || $isStuckAtRm) && $isInitiator;
+            $ev->can_submit = ($ev->status === 'draft' || $isStuckAtRm) && ($isInitiator || $user->isSuperAdmin());
             $ev->has_user_signed = $hasSigned;
             $ev->sent_back_reason = $sentBackSig?->comments;
             $ev->current_stage_label = $this->workflowService->getStageLabel($ev->status);
@@ -428,7 +428,7 @@ class ProbationIncrementEvaluationController extends Controller
         }
 
         $hasSigned = $evaluation->signatures->where('user_id', $user->id)->whereIn('action', ['forwarded', 'submitted', 'approved'])->isNotEmpty();
-        $canReview = ! $hasSigned && $this->workflowService->canUserReview($user, $evaluation);
+        $canReview = (! $hasSigned || $user->isSuperAdmin()) && $this->workflowService->canUserReview($user, $evaluation);
         $sentBackSig = $evaluation->signatures->where('action', 'sent_back')->last();
 
         $isInitiator = (int) $evaluation->initiator_id === (int) $user->id;
@@ -439,7 +439,7 @@ class ProbationIncrementEvaluationController extends Controller
             || $user->isSuperAdmin();
 
         $canDelete = (($evaluation->status === 'draft' && $isInitiator) || $user->isSuperAdmin());
-        $canSubmit = ($evaluation->status === 'draft' || $isStuckAtRm) && $isInitiator;
+        $canSubmit = ($evaluation->status === 'draft' || $isStuckAtRm) && ($isInitiator || $user->isSuperAdmin());
         $canApprove = $canReview && ! in_array($evaluation->status, ['draft', 'approved', 'rejected']);
         $canSendBack = $canReview && ! in_array($evaluation->status, ['draft', 'approved', 'rejected']);
 
@@ -469,7 +469,7 @@ class ProbationIncrementEvaluationController extends Controller
         $isSuperAdmin = $user->isSuperAdmin();
 
         $hasSigned = $evaluation->signatures->where('user_id', $user->id)->whereIn('action', ['forwarded', 'submitted', 'approved'])->isNotEmpty();
-        $canReview = ! $hasSigned && $this->workflowService->canUserReview($user, $evaluation);
+        $canReview = (! $hasSigned || $isSuperAdmin) && $this->workflowService->canUserReview($user, $evaluation);
         $isInitiator = (int) $evaluation->initiator_id === (int) $user->id;
         $isStuckAtRm = $this->workflowService->initiatorMayResubmitPastRm($user, $evaluation);
 
@@ -541,7 +541,7 @@ class ProbationIncrementEvaluationController extends Controller
         $isSuperAdmin = $user->isSuperAdmin();
 
         $hasSigned = $evaluation->signatures->where('user_id', $user->id)->whereIn('action', ['forwarded', 'submitted', 'approved'])->isNotEmpty();
-        $canReview = ! $hasSigned && $this->workflowService->canUserReview($user, $evaluation);
+        $canReview = (! $hasSigned || $isSuperAdmin) && $this->workflowService->canUserReview($user, $evaluation);
         $isInitiator = (int) $evaluation->initiator_id === (int) $user->id;
         $isStuckAtRm = $this->workflowService->initiatorMayResubmitPastRm($user, $evaluation);
 
