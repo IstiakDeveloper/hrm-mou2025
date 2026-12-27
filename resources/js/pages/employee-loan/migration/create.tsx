@@ -12,6 +12,7 @@ import {
     PayrollField,
 } from '@/components/payroll/PayrollFilterGrid';
 import { fmtLoanAmount } from '@/lib/employee-loan-format';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { employeeLoanPath } from '@/lib/employee-loan-nav';
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
 import axios from 'axios';
@@ -63,7 +64,7 @@ function emptyRow(policies: Policy[]): EditableRow {
         branch_id: '',
         employee_id: '',
         loan_policy_id: policies[0] ? String(policies[0].id) : '',
-        disbursement_date: new Date().toISOString().slice(0, 10),
+        disbursement_date: todayYmdDhaka(),
         disburse_amount: '',
         passed_months: '0',
     };

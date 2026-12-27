@@ -25,7 +25,8 @@ import {
   FileText,
   CheckCircle,
   XOctagon,
-  AlertTriangle
+  AlertTriangle,
+  Trash2
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -102,9 +103,10 @@ interface Transfer {
 interface ShowTransferProps {
   transfer: Transfer;
   canApprove: boolean;
+  canEdit?: boolean;
 }
 
-export default function ShowTransfer({ transfer, canApprove }: ShowTransferProps) {
+export default function ShowTransfer({ transfer, canApprove, canEdit = true }: ShowTransferProps) {
   const [reason, setReason] = useState('');
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -134,6 +136,15 @@ export default function ShowTransfer({ transfer, canApprove }: ShowTransferProps
   const handleComplete = () => {
     if (confirm('Complete this transfer? This will update the employee records.')) {
       router.post(route('transfers.complete', transfer.id));
+    }
+  };
+
+  const handleDelete = () => {
+    const message = transfer.status === 'completed'
+      ? 'This transfer is completed. Deleting it will revert the employee back to their previous branch. Are you sure you want to delete this transfer?'
+      : 'Are you sure you want to delete this transfer request?';
+    if (confirm(message)) {
+      router.delete(route('transfers.destroy', transfer.id));
     }
   };
 
@@ -198,7 +209,7 @@ export default function ShowTransfer({ transfer, canApprove }: ShowTransferProps
           </div>
 
           <div className="flex space-x-2">
-            {(transfer.status === 'pending' || transfer.status === 'approved') && (
+            {canEdit && (transfer.status === 'pending' || transfer.status === 'approved') && (
               <Link href={route('transfers.edit', transfer.id)}>
                 <Button variant="outline">Edit Request</Button>
               </Link>
@@ -261,13 +272,23 @@ export default function ShowTransfer({ transfer, canApprove }: ShowTransferProps
               </Button>
             )}
 
-            {(transfer.status === 'pending' || transfer.status === 'approved') && (
+            {canEdit && (transfer.status === 'pending' || transfer.status === 'approved') && (
               <Button
                 variant="destructive"
                 onClick={handleCancel}
               >
                 <XCircle className="mr-1 h-4 w-4" />
                 Cancel Request
+              </Button>
+            )}
+
+            {canEdit && (
+              <Button
+                variant="destructive"
+                onClick={handleDelete}
+              >
+                <Trash2 className="mr-1 h-4 w-4" />
+                {transfer.status === 'completed' ? 'Delete & Revert' : 'Delete'}
               </Button>
             )}
           </div>

@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BranchTypeSelect } from '@/components/inventory/BranchTypeSelect';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { ArrowLeft } from 'lucide-react';
 import axios from 'axios';
 
@@ -29,7 +30,7 @@ export default function DisburseCreate({ branches, products, employees }: Props)
         product_id: '',
         employee_id: '',
         quantity: '',
-        movement_date: new Date().toISOString().slice(0, 10),
+        movement_date: todayYmdDhaka(),
         remarks: '',
     });
     const [available, setAvailable] = useState<number | null>(null);

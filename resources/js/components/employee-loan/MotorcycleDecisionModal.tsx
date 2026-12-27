@@ -3,6 +3,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatTakaWhole } from '@/lib/taka-format';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 export type MotorcycleDecisionRow = {
     id: number;
@@ -14,9 +15,7 @@ export type MotorcycleDecisionRow = {
 };
 
 function todayInput(): string {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 10);
+    return todayYmdDhaka();
 }
 
 export function MotorcycleDecisionModal({

@@ -13,6 +13,7 @@ import { type SharedData } from '@/types';
 import Layout from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { currentMonthDhaka, parseFormDateValue, toServerYmdDate } from '@/lib/display-date';
 import { 
     Award, 
     ArrowLeft, 
@@ -79,7 +80,7 @@ export default function ProbationIncrementEvaluationCreate({
         probation_3m_completion_date: '',
         education_at_joining: '',
         education_current: '',
-        closing_month: new Date().toISOString().slice(0, 7),
+        closing_month: currentMonthDhaka(),
         
         // Comparative Stats
         joining_members_count: '',
@@ -170,33 +171,19 @@ export default function ProbationIncrementEvaluationCreate({
     // Auto-populate employee profile fields when an employee is selected
     useEffect(() => {
         if (selectedEmployee) {
-            const formatForInput = (dStr?: string | null) => {
-                if (!dStr) return '';
-                if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return dStr;
-                if (/^\d{2}\/\d{2}\/\d{4}$/.test(dStr)) {
-                    const [d, m, y] = dStr.split('/');
-                    return `${y}-${m}-${d}`;
-                }
-                return dStr;
-            };
-
-            const jDate = formatForInput(selectedEmployee.joining_date) || '';
+            const jDate = toServerYmdDate(selectedEmployee.joining_date);
             let threeMonthDate = '';
             if (jDate) {
-                try {
-                    const d = new Date(jDate);
-                    if (!isNaN(d.getTime())) {
-                        threeMonthDate = format(addMonths(d, 3), 'yyyy-MM-dd');
-                    }
-                } catch {
-                    threeMonthDate = '';
+                const parsed = parseFormDateValue(jDate);
+                if (parsed) {
+                    threeMonthDate = format(addMonths(parsed, 3), 'yyyy-MM-dd');
                 }
             }
 
             setData(d => ({
                 ...d,
                 joining_date: jDate,
-                probation_3m_completion_date: threeMonthDate || formatForInput(selectedEmployee.probation_3m_completion_date) || '',
+                probation_3m_completion_date: threeMonthDate || toServerYmdDate(selectedEmployee.probation_3m_completion_date) || '',
                 education_at_joining: selectedEmployee.educational_qualification || '',
                 education_current: selectedEmployee.educational_qualification || '',
             }));

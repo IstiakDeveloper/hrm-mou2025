@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Layout from '@/layouts/AdminLayout';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,7 +53,7 @@ export default function AssetAssignmentIndex({
     const release = (id: number) => {
         if (!confirm('Release this custodian assignment?')) return;
         router.post(route('asset-assignments.release', id), {
-            released_date: new Date().toISOString().slice(0, 10),
+            released_date: todayYmdDhaka(),
         });
     };
 

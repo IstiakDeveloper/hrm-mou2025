@@ -148,6 +148,7 @@ class TransferController extends Controller
             'employees' => $employees,
             'filters' => $request->only(['status', 'department_id', 'employee_id', 'from_branch_id', 'to_branch_id', 'from_date', 'to_date', 'search', 'per_page']),
             'canApprove' => $user->hasPermission('transfers.approve'),
+            'canEdit' => $user->hasPermission('transfers.edit'),
             'canViewTransferReport' => $user->hasPermission('reports.view') && $user->hasPermission('transfers.view'),
         ]);
     }
@@ -333,6 +334,7 @@ class TransferController extends Controller
         return Inertia::render('transfer/show', [
             'transfer' => $transfer,
             'canApprove' => $canApprove,
+            'canEdit' => $user->hasPermission('transfers.edit'),
         ]);
     }
 
@@ -433,6 +435,32 @@ class TransferController extends Controller
 
         return redirect()->route('transfers.index')
             ->with('success', 'Transfer request cancelled successfully.');
+    }
+
+    /**
+     * Delete the specified transfer and revert employee branch if already completed.
+     */
+    public function destroy(Transfer $transfer)
+    {
+        $user = Auth::user();
+
+        if (! $user->hasPermission('transfers.edit')) {
+            return redirect()->route('transfers.index')
+                ->with('error', 'You do not have permission to delete transfer requests.');
+        }
+
+        $wasCompleted = $transfer->status === 'completed';
+
+        DB::transaction(function () use ($transfer) {
+            $this->transferCompletionService->revertAndDelete($transfer);
+        });
+
+        $message = $wasCompleted
+            ? 'Transfer deleted and employee reverted to previous branch.'
+            : 'Transfer request deleted successfully.';
+
+        return redirect()->route('transfers.index')
+            ->with('success', $message);
     }
 
     /**

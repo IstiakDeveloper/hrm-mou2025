@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ComboSelect } from '@/components/ComboSelect';
 import { PayrollPage, PayrollPageHeader, PayrollSectionCard } from '@/components/payroll/PayrollPageShell';
 import { ArrowLeft, Trash2 } from 'lucide-react';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 export default function AssetDisposalForm({
     prefillAsset,
@@ -21,7 +22,7 @@ export default function AssetDisposalForm({
     const { data, setData, post, processing, errors } = useForm({
         fixed_asset_id: prefillAsset?.id ?? ('' as const),
         disposal_method: 'write_off',
-        disposal_date: new Date().toISOString().slice(0, 10),
+        disposal_date: todayYmdDhaka(),
         disposal_amount: prefillAsset?.book_value != null ? String(prefillAsset.book_value) : '',
         reason: '',
         notes: '',

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent } from '@/components/ui/card';
+import { todayYmdDhaka } from '@/lib/display-date';
 import {
     Dialog,
     DialogContent,
@@ -145,7 +146,7 @@ export default function EmployeeLoanLedger({ loan, schedule, editTerms, policies
     );
 
     const fullPaidForm = useForm({
-        collection_date: new Date().toISOString().slice(0, 10),
+        collection_date: todayYmdDhaka(),
         reference_no: '',
         notes: 'Loan full paid with rebate',
         include_current_month: null as boolean | null,

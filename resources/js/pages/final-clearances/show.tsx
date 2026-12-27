@@ -12,6 +12,7 @@ import ClearanceDeleteDialog from './components/ClearanceDeleteDialog';
 import React from 'react';
 import ClearanceFormDocument, { type ClearanceRecord } from './components/ClearanceFormDocument';
 import ClearanceWorkflowStepper from './components/ClearanceWorkflowStepper';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type Clearance = ClearanceRecord & {
     id: number;
@@ -127,7 +128,7 @@ export default function FinalClearanceShow({
     });
     const decision = useForm({ comments: '' });
     const disburse = useForm({
-        disbursement_date: new Date().toISOString().slice(0, 10),
+        disbursement_date: todayYmdDhaka(),
         comments: '',
     });
 
@@ -500,7 +501,7 @@ export default function FinalClearanceShow({
                                     <Input
                                         required
                                         type="date"
-                                        max={new Date().toISOString().slice(0, 10)}
+                                        max={todayYmdDhaka()}
                                         className="mt-1 h-9 font-normal"
                                         value={disburse.data.disbursement_date}
                                         onChange={(e) => disburse.setData('disbursement_date', e.target.value)}

@@ -17,6 +17,7 @@ import {
 import { format } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { employeeDisplayName, employeeInitials, type EmployeeNameFields } from '@/lib/employee-name';
+import { formatDhakaDate, todayYmdDhaka } from '@/lib/display-date';
 import { formatEmployeeDocumentTypeLabel } from '@/lib/employee-v2-form-persist';
 import { formatTakaWithSymbol } from '@/lib/taka-format';
 
@@ -343,7 +344,7 @@ export default function EmployeeShow({
         return id.length >= 2 ? id.slice(0, 2).toUpperCase() : (id.charAt(0) || '?').toUpperCase();
     };
 
-    const serviceEndDate = employee.dropout_date || employee.resignation_date || format(new Date(), 'yyyy-MM-dd');
+    const serviceEndDate = employee.dropout_date || employee.resignation_date || todayYmdDhaka();
     const totalServiceYmd = calculateYmd(employee.joining_date, serviceEndDate);
 
     const confirmationServiceYmd = employee.confirmation_date ? calculateYmd(employee.confirmation_date, serviceEndDate) : 'Not Confirmed';
@@ -619,8 +620,8 @@ export default function EmployeeShow({
                                     <DataItem label="Program" value={employee.program?.name} />
                                     <DataItem label="Project" value={employee.project?.name} />
                                     <DataItem label="Reports To (Manager)" value={employee.manager ? `${employeeDisplayName(employee.manager)} (${employee.manager.pin || employee.manager.employee_id})` : ''} />
-                                    <DataItem label="Joining Date" value={employee.joining_date ? format(new Date(employee.joining_date), 'PP') : ''} />
-                                    <DataItem label="Confirmation Date" value={employee.confirmation_date ? format(new Date(employee.confirmation_date), 'PP') : ''} />
+                                    <DataItem label="Joining Date" value={employee.joining_date ? formatDhakaDate(employee.joining_date, { month: 'short', day: 'numeric', year: 'numeric' }, '') : ''} />
+                                    <DataItem label="Confirmation Date" value={employee.confirmation_date ? formatDhakaDate(employee.confirmation_date, { month: 'short', day: 'numeric', year: 'numeric' }, '') : ''} />
                                 </div>
                             </Section>
 

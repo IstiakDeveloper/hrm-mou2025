@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PayrollField } from '@/components/payroll/PayrollFilterGrid';
 import { formatTakaWhole } from '@/lib/taka-format';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { hasAppPermission } from '@/lib/permissions';
 import type { SharedData } from '@/types';
 
@@ -25,7 +26,7 @@ export default function LoanDisburseIndex({ applications }: { applications: Row[
     const { auth } = usePage<SharedData>().props;
     const canCancel = hasAppPermission(auth, 'employee-loan.edit');
     const [selected, setSelected] = useState<Row | null>(null);
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const [date, setDate] = useState(todayYmdDhaka());
 
     const disburse = () => {
         if (!selected) return;

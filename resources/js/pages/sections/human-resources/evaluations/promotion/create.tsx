@@ -13,6 +13,7 @@ import { type SharedData } from '@/types';
 import Layout from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { currentMonthDhaka, toFormDisplayDate } from '@/lib/display-date';
 import { 
     Award, 
     ArrowLeft, 
@@ -66,7 +67,7 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
         service_length_current_post: '',
         education_at_joining: '',
         education_current: '',
-        closing_month: new Date().toISOString().slice(0, 7),
+        closing_month: currentMonthDhaka(),
         members_count: '',
         borrowers_count: '',
         loan_balance: '',
@@ -153,20 +154,7 @@ export default function PromotionEvaluationCreate({ employeeLookupUrl = '/promot
     const formatDate = (dateStr?: string | null) => {
         if (!dateStr) return 'N/A';
         const str = String(dateStr).trim();
-        if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
-            return str;
-        }
-        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-            const [year, month, day] = str.split('-');
-            return `${day}/${month}/${year}`;
-        }
-        try {
-            const d = new Date(str);
-            if (isNaN(d.getTime())) return str;
-            return format(d, 'dd/MM/yyyy');
-        } catch {
-            return str;
-        }
+        return toFormDisplayDate(str) || str;
     };
 
     const dynamicStructure = useMemo(

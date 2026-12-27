@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Download, Filter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { currentYearDhaka, todayYmdDhaka } from '@/lib/display-date';
 
 // Leave PDF Export Component with Filter Options and Safety Checks
 export default function LeavePdfExport({ leaveData, leaveSummary, employee }) {
@@ -72,8 +73,8 @@ export default function LeavePdfExport({ leaveData, leaveSummary, employee }) {
             // Prepare parameters
             const params = new URLSearchParams({
                 employee_id: employee.id.toString(),
-                from_date: employee.report_from_date || new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0],
-                to_date: employee.report_to_date || new Date().toISOString().split('T')[0],
+                from_date: employee.report_from_date || `${currentYearDhaka()}-01-01`,
+                to_date: employee.report_to_date || todayYmdDhaka(),
                 filter_mode: filterMode
             });
 

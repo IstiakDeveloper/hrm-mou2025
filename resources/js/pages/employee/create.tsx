@@ -16,7 +16,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import Layout from '@/layouts/AdminLayout';
 import { csrfJsonPost, csrfJsonPostErrorMessage } from '@/lib/csrf';
-import { SERVER_DATE_FMT, toServerYmdDate } from '@/lib/display-date';
+import { SERVER_DATE_FMT, todayYmdDhaka, toServerYmdDate } from '@/lib/display-date';
 import {
     DEFAULT_EMPLOYEE_BANK_ACCOUNT_TYPE,
     DEFAULT_EMPLOYEE_BANK_BRANCH_NAME,
@@ -322,7 +322,7 @@ function withHydratedDocuments(form: EmployeeCreateFormData): EmployeeCreateForm
 function normalizeFormDates(form: EmployeeCreateFormData): EmployeeCreateFormData {
     const out = { ...form };
     out.date_of_birth = toServerYmdDate(form.date_of_birth);
-    out.joining_date = toServerYmdDate(form.joining_date) || format(new Date(), SERVER_DATE_FMT);
+    out.joining_date = toServerYmdDate(form.joining_date) || todayYmdDhaka();
     out.confirmation_date = toServerYmdDate(form.confirmation_date);
     out.nominees = (form.nominees ?? []).map((n) => ({ ...n, date_of_birth: toServerYmdDate(n.date_of_birth) }));
     out.collateral = { ...(form.collateral ?? {}), collateral_date: toServerYmdDate(form.collateral?.collateral_date) };
@@ -872,14 +872,12 @@ export default function EmployeeCreate({
     }, [data.joining_date, data.confirmation_date, selectedEmployeeType]);
 
     const derivedAge = useMemo(() => {
-        const raw = data.date_of_birth;
-        if (!raw) return '';
-        const d = new Date(raw);
-        if (Number.isNaN(d.getTime())) return '';
-        const today = new Date();
-        let years = today.getFullYear() - d.getFullYear();
-        const m = today.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) years -= 1;
+        const raw = toServerYmdDate(data.date_of_birth);
+        if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
+        const [by, bm, bd] = raw.split('-').map(Number);
+        const [ty, tm, td] = todayYmdDhaka().split('-').map(Number);
+        let years = ty - by;
+        if (tm < bm || (tm === bm && td < bd)) years -= 1;
         return years >= 0 ? String(years) : '';
     }, [data.date_of_birth]);
 
@@ -1481,7 +1479,7 @@ export default function EmployeeCreate({
                                                             onChange={(e) => setData('joining_date', e.target.value)}
                                                         />
                                                     </FormField>
-                                                    <FormField label="Confirmation Date">
+                                                    <FormField label="Confirmation Date (Optional — leave blank if on probation)">
                                                         <Input
                                                             type="date"
                                                             value={data.confirmation_date}

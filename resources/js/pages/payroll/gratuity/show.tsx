@@ -13,6 +13,7 @@ import { ArrowLeft, Gift, Save } from 'lucide-react';
 import { staffFundPath } from '@/lib/staff-fund-nav';
 import { formatTakaWhole } from '@/lib/taka-format';
 import type { SharedData } from '@/types';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type Props = {
     employee: {
@@ -58,7 +59,7 @@ export default function GratuityShow({ employee, filters, calculation, payments,
 
     const form = useForm({
         as_of: filters.as_of,
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: todayYmdDhaka(),
         payment_reference: '',
         notes: '',
     });

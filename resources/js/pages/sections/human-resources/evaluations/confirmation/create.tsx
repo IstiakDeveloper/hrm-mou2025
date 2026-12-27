@@ -13,6 +13,7 @@ import { type SharedData } from '@/types';
 import Layout from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { currentMonthDhaka } from '@/lib/display-date';
 import { 
     Award, 
     ArrowLeft, 
@@ -98,7 +99,7 @@ export default function ConfirmationEvaluationCreate({ employeeLookupUrl = '/con
         probation_end_date: '',
         education_at_joining: '',
         education_current: '',
-        closing_month: new Date().toISOString().slice(0, 7),
+        closing_month: currentMonthDhaka(),
         
         // Comparative Stats (Joining vs Closing)
         joining_members_count: '',

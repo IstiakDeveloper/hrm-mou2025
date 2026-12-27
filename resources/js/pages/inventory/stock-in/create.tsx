@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BranchTypeSelect } from '@/components/inventory/BranchTypeSelect';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { ArrowLeft } from 'lucide-react';
 
 type Props = {
@@ -19,7 +20,7 @@ export default function StockInCreate({ branches, products }: Props) {
         branch_id: '',
         product_id: '',
         quantity: '',
-        movement_date: new Date().toISOString().slice(0, 10),
+        movement_date: todayYmdDhaka(),
         remarks: '',
     });
 

@@ -10,6 +10,7 @@ import { PayrollPage, PayrollPageHeader, PayrollSectionCard } from '@/components
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ArrowLeft, UserCheck } from 'lucide-react';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type AssetOpt = { id: number; asset_tag: string; name: string; branch_id: number; custodian_employee_id: number | null };
 type Prefill = { id: number; asset_tag: string; name: string; branch_id: number; status: string; custodian?: EmployeeNameFields | null };
@@ -26,7 +27,7 @@ export default function AssetAssignmentForm({
     const { data, setData, post, processing, errors } = useForm({
         fixed_asset_id: prefillAsset?.id ?? ('' as const),
         employee_id: '' as const,
-        assigned_date: new Date().toISOString().slice(0, 10),
+        assigned_date: todayYmdDhaka(),
         notes: '',
     });
 

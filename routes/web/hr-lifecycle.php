@@ -27,6 +27,7 @@ Route::middleware(['permission:transfers.view'])->prefix('transfers')->name('tra
     Route::middleware(['permission:transfers.edit'])->group(function () {
         Route::get('/{transfer}/edit', [TransferController::class, 'edit'])->name('edit');
         Route::put('/{transfer}', [TransferController::class, 'update'])->name('update');
+        Route::delete('/{transfer}', [TransferController::class, 'destroy'])->name('destroy');
         Route::post('/{transfer}/cancel', [TransferController::class, 'cancel'])->name('cancel');
         Route::post('/{transfer}/complete', [TransferController::class, 'complete'])->name('complete');
     });

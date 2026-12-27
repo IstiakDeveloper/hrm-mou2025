@@ -5,6 +5,7 @@ import { initiatorGaps } from '@/lib/appraisal-required';
 import { MissingFieldsAlert, scrollToMissingFields } from '@/components/appraisal/MissingFieldsAlert';
 import Layout from '@/layouts/AdminLayout';
 import { PageSurface } from '@/components/page-surface';
+import { currentMonthDhaka } from '@/lib/display-date';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -133,7 +134,7 @@ export default function TraineeEvaluationCreate({
         regional_office_id: currentUserBranch?.regional_office_id || ('' as any),
         zone_id: currentUserBranch?.regional_office?.zone_id || ('' as any),
         
-        evaluation_month: new Date().toISOString().slice(0, 7),
+        evaluation_month: currentMonthDhaka(),
         training_joining_date: '',
         training_completion_date: '',
         

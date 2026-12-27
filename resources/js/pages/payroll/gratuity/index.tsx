@@ -13,6 +13,7 @@ import {
     PayrollField,
 } from '@/components/payroll/PayrollFilterGrid';
 import { ChevronRight, Filter, Gift, Search, X } from 'lucide-react';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { staffFundPath } from '@/lib/staff-fund-nav';
 import { formatTakaWhole } from '@/lib/taka-format';
 import { cn } from '@/lib/utils';
@@ -81,7 +82,7 @@ export default function GratuityIndex({ filters: init, rows, tiers, branches, de
         employee_id: String(init.employee_id || ''),
         eligibility: String(init.eligibility || 'all'),
         payment_status: String(init.payment_status || 'all'),
-        as_of: init.as_of || new Date().toISOString().slice(0, 10),
+        as_of: init.as_of || todayYmdDhaka(),
     });
     const [showFilters, setShowFilters] = useState(true);
 

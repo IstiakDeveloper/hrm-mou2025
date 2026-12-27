@@ -6,6 +6,7 @@ import { PayrollReportSignatureSection } from '@/components/payroll/PayrollRepor
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Printer, FileDown, FileSpreadsheet, Search, RefreshCw } from 'lucide-react';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type ReportMeta = {
     slug: string;
@@ -64,7 +65,7 @@ export default function HrReportShow({
     exportUrls,
 }: Props) {
     const [filters, setFilters] = useState({
-        as_of_date: String(initialFilters.as_of_date || new Date().toISOString().split('T')[0]),
+        as_of_date: String(initialFilters.as_of_date || todayYmdDhaka()),
         date_from: String(initialFilters.date_from || ''),
         date_to: String(initialFilters.date_to || ''),
         zone_id: initialFilters.zone_id ? String(initialFilters.zone_id) : '',

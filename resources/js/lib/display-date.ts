@@ -126,6 +126,78 @@ export function formatDisplayDate(value: unknown): string {
     return toFormDisplayDate(value) || '—';
 }
 
+/** Current calendar date in Bangladesh (Asia/Dhaka) as YYYY-MM-DD, regardless of PC timezone. */
+export function todayYmdDhaka(offsetDays = 0): string {
+    const base = new Date(Date.now() + offsetDays * 86_400_000);
+    return isoToAppYmd(base);
+}
+
+/** Current month in Bangladesh (Asia/Dhaka) as YYYY-MM. */
+export function currentMonthDhaka(): string {
+    return todayYmdDhaka().slice(0, 7);
+}
+
+/** Current year in Bangladesh (Asia/Dhaka). */
+export function currentYearDhaka(): number {
+    return Number(todayYmdDhaka().slice(0, 4));
+}
+
+/** Current calendar date in Bangladesh (Asia/Dhaka) as DD/MM/YYYY. */
 export function todayDisplayDate(): string {
-    return format(new Date(), DISPLAY_DATE_FMT);
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: APP_TIMEZONE,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    }).format(new Date());
+}
+
+/**
+ * Format a date-only string or ISO timestamp in Bangladesh (Asia/Dhaka) calendar date,
+ * avoiding UTC midnight / browser timezone +/- 1 day shifts.
+ */
+export function formatDhakaDate(
+    value: unknown,
+    options: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' },
+    fallback = '—',
+): string {
+    if (value == null || value === '') return fallback;
+    const s = String(value).trim();
+    if (!s) return fallback;
+
+    let dateObj: Date | null = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        // Anchor at 12:00 UTC so it maps to the exact same calendar day in Asia/Dhaka (18:00 BST)
+        dateObj = new Date(`${s}T12:00:00Z`);
+    } else {
+        const ymd = toServerYmdDate(s);
+        if (ymd) {
+            dateObj = new Date(`${ymd}T12:00:00Z`);
+        } else {
+            const parsed = new Date(s);
+            if (!Number.isNaN(parsed.getTime())) dateObj = parsed;
+        }
+    }
+
+    if (!dateObj || Number.isNaN(dateObj.getTime())) return fallback;
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: APP_TIMEZONE }).format(dateObj);
+}
+
+/** Format a datetime string in Bangladesh (Asia/Dhaka) time. */
+export function formatDhakaDateTime(
+    value: unknown,
+    options: Intl.DateTimeFormatOptions = {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    },
+    fallback = '—',
+): string {
+    if (value == null || value === '') return fallback;
+    const parsed = value instanceof Date ? value : new Date(String(value));
+    if (Number.isNaN(parsed.getTime())) return fallback;
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: APP_TIMEZONE }).format(parsed);
 }

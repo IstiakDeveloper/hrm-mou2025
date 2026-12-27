@@ -1077,13 +1077,18 @@ class EmployeeImportController extends EmployeeController
         $confirmationRaw = trim((string) ($csvRow['confirmation_date'] ?? ''));
         $employeeTypeId = (int) $formRow['employee_type_id'];
         $confirmationDate = null;
+        $probationPeriodDays = null;
         if ($confirmationRaw !== '') {
             $confirmationDate = ImportDateParser::parse($confirmationRaw);
         } elseif ($employeeTypeId > 0) {
             $etype = EmployeeType::query()->find($employeeTypeId);
             $months = (int) ($etype?->probation_months ?? 0);
             if ($months > 0) {
-                $confirmationDate = Carbon::parse($joiningDate)->addMonthsNoOverflow($months)->toDateString();
+                $expectedConfirmationDate = Carbon::parse($joiningDate)->addMonthsNoOverflow($months);
+                $probationPeriodDays = Carbon::parse($joiningDate)->diffInDays($expectedConfirmationDate);
+            } else {
+                $probationPeriodDays = 0;
+                $confirmationDate = Carbon::parse($joiningDate)->toDateString();
             }
         }
 
@@ -1131,6 +1136,8 @@ class EmployeeImportController extends EmployeeController
         if ($employeeData['confirmation_date']) {
             $employeeData['probation_period_days'] = Carbon::parse($joiningDate)
                 ->diffInDays(Carbon::parse($employeeData['confirmation_date']));
+        } elseif ($probationPeriodDays !== null) {
+            $employeeData['probation_period_days'] = $probationPeriodDays;
         }
 
         return Employee::create($employeeData);

@@ -10,6 +10,7 @@ import { MissingFieldsAlert, scrollToMissingFields } from '@/components/appraisa
 import Layout from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { toFormDisplayDate } from '@/lib/display-date';
 import { 
     Award, 
     ArrowLeft, 
@@ -437,13 +438,13 @@ export default function PromotionEvaluationEdit({
                                     <div>
                                         <span className="text-slate-500 font-medium">{t.joiningDate}:</span>
                                         <div className="font-semibold text-slate-800 mt-0.5">
-                                            {selectedEmployee.joining_date ? format(new Date(selectedEmployee.joining_date), 'dd/MM/yyyy') : '-'}
+                                            {toFormDisplayDate(selectedEmployee.joining_date) || '-'}
                                         </div>
                                     </div>
                                     <div>
                                         <span className="text-slate-500 font-medium">{t.lastPromotionDate}:</span>
                                         <div className="font-semibold text-slate-800 mt-0.5">
-                                            {selectedEmployee.last_promotion_date ? format(new Date(selectedEmployee.last_promotion_date), 'dd/MM/yyyy') : '-'}
+                                            {toFormDisplayDate(selectedEmployee.last_promotion_date) || '-'}
                                         </div>
                                     </div>
                                     <div>

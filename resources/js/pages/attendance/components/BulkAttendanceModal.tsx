@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Users,
@@ -90,7 +91,7 @@ export default function BulkAttendanceModal({
     branches,
     departments,
 }: BulkAttendanceModalProps) {
-    const [targetDate, setTargetDate] = useState(currentDate || new Date().toISOString().split('T')[0]);
+    const [targetDate, setTargetDate] = useState(currentDate || todayYmdDhaka());
     const [selectedBranch, setSelectedBranch] = useState<string>('all');
     const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
     const [tableSearch, setTableSearch] = useState('');
@@ -148,8 +149,9 @@ export default function BulkAttendanceModal({
 
     useEffect(() => {
         if (isOpen) {
-            setTargetDate(currentDate || new Date().toISOString().split('T')[0]);
-            fetchPreview(currentDate || new Date().toISOString().split('T')[0], selectedBranch, selectedDepartment);
+            const initialDate = currentDate || todayYmdDhaka();
+            setTargetDate(initialDate);
+            fetchPreview(initialDate, selectedBranch, selectedDepartment);
         }
     }, [isOpen, currentDate]);
 

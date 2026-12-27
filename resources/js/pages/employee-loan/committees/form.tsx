@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ComboSelect } from '@/components/ComboSelect';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { employeeLoanPath } from '@/lib/employee-loan-nav';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
 
 type MemberRow = {
@@ -43,7 +44,7 @@ export default function LoanCommitteeForm({ employees, committee }: Props) {
 
     const form = useForm({
         committee_name: committee?.committee_name ?? '',
-        establishment_date: committee?.establishment_date ?? new Date().toISOString().slice(0, 10),
+        establishment_date: committee?.establishment_date ?? todayYmdDhaka(),
         is_active: committee?.is_active ?? true,
         inactive_date: committee?.inactive_date ?? '',
         members: (committee?.members?.length ? committee.members : [{ member_type: 'internal', employee_id: '', display_name: '' }]) as MemberRow[],

@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, ArrowRightLeft, Boxes, Edit, Trash2, TrendingDown, UserCheck, Wrench, Calendar, DollarSign, History } from 'lucide-react';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { formatTakaWithSymbol } from '@/lib/taka-format';
 import { formatDisplayDate } from '@/lib/display-date';
 
@@ -120,7 +121,7 @@ export default function FixedAssetShow({
     const isDisposed = asset.status === 'disposed';
 
     const revalueForm = useForm({
-        revaluation_date: new Date().toISOString().slice(0, 10),
+        revaluation_date: todayYmdDhaka(),
         new_book_value: asset.book_value != null ? String(asset.book_value) : '',
         reason: '',
     });

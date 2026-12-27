@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ComboSelect } from '@/components/ComboSelect';
 import { fmtLoanAmount } from '@/lib/employee-loan-format';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { employeeLoanPath } from '@/lib/employee-loan-nav';
 import { useEmployeeLookup } from '@/lib/employee-lookup';
 import { FormErrorBanner } from '@/components/employee-loan/FormErrorBanner';
@@ -111,7 +112,7 @@ export default function LoanApplicationForm({ employees, policies, committees, n
 
     const form = useForm({
         application_number: application?.application_number ?? nextApplicationNumber,
-        application_date: application?.application_date ?? new Date().toISOString().slice(0, 10),
+        application_date: application?.application_date ?? todayYmdDhaka(),
         employee_id: application?.employee_id ?? '',
         loan_policy_id: application?.loan_policy_id ?? (policies[0] ? String(policies[0].id) : ''),
         loan_committee_id: application?.loan_committee_id ?? '',

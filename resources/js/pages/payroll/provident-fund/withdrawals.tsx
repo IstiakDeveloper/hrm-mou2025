@@ -13,6 +13,7 @@ import { formatPfAmount } from '@/lib/pf-format';
 import { staffFundPath } from '@/lib/staff-fund-nav';
 import type { SharedData } from '@/types';
 import { cn } from '@/lib/utils';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type PfEmployee = {
     id: number;
@@ -67,7 +68,7 @@ export default function ProvidentFundWithdrawals({
     const payForm = useForm({
         employee_id: preselectEmployeeId || '',
         amount: '',
-        transaction_date: new Date().toISOString().slice(0, 10),
+        transaction_date: todayYmdDhaka(),
         reference_no: '',
         notes: '',
     });
@@ -117,7 +118,7 @@ export default function ProvidentFundWithdrawals({
             preserveScroll: true,
             onSuccess: () => {
                 payForm.reset();
-                payForm.setData('transaction_date', new Date().toISOString().slice(0, 10));
+                payForm.setData('transaction_date', todayYmdDhaka());
             },
         });
     };
@@ -291,7 +292,7 @@ export default function ProvidentFundWithdrawals({
                                         className="h-8 text-xs px-3 rounded border-zinc-200"
                                         onClick={() => {
                                             payForm.reset();
-                                            payForm.setData('transaction_date', new Date().toISOString().slice(0, 10));
+                                            payForm.setData('transaction_date', todayYmdDhaka());
                                             payForm.clearErrors();
                                         }}
                                     >
@@ -381,7 +382,7 @@ export default function ProvidentFundWithdrawals({
                                                                 payForm.setData({
                                                                     employee_id: String(r.employee_id),
                                                                     amount: '',
-                                                                    transaction_date: new Date().toISOString().slice(0, 10),
+                                                                    transaction_date: todayYmdDhaka(),
                                                                     reference_no: '',
                                                                     notes: '',
                                                                 });

@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { todayYmdDhaka } from '@/lib/display-date';
 import {
     Dialog,
     DialogContent,
@@ -81,7 +82,7 @@ const defaultOpeningForm = () => ({
     employee_id: '',
     employee_amount: '',
     employer_amount: '',
-    transaction_date: new Date().toISOString().slice(0, 10),
+    transaction_date: todayYmdDhaka(),
     reference_no: '',
     notes: '',
 });
@@ -176,7 +177,7 @@ export default function ProvidentFundIndex({
             employee_id: String(row.id),
             employee_amount: String(tx.employee_amount),
             employer_amount: String(tx.employer_amount),
-            transaction_date: tx.transaction_date || new Date().toISOString().slice(0, 10),
+            transaction_date: tx.transaction_date || todayYmdDhaka(),
             reference_no: tx.reference_no || '',
             notes: tx.notes || '',
         });

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BangladeshDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -278,7 +279,7 @@ class Employee extends Model
             return Carbon::parse($this->resignation_date);
         }
 
-        return Carbon::today();
+        return BangladeshDate::now()->startOfDay();
     }
 
     public function getTotalServiceLengthDaysAttribute(): ?int

@@ -112,6 +112,106 @@ class TransferCompletionService
         }
     }
 
+    /**
+     * Delete a transfer and, if already completed, revert the employee back to their previous posting.
+     */
+    public function revertAndDelete(Transfer $transfer): void
+    {
+        $wasCompleted = $transfer->status === 'completed';
+        $transfer->loadMissing(['employee.designation', 'employee.branch', 'employee.user']);
+        $employee = $transfer->employee;
+
+        if ($wasCompleted && $employee) {
+            $effectiveDate = $transfer->effective_date
+                ? Carbon::parse($transfer->effective_date)->toDateString()
+                : ($transfer->created_at?->toDateString() ?? now()->toDateString());
+
+            $hasLaterCompletedTransfer = Transfer::query()
+                ->where('employee_id', $employee->id)
+                ->where('status', 'completed')
+                ->where('id', '!=', $transfer->id)
+                ->where(function ($q) use ($effectiveDate, $transfer) {
+                    $q->whereDate('effective_date', '>', $effectiveDate)
+                        ->orWhere(function ($q2) use ($effectiveDate, $transfer) {
+                            $q2->whereDate('effective_date', '=', $effectiveDate)
+                                ->where('id', '>', $transfer->id);
+                        });
+                })
+                ->exists();
+
+            if (! $hasLaterCompletedTransfer) {
+                $previousTransfer = Transfer::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('status', 'completed')
+                    ->where('id', '!=', $transfer->id)
+                    ->where(function ($q) use ($effectiveDate, $transfer) {
+                        $q->whereDate('effective_date', '<', $effectiveDate)
+                            ->orWhere(function ($q2) use ($effectiveDate, $transfer) {
+                                $q2->whereDate('effective_date', '=', $effectiveDate)
+                                    ->where('id', '<', $transfer->id);
+                            });
+                    })
+                    ->orderByDesc('effective_date')
+                    ->orderByDesc('id')
+                    ->first();
+
+                app(EmployeeAssignmentHistoryService::class)->withoutRecording(function () use ($employee, $transfer, $previousTransfer) {
+                    if ($transfer->from_branch_id) {
+                        $employee->current_branch_id = $transfer->from_branch_id;
+                    }
+
+                    $employee->last_branch_id = $previousTransfer?->from_branch_id;
+
+                    if (
+                        $transfer->to_department_id
+                        && $transfer->from_department_id
+                        && (int) $employee->department_id === (int) $transfer->to_department_id
+                    ) {
+                        $employee->department_id = $transfer->from_department_id;
+                    }
+
+                    if (
+                        $transfer->to_designation_id
+                        && $transfer->from_designation_id
+                        && (int) $employee->designation_id === (int) $transfer->to_designation_id
+                    ) {
+                        $employee->designation_id = $transfer->from_designation_id;
+                    }
+
+                    $employee->save();
+                });
+
+                $this->syncUserBranchFromEmployee($employee);
+
+                if ($transfer->from_branch_id && (int) $transfer->from_branch_id !== (int) $transfer->to_branch_id) {
+                    app(OrganogramHierarchySyncService::class)->handleEmployeeTransfer(
+                        $employee,
+                        (int) $transfer->to_branch_id,
+                        (int) $transfer->from_branch_id
+                    );
+                }
+
+                $freshEmployee = $employee->fresh(['designation', 'branch', 'user']);
+                if ($freshEmployee) {
+                    $misLoanSync = app(MisLoanFieldOfficerSyncService::class);
+                    $misLoanSync->pushTransfer($freshEmployee);
+                    if ($misLoanSync->isSyncableDesignation($freshEmployee->designation?->name)) {
+                        $misLoanSync->pushEmployee($freshEmployee);
+                    }
+                }
+            }
+
+            AdminNotice::query()->where('link', url('/transfers/'.$transfer->id))->delete();
+        }
+
+        TransferHistory::query()->where('transfer_id', $transfer->id)->delete();
+        $transfer->delete();
+
+        if ($wasCompleted && $employee) {
+            app(EmployeeAssignmentHistoryService::class)->rebuildEmployeeHistory($employee);
+        }
+    }
+
     public function activateDueTransfers(?int $actorUserId = null): int
     {
         $activated = 0;

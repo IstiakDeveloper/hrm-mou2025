@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import Layout from '@/layouts/AdminLayout';
+import { currentMonthDhaka, todayYmdDhaka } from '@/lib/display-date';
 import { PageSurface } from '@/components/page-surface';
 import { SectionSubNav, ADMINISTRATION_NAV_ITEMS } from '@/components/sections/section-sub-nav';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -129,33 +130,25 @@ export default function ActivityLogsIndex({ activities, causers, modules, stats,
     };
 
     const setDatePreset = (preset: 'today' | '7days' | '30days' | 'month') => {
-        const now = new Date();
-        const formatDate = (d: Date) => d.toISOString().split('T')[0];
-        let start = new Date();
+        const formattedEnd = todayYmdDhaka();
+        let formattedStart = formattedEnd;
 
-        if (preset === 'today') {
-            start = now;
-        } else if (preset === '7days') {
-            start.setDate(now.getDate() - 7);
+        if (preset === '7days') {
+            formattedStart = todayYmdDhaka(-7);
         } else if (preset === '30days') {
-            start.setDate(now.getDate() - 30);
-        } else {
-            start = new Date(now.getFullYear(), now.getMonth(), 1);
+            formattedStart = todayYmdDhaka(-30);
+        } else if (preset === 'month') {
+            formattedStart = `${currentMonthDhaka()}-01`;
         }
 
-        const formattedStart = formatDate(start);
-        const formattedEnd = formatDate(now);
         setFromDate(formattedStart);
         setToDate(formattedEnd);
         applyFilters({ from_date: formattedStart, to_date: formattedEnd });
     };
 
     const resetFilters = () => {
-        const now = new Date();
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(now.getDate() - 30);
-        const defaultFrom = thirtyDaysAgo.toISOString().split('T')[0];
-        const defaultTo = now.toISOString().split('T')[0];
+        const defaultFrom = todayYmdDhaka(-30);
+        const defaultTo = todayYmdDhaka();
 
         setFromDate(defaultFrom);
         setToDate(defaultTo);

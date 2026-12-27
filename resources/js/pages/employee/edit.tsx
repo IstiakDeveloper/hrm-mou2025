@@ -18,7 +18,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import Layout from '@/layouts/AdminLayout';
 import { csrfJsonPost, csrfJsonPostErrorMessage } from '@/lib/csrf';
-import { parseFormDateValue, SERVER_DATE_FMT, toServerYmdDate } from '@/lib/display-date';
+import { parseFormDateValue, SERVER_DATE_FMT, todayYmdDhaka, toServerYmdDate } from '@/lib/display-date';
 import {
     DEFAULT_EMPLOYEE_BANK_ACCOUNT_TYPE,
     DEFAULT_EMPLOYEE_BANK_BRANCH_NAME,
@@ -725,7 +725,7 @@ function withHydratedEditDocuments(form: EmployeeEditFormData): EmployeeEditForm
 function normalizeEditFormDates(form: EmployeeEditFormData): EmployeeEditFormData {
     const out = { ...form };
     out.date_of_birth = toServerYmdDate(form.date_of_birth);
-    out.joining_date = toServerYmdDate(form.joining_date) || format(new Date(), SERVER_DATE_FMT);
+    out.joining_date = toServerYmdDate(form.joining_date) || todayYmdDhaka();
     out.confirmation_date = toServerYmdDate(form.confirmation_date);
     out.nominees = (form.nominees ?? []).map((n) => ({ ...n, date_of_birth: toServerYmdDate(n.date_of_birth) }));
     out.collateral = { ...(form.collateral ?? {}), collateral_date: toServerYmdDate(form.collateral?.collateral_date) };

@@ -1,5 +1,6 @@
 import { UpdatedByLine } from '@/components/appraisal/WorkflowStepComment';
 import { DocumentSignatureImage } from '@/components/common/DocumentSignatureImage';
+import { toFormDisplayDate } from '@/lib/display-date';
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import { usePage } from '@inertiajs/react';
@@ -93,22 +94,7 @@ const formatDate = (dateStr?: string | null, targetLang: 'bn' | 'en' = 'bn') => 
     const str = String(dateStr).trim();
     if (!str || str === '-') return '';
 
-    let formatted = str;
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
-        formatted = str;
-    } else if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-        const [year, month, day] = str.slice(0, 10).split('-');
-        formatted = `${day}/${month}/${year}`;
-    } else {
-        try {
-            const d = new Date(str);
-            if (!isNaN(d.getTime())) {
-                formatted = format(d, 'dd/MM/yyyy');
-            }
-        } catch {
-            formatted = str;
-        }
-    }
+    const formatted = toFormDisplayDate(str) || str;
 
     return targetLang === 'bn' ? toBn(formatted) : formatted;
 };

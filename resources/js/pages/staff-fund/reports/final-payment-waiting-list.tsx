@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import Layout from '@/layouts/AdminLayout';
+import { todayYmdDhaka } from '@/lib/display-date';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -122,7 +123,7 @@ export default function FinalPaymentWaitingListPage({
     exportUrls,
 }: Props) {
     const [filters, setFilters] = useState({
-        as_of_date: initialFilters.as_of_date || new Date().toISOString().split('T')[0],
+        as_of_date: initialFilters.as_of_date || todayYmdDhaka(),
         date_from: initialFilters.date_from || '',
         date_to: initialFilters.date_to || '',
         payment_status: initialFilters.payment_status || 'waiting_pending',
@@ -159,7 +160,7 @@ export default function FinalPaymentWaitingListPage({
 
     const handleReset = () => {
         const resetDefaults = {
-            as_of_date: new Date().toISOString().split('T')[0],
+            as_of_date: todayYmdDhaka(),
             date_from: '',
             date_to: '',
             payment_status: 'waiting_pending',

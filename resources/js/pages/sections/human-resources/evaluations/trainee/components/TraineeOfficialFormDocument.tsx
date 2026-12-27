@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { AppraisalPrintRoot } from '@/components/appraisal/AppraisalPrintRoot';
 import { UpdatedByLine } from '@/components/appraisal/WorkflowStepComment';
 import { DocumentSignatureImage } from '@/components/common/DocumentSignatureImage';
+import { toFormDisplayDate } from '@/lib/display-date';
 import {
     TRAINEE_FORM_CONFIGS,
     QUALITATIVE_RATING_OPTIONS,
@@ -31,17 +32,8 @@ export default function TraineeOfficialFormDocument({ evaluation, lang = 'bn' }:
 
     const formatDateVal = (dateVal: any) => {
         if (!dateVal) return '-';
-        try {
-            const d = new Date(dateVal);
-            if (isNaN(d.getTime())) return String(dateVal);
-            const day = String(d.getDate()).padStart(2, '0');
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const year = d.getFullYear();
-            const formatted = `${day}/${month}/${year}`;
-            return lang === 'bn' ? formatNum(formatted) : formatted;
-        } catch {
-            return String(dateVal);
-        }
+        const formatted = toFormDisplayDate(dateVal) || String(dateVal);
+        return lang === 'bn' ? formatNum(formatted) : formatted;
     };
 
     const displayRubrics = useMemo(() => {

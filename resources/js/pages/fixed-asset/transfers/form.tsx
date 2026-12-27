@@ -9,6 +9,7 @@ import { ComboSelect } from '@/components/ComboSelect';
 import { branchComboSelectItems } from '@/lib/payroll-branches';
 import { PayrollPage, PayrollPageHeader, PayrollSectionCard } from '@/components/payroll/PayrollPageShell';
 import { ArrowLeft, ArrowRightLeft } from 'lucide-react';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type BranchOpt = { id: number; name: string; is_head_office: boolean };
 type AssetOpt = { id: number; asset_tag: string; name: string; branch_id: number; status: string };
@@ -26,7 +27,7 @@ export default function AssetTransferForm({
     const { data, setData, post, processing, errors } = useForm({
         fixed_asset_id: prefillAsset?.id ?? ('' as const),
         to_branch_id: '' as const,
-        transfer_date: new Date().toISOString().slice(0, 10),
+        transfer_date: todayYmdDhaka(),
         notes: '',
     });
 

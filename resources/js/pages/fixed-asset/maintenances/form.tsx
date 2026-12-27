@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ComboSelect } from '@/components/ComboSelect';
 import { PayrollPage, PayrollPageHeader, PayrollSectionCard } from '@/components/payroll/PayrollPageShell';
 import { ArrowLeft, Wrench } from 'lucide-react';
+import { todayYmdDhaka } from '@/lib/display-date';
 
 type MaintenanceData = {
     id: number;
@@ -42,7 +43,7 @@ export default function AssetMaintenanceForm({
         fixed_asset_id: maintenance?.fixed_asset_id ?? prefillAsset?.id ?? ('' as const),
         maintenance_type: maintenance?.maintenance_type ?? 'preventive',
         status: maintenance?.status ?? 'scheduled',
-        maintenance_date: maintenance?.maintenance_date ?? new Date().toISOString().slice(0, 10),
+        maintenance_date: maintenance?.maintenance_date ?? todayYmdDhaka(),
         completed_date: maintenance?.completed_date ?? '',
         next_due_date: maintenance?.next_due_date ?? '',
         description: maintenance?.description ?? '',

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { AppraisalPrintRoot } from '@/components/appraisal/AppraisalPrintRoot';
 import { UpdatedByLine } from '@/components/appraisal/WorkflowStepComment';
 import { DocumentSignatureImage } from '@/components/common/DocumentSignatureImage';
+import { toFormDisplayDate } from '@/lib/display-date';
 import { format } from 'date-fns';
 import { usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
@@ -17,18 +18,7 @@ interface OfficerAbmFormDocumentProps {
 const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return '-';
     const str = String(dateStr).trim();
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) return str;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-        const [year, month, day] = str.split('-');
-        return `${day}/${month}/${year}`;
-    }
-    try {
-        const d = new Date(str);
-        if (isNaN(d.getTime())) return str;
-        return format(d, 'dd/MM/yyyy');
-    } catch {
-        return str;
-    }
+    return toFormDisplayDate(str) || str;
 };
 
 const toBengaliNumber = (num: number | string | null | undefined) => {

@@ -33,6 +33,7 @@ import {
   FileText,
   Plus,
   Search,
+  Trash2,
   User,
   Users,
   UserX,
@@ -124,6 +125,7 @@ interface TransferIndexProps {
     per_page?: string;
   };
   canApprove: boolean;
+  canEdit?: boolean;
   canViewTransferReport: boolean;
 }
 
@@ -134,6 +136,7 @@ export default function TransferIndex({
   employees,
   filters,
   canApprove,
+  canEdit = true,
   canViewTransferReport,
 }: TransferIndexProps) {
   const [status, setStatus] = useState(filters.status || 'all');
@@ -441,7 +444,7 @@ export default function TransferIndex({
                               <Eye className="h-4 w-4" />
                             </Button>
 
-                            {(transfer.status === 'pending' || transfer.status === 'approved') && (
+                            {canEdit && (transfer.status === 'pending' || transfer.status === 'approved') && (
                               <>
                                 <Button
                                   variant="ghost"
@@ -455,7 +458,7 @@ export default function TransferIndex({
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-8 w-8 text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-700 rounded-lg transition-colors"
+                                  className="h-8 w-8 text-amber-600 bg-amber-50 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-colors"
                                   title="Cancel"
                                   onClick={() => {
                                     if (confirm('Are you sure you want to cancel this transfer request?')) {
@@ -466,6 +469,25 @@ export default function TransferIndex({
                                   <UserX className="h-4 w-4" />
                                 </Button>
                               </>
+                            )}
+
+                            {canEdit && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-700 rounded-lg transition-colors"
+                                title={transfer.status === 'completed' ? 'Delete & Revert Branch' : 'Delete'}
+                                onClick={() => {
+                                  const message = transfer.status === 'completed'
+                                    ? 'This transfer is completed. Deleting it will revert the employee back to their previous branch. Are you sure you want to delete this transfer?'
+                                    : 'Are you sure you want to delete this transfer request?';
+                                  if (confirm(message)) {
+                                    router.delete(route('transfers.destroy', transfer.id), { preserveScroll: true });
+                                  }
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             )}
 
                             {canApprove && transfer.status === 'pending' && (

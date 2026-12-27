@@ -2725,14 +2725,17 @@ class EmployeeController extends Controller
                 $employeeData['email'] = strtolower((string) $employeeData['pin']).'@'.$this->getAutoEmailDomain();
             }
 
-            // Auto probation/confirmation from employee type (months)
+            // Auto probation period from employee type (months).
+            // Do NOT auto-populate confirmation_date for probationary employees;
+            // confirmation_date must only be set when the employee is actually confirmed.
             if (! empty($employeeData['joining_date']) && empty($employeeData['confirmation_date']) && ! empty($employeeData['employee_type_id'])) {
                 $etype = EmployeeType::query()->find($employeeData['employee_type_id']);
                 $months = (int) ($etype?->probation_months ?? 0);
                 if ($months > 0) {
-                    $employeeData['confirmation_date'] = Carbon::parse($employeeData['joining_date'])->addMonthsNoOverflow($months)->toDateString();
+                    $expectedConfirmationDate = Carbon::parse($employeeData['joining_date'])->addMonthsNoOverflow($months);
                     $employeeData['probation_period_days'] = Carbon::parse($employeeData['joining_date'])
-                        ->diffInDays(Carbon::parse($employeeData['confirmation_date']));
+                        ->diffInDays($expectedConfirmationDate);
+                    $employeeData['confirmation_date'] = null;
                 } else {
                     $employeeData['probation_period_days'] = 0;
                     $employeeData['confirmation_date'] = Carbon::parse($employeeData['joining_date'])->toDateString();

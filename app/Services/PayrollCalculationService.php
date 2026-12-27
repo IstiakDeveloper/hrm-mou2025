@@ -571,9 +571,10 @@ class PayrollCalculationService
             $fixedAmount,
             $salaryType,
             'Fixed Salary',
-            $fixedAmount > 0 ? 'Fixed salary only — no grade structure, components, or deductions.' : null,
+            $fixedAmount > 0 ? 'Fixed salary only — no grade structure, components, PF, or tax.' : null,
             $payrollYear,
             $payrollMonth,
+            includeLoans: true,
         );
     }
 
@@ -603,6 +604,7 @@ class PayrollCalculationService
         ?string $warningNote,
         ?int $payrollYear = null,
         ?int $payrollMonth = null,
+        bool $includeLoans = false,
     ): array {
         $warnings = $warningNote ? [$warningNote] : [];
         $sort = 0;
@@ -624,6 +626,29 @@ class PayrollCalculationService
         $incomeTax = 0.0;
         $loanDeductions = [];
         $deduction = 0.0;
+
+        if ($includeLoans) {
+            $loanYear = $payrollYear ?? (int) $processDate->year;
+            $loanMonth = $payrollMonth ?? (int) $processDate->month;
+            $loanDeductions = $this->loanService->deductionsForPayroll(
+                $employee,
+                $loanYear,
+                $loanMonth
+            );
+
+            foreach ($loanDeductions as $loanRow) {
+                $lines[] = [
+                    'salary_head_id' => $loanRow['salary_head_id'],
+                    'head_name' => $loanRow['head_name'],
+                    'type' => 'deduction',
+                    'amount_type' => 'fixed',
+                    'input_value' => $loanRow['amount'],
+                    'computed_amount' => $loanRow['amount'],
+                    'sort_order' => $sort++,
+                ];
+                $deduction += (float) $loanRow['amount'];
+            }
+        }
 
         $isWithheld = $this->isSalaryWithheld($employee->id, $processDate, $salaryType, $payrollYear, $payrollMonth);
 

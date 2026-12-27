@@ -13,6 +13,7 @@ import { ArrowLeft, HandCoins, RefreshCw, Save } from 'lucide-react';
 import { format } from 'date-fns';
 import { formatTakaWhole } from '@/lib/taka-format';
 import { fundInterest, fundMoney } from '@/lib/security-fund';
+import { todayYmdDhaka } from '@/lib/display-date';
 import type { SharedData } from '@/types';
 
 type Employee = EmployeeNameFields & {
@@ -87,7 +88,7 @@ export default function FinalPaymentShow({ finalPayment, settlementDetails, canP
     const loans = breakdown.loans ?? [];
 
     const form = useForm({
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: todayYmdDhaka(),
         notes: '',
     });
 
