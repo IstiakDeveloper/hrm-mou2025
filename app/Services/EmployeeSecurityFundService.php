@@ -261,6 +261,54 @@ class EmployeeSecurityFundService
         });
     }
 
+    /**
+     * Reverse a final_settlement transaction and reopen the Security Fund account
+     * when a final clearance disbursement is reverted.
+     */
+    public function reverseFinalSettlement(Account $account, Transaction $transaction, string $reason, ?int $actor = null): Transaction
+    {
+        return $this->withLockedAccount($account, function (Account $locked) use ($transaction, $reason, $actor) {
+            if ($transaction->account_id !== $locked->id || $transaction->type !== 'final_settlement') {
+                $this->fail('transaction', 'Only a final_settlement transaction can be reversed here.');
+            }
+
+            if ($existing = $locked->transactions()->where('reversal_of_id', $transaction->id)->first()) {
+                if ($locked->status !== 'open' || $locked->closed_on !== null || $locked->interest_cutoff !== null) {
+                    $locked->update([
+                        'status' => 'open',
+                        'closed_on' => null,
+                        'interest_cutoff' => null,
+                    ]);
+                    $this->accountSnapshot($locked, BangladeshDate::todayString());
+                }
+
+                return $existing;
+            }
+
+            $reversal = $this->entry($locked, 'reversal', $transaction->transaction_date->toDateString(), [
+                'principal_credit' => $transaction->principal_debit,
+                'principal_debit' => $transaction->principal_credit,
+                'interest_credit' => $transaction->interest_debit,
+                'interest_debit' => $transaction->interest_credit,
+                'accrual_amount' => Money::decimal(-Money::paisa($transaction->accrual_amount)),
+                'reversal_of_id' => $transaction->id,
+            ], [
+                'idempotency_key' => 'security-reversal-'.$transaction->id,
+                'reference_no' => $transaction->reference_no,
+                'notes' => $reason,
+            ], $actor);
+
+            $locked->update([
+                'status' => 'open',
+                'closed_on' => null,
+                'interest_cutoff' => null,
+            ]);
+            $this->accountSnapshot($locked, BangladeshDate::todayString());
+
+            return $reversal;
+        });
+    }
+
     public function generateReceiptNumber(?string $date = null, string $prefixType = 'REC'): string
     {
         $year = $date ? substr($date, 0, 4) : BangladeshDate::todayString();

@@ -15,6 +15,7 @@ import {
     Shield,
     ShieldAlert,
     ShieldCheck,
+    Terminal,
     UserPlus,
     Users,
     CheckCircle2,
@@ -623,6 +624,9 @@ export default function AdministrationDashboard({
                                     <h3 className="text-xs font-bold text-slate-900">Platform Settings</h3>
                                 </div>
                                 <div className="space-y-2">
+                                    {hasPermission('admin.access') && (
+                                        <NavTile href={`/admin/artisan-commands${section}`} title="Artisan Commands" icon={Terminal} color="emerald" />
+                                    )}
                                     <NavTile href={`/settings/profile${section}`} title="Administrator Profile" icon={Settings} color="emerald" />
                                     <NavTile href="/sections" title="HRM Sections Switcher" icon={ShieldCheck} color="emerald" />
                                 </div>

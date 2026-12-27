@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ActiveSessionController;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AdminNoticeController;
+use App\Http\Controllers\Admin\ArtisanCommandController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Attendance\AttendanceController;
@@ -259,5 +260,6 @@ use Inertia\Inertia;
         Route::delete('notices/{notice}', [AdminNoticeController::class, 'destroy'])->name('notices.destroy');
 
         Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+        Route::get('artisan-commands', [ArtisanCommandController::class, 'index'])->name('artisan-commands.index');
     });
 

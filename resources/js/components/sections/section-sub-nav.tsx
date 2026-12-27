@@ -12,6 +12,7 @@ import {
     Megaphone,
     MonitorSmartphone,
     Shield,
+    Terminal,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -123,6 +124,11 @@ export const ADMINISTRATION_NAV_ITEMS: SubNavItem[] = [
         title: 'Notices',
         href: '/admin/notices?section=administration',
         icon: Megaphone,
+    },
+    {
+        title: 'Artisan Commands',
+        href: '/admin/artisan-commands?section=administration',
+        icon: Terminal,
     },
 ];
 

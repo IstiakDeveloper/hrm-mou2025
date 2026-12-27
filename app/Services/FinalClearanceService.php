@@ -536,6 +536,95 @@ class FinalClearanceService
         });
     }
 
+    /**
+     * Revert a disbursed final clearance back to pending_disbursement while keeping ED approval intact.
+     */
+    public function revertDisbursement(
+        FinalClearance $clearance,
+        ?int $actorUserId = null,
+        ?string $reason = null,
+    ): FinalClearance {
+        return DB::transaction(function () use ($clearance, $actorUserId, $reason) {
+            $employee = Employee::query()->whereKey($clearance->employee_id)->lockForUpdate()->firstOrFail();
+            $clearance = FinalClearance::query()->whereKey($clearance->id)->lockForUpdate()->firstOrFail();
+
+            if ($clearance->status === FinalClearance::STATUS_PENDING_DISBURSEMENT) {
+                return $clearance;
+            }
+
+            if ($clearance->status !== FinalClearance::STATUS_APPROVED) {
+                throw ValidationException::withMessages([
+                    'status' => 'Only a disbursed (approved) final clearance can be reverted to pending disbursement.',
+                ]);
+            }
+
+            if ($clearance->separation_final_payment_id) {
+                $payment = SeparationFinalPayment::query()
+                    ->whereKey($clearance->separation_final_payment_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($payment) {
+                    if ($payment->settlementsApplied()) {
+                        $refs = $payment->settlement_refs ?? [];
+                        if ($refs === [] && is_array($payment->breakdown['settlement_refs'] ?? null)) {
+                            $refs = $payment->breakdown['settlement_refs'];
+                        }
+
+                        $sfTxId = isset($refs['security_fund_transaction_id']) ? (int) $refs['security_fund_transaction_id'] : null;
+                        if ($sfTxId) {
+                            $sfTx = \App\Models\EmployeeSecurityFundTransaction::query()->find($sfTxId);
+                            if ($sfTx) {
+                                $sfAccount = \App\Models\EmployeeSecurityFundAccount::query()->findOrFail($sfTx->account_id);
+                                $this->securityFund->reverseFinalSettlement(
+                                    $sfAccount,
+                                    $sfTx,
+                                    $reason ?: 'Final clearance #'.$clearance->id.' disbursement reverted',
+                                    $actorUserId,
+                                );
+                            }
+
+                            unset($refs['security_fund_transaction_id'], $refs['security_fund_account_id']);
+                            $breakdown = $payment->breakdown ?? [];
+                            if (isset($breakdown['settlement_refs']) && is_array($breakdown['settlement_refs'])) {
+                                unset($breakdown['settlement_refs']['security_fund_transaction_id'], $breakdown['settlement_refs']['security_fund_account_id']);
+                            }
+                            $payment->settlement_refs = $refs;
+                            $payment->breakdown = $breakdown;
+                            $payment->save();
+                        }
+
+                        $this->settlements->undoSettlements($payment, $actorUserId);
+                    }
+
+                    $payment->loadMissing('separation');
+                    if ($payment->separation) {
+                        $payment->separation->final_payment_date = null;
+                        $payment->separation->save();
+                    }
+
+                    $employee->final_payment_date = null;
+                    $employee->final_payment_amount = null;
+                    $employee->save();
+
+                    $payment->delete();
+                }
+            }
+
+            $clearance->status = FinalClearance::STATUS_PENDING_DISBURSEMENT;
+            $clearance->separation_final_payment_id = null;
+            $clearance->disbursement_date = null;
+            $clearance->save();
+
+            FinalClearanceSignature::query()
+                ->where('final_clearance_id', $clearance->id)
+                ->where('stage', 'disbursement')
+                ->delete();
+
+            return $clearance->fresh();
+        });
+    }
+
     public function stageLabel(string $status): string
     {
         return match ($status) {

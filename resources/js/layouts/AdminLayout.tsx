@@ -33,6 +33,7 @@ import {
     Settings,
     ShieldCheck,
     SlidersHorizontal,
+    Terminal,
     User,
     Users,
     Wallet,
@@ -915,6 +916,14 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 path: withSectionParam('/admin/activity-logs', 'administration'),
                 hasSubmenu: false,
                 anyPermissions: ['admin.access', 'users.view'],
+            },
+            {
+                title: 'Artisan Commands',
+                menuKey: 'admin-artisan-commands',
+                icon: <Terminal className="h-5 w-5" />,
+                path: withSectionParam('/admin/artisan-commands', 'administration'),
+                hasSubmenu: false,
+                permission: 'admin.access',
             },
             {
                 title: 'Settings',

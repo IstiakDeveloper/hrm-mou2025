@@ -93,6 +93,7 @@ beforeEach(function () {
             $table->decimal($column, 15, 2)->default(0);
         }
         $table->date('dropout_date')->nullable();
+        $table->date('disbursement_date')->nullable();
         $table->timestamps();
     });
     Schema::create('final_clearance_signatures', function ($table) {
@@ -963,4 +964,61 @@ test('bulk PDF download includes every account and uses compact A4 portrait page
     test()->withHeader('X-Inertia', 'true')->get('/security-fund/interest?cutoff_date=2027-06-30')->assertOk()
         ->assertJsonCount(65, 'props.rows')->assertJsonPath('props.summary.principal', '1300000.00')
         ->assertJsonPath('props.summary.unposted_interest', '78000.00');
+});
+
+test('final-clearance:revert-disbursement reverts disbursed clearance to pending_disbursement and allows re-disbursement', function () {
+    $employee = securityEmployee();
+    $account = securityAccount($employee);
+    $employee->update(['pin' => 'EMP-9001', 'status' => 'inactive', 'dropout_date' => '2026-06-30']);
+    $separation = Separation::create(['employee_id' => $employee->id, 'separation_date' => '2026-06-30', 'status' => 'completed']);
+    $clearance = FinalClearance::create([
+        'employee_id' => $employee->id,
+        'status' => FinalClearance::STATUS_ED,
+        'staff_security' => '20000',
+        'staff_security_interest' => '0',
+        'dropout_date' => '2026-06-30',
+        'unpaid_salary' => '5000',
+        'other_payable' => '300',
+        'advance_received' => '100',
+    ]);
+    $service = app(\App\Services\FinalClearanceService::class);
+    $service->recomputeTotals($clearance);
+    $clearance->save();
+
+    $user = new \App\Models\User;
+    $user->forceFill(['id' => 1]);
+
+    $approved = $service->approve($clearance, $user, 'ED approved');
+    expect($approved->status)->toBe(FinalClearance::STATUS_PENDING_DISBURSEMENT);
+
+    $disbursed = $service->disburse($approved, $user, \Carbon\Carbon::parse('2026-07-05'), 'Paid by accounts');
+    expect($disbursed->status)->toBe(FinalClearance::STATUS_APPROVED)
+        ->and($disbursed->separation_final_payment_id)->not->toBeNull()
+        ->and($account->fresh()->status)->toBe('closed');
+
+    // Dry-run does not modify
+    test()->artisan('final-clearance:revert-disbursement', ['pin' => $employee->pin])
+        ->assertSuccessful();
+    expect($disbursed->fresh()->status)->toBe(FinalClearance::STATUS_APPROVED);
+
+    // --apply reverts back to pending_disbursement while keeping ED approval
+    test()->artisan('final-clearance:revert-disbursement', ['pin' => $employee->pin, '--apply' => true])
+        ->assertSuccessful();
+
+    $reverted = $disbursed->fresh();
+    expect($reverted->status)->toBe(FinalClearance::STATUS_PENDING_DISBURSEMENT)
+        ->and($reverted->separation_final_payment_id)->toBeNull()
+        ->and($reverted->disbursement_date)->toBeNull()
+        ->and(SeparationFinalPayment::count())->toBe(0)
+        ->and($separation->fresh()->final_payment_date)->toBeNull()
+        ->and($employee->fresh()->final_payment_date)->toBeNull()
+        ->and($account->fresh()->status)->toBe('open')
+        ->and($reverted->signatures()->where('stage', 'ed')->where('action', 'approved')->exists())->toBeTrue()
+        ->and($reverted->signatures()->where('stage', 'disbursement')->exists())->toBeFalse();
+
+    // Can disburse again cleanly
+    $reDisbursed = $service->disburse($reverted, $user, \Carbon\Carbon::parse('2026-07-06'), 'Re-disbursed');
+    expect($reDisbursed->status)->toBe(FinalClearance::STATUS_APPROVED)
+        ->and($reDisbursed->separation_final_payment_id)->not->toBeNull()
+        ->and($account->fresh()->status)->toBe('closed');
 });
