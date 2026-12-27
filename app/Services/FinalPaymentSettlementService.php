@@ -593,6 +593,88 @@ class FinalPaymentSettlementService
         $finalPayment->save();
     }
 
+    /**
+     * Reverse all settlements including Security Fund final_settlement, then clear settlement refs.
+     */
+    public function undoSettlementsWithSecurityFund(
+        SeparationFinalPayment $finalPayment,
+        ?int $actorUserId = null,
+        ?string $reason = null,
+    ): void {
+        if (! $finalPayment->settlementsApplied()) {
+            return;
+        }
+
+        $refs = $finalPayment->settlement_refs ?? [];
+        if ($refs === [] && is_array($finalPayment->breakdown['settlement_refs'] ?? null)) {
+            $refs = $finalPayment->breakdown['settlement_refs'];
+        }
+
+        $sfTxId = isset($refs['security_fund_transaction_id']) ? (int) $refs['security_fund_transaction_id'] : null;
+        if ($sfTxId) {
+            $sfTx = \App\Models\EmployeeSecurityFundTransaction::query()->find($sfTxId);
+            if ($sfTx) {
+                $sfAccount = EmployeeSecurityFundAccount::query()->findOrFail($sfTx->account_id);
+                $this->securityFundService->reverseFinalSettlement(
+                    $sfAccount,
+                    $sfTx,
+                    $reason ?: 'Final payment #'.$finalPayment->id.' reverted to pending',
+                    $actorUserId,
+                );
+            }
+
+            unset($refs['security_fund_transaction_id'], $refs['security_fund_account_id']);
+            $breakdown = $finalPayment->breakdown ?? [];
+            if (isset($breakdown['settlement_refs']) && is_array($breakdown['settlement_refs'])) {
+                unset($breakdown['settlement_refs']['security_fund_transaction_id'], $breakdown['settlement_refs']['security_fund_account_id']);
+            }
+            $finalPayment->settlement_refs = $refs;
+            $finalPayment->breakdown = $breakdown;
+            $finalPayment->save();
+        }
+
+        $this->undoSettlements($finalPayment, $actorUserId);
+    }
+
+    /**
+     * Revert a paid standalone SeparationFinalPayment back to pending (disburse pending).
+     */
+    public function revertToPending(
+        SeparationFinalPayment $finalPayment,
+        ?int $actorUserId = null,
+        ?string $reason = null,
+    ): SeparationFinalPayment {
+        return DB::transaction(function () use ($finalPayment, $actorUserId, $reason) {
+            $employee = Employee::query()->whereKey($finalPayment->employee_id)->lockForUpdate()->firstOrFail();
+            $finalPayment = SeparationFinalPayment::query()->whereKey($finalPayment->id)->lockForUpdate()->firstOrFail();
+
+            if ($finalPayment->isPending()) {
+                return $finalPayment->fresh(['separation.employee', 'payer']);
+            }
+
+            $this->undoSettlementsWithSecurityFund($finalPayment, $actorUserId, $reason);
+
+            $finalPayment->loadMissing('separation');
+            if ($finalPayment->separation) {
+                $finalPayment->separation->final_payment_date = null;
+                $finalPayment->separation->save();
+            }
+
+            $employee->final_payment_date = null;
+            $employee->final_payment_amount = null;
+            $employee->save();
+
+            $finalPayment->status = SeparationFinalPayment::STATUS_PENDING;
+            $finalPayment->payment_date = null;
+            $finalPayment->paid_by = null;
+            $finalPayment->save();
+
+            $this->refreshSnapshot($finalPayment, $employee);
+
+            return $finalPayment->fresh(['separation.employee', 'payer']);
+        });
+    }
+
     public function backfillMissingRecords(?int $actorUserId = null): int
     {
         $created = 0;

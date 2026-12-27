@@ -203,7 +203,13 @@ class EmployeeSecurityFundService
         return $this->withLockedAccount($account, function (Account $locked) use ($payment, $actor) {
             $key = 'security-final-payment-'.$payment->id;
             if ($existing = $locked->transactions()->where('idempotency_key', $key)->first()) {
-                return $existing;
+                $isReversed = $locked->transactions()->where('reversal_of_id', $existing->id)->exists();
+                if (! $isReversed) {
+                    return $existing;
+                }
+
+                $attempt = $locked->transactions()->where('idempotency_key', 'like', $key.'%')->count();
+                $key .= '-r'.$attempt;
             }
             $this->assertOpen($locked);
             $cutoff = $payment->breakdown['security_fund']['eligibility_as_of']

@@ -1022,3 +1022,43 @@ test('final-clearance:revert-disbursement reverts disbursed clearance to pending
         ->and($reDisbursed->separation_final_payment_id)->not->toBeNull()
         ->and($account->fresh()->status)->toBe('closed');
 });
+
+test('final-clearance:revert-disbursement reverts standalone paid final payment (manual clearance) back to pending', function () {
+    $employee = securityEmployee();
+    $account = securityAccount($employee);
+    $employee->update(['pin' => 'EMP-9002', 'status' => 'inactive', 'dropout_date' => '2026-06-30']);
+    $separation = Separation::create(['employee_id' => $employee->id, 'separation_date' => '2026-06-30', 'status' => 'completed']);
+
+    $settlements = app(\App\Services\FinalPaymentSettlementService::class);
+    $payment = $settlements->generateForEmployee($employee, 1);
+    $paid = $settlements->markPaid($payment, \Carbon\Carbon::parse('2026-07-05'), 'Manual clearance payment', 1);
+
+    expect($paid->status)->toBe(SeparationFinalPayment::STATUS_PAID)
+        ->and($account->fresh()->status)->toBe('closed')
+        ->and($employee->fresh()->final_payment_date)->not->toBeNull();
+
+    // Dry-run does not modify
+    test()->artisan('final-clearance:revert-disbursement', ['pin' => $employee->pin])
+        ->assertSuccessful();
+    expect($paid->fresh()->status)->toBe(SeparationFinalPayment::STATUS_PAID);
+
+    // --apply reverts standalone payment back to pending
+    test()->artisan('final-clearance:revert-disbursement', ['pin' => $employee->pin, '--apply' => true])
+        ->assertSuccessful();
+
+    $reverted = $paid->fresh();
+    expect($reverted->status)->toBe(SeparationFinalPayment::STATUS_PENDING)
+        ->and($reverted->payment_date)->toBeNull()
+        ->and($reverted->paid_by)->toBeNull()
+        ->and($reverted->settlement_applied_at)->toBeNull()
+        ->and($reverted->settlement_refs)->toBeNull()
+        ->and($separation->fresh()->final_payment_date)->toBeNull()
+        ->and($employee->fresh()->final_payment_date)->toBeNull()
+        ->and($employee->fresh()->final_payment_amount)->toBeNull()
+        ->and($account->fresh()->status)->toBe('open');
+
+    // Can markPaid again cleanly
+    $rePaid = $settlements->markPaid($reverted, \Carbon\Carbon::parse('2026-07-06'), 'Re-paid', 1);
+    expect($rePaid->status)->toBe(SeparationFinalPayment::STATUS_PAID)
+        ->and($account->fresh()->status)->toBe('closed');
+});

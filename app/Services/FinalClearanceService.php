@@ -565,37 +565,11 @@ class FinalClearanceService
                     ->first();
 
                 if ($payment) {
-                    if ($payment->settlementsApplied()) {
-                        $refs = $payment->settlement_refs ?? [];
-                        if ($refs === [] && is_array($payment->breakdown['settlement_refs'] ?? null)) {
-                            $refs = $payment->breakdown['settlement_refs'];
-                        }
-
-                        $sfTxId = isset($refs['security_fund_transaction_id']) ? (int) $refs['security_fund_transaction_id'] : null;
-                        if ($sfTxId) {
-                            $sfTx = \App\Models\EmployeeSecurityFundTransaction::query()->find($sfTxId);
-                            if ($sfTx) {
-                                $sfAccount = \App\Models\EmployeeSecurityFundAccount::query()->findOrFail($sfTx->account_id);
-                                $this->securityFund->reverseFinalSettlement(
-                                    $sfAccount,
-                                    $sfTx,
-                                    $reason ?: 'Final clearance #'.$clearance->id.' disbursement reverted',
-                                    $actorUserId,
-                                );
-                            }
-
-                            unset($refs['security_fund_transaction_id'], $refs['security_fund_account_id']);
-                            $breakdown = $payment->breakdown ?? [];
-                            if (isset($breakdown['settlement_refs']) && is_array($breakdown['settlement_refs'])) {
-                                unset($breakdown['settlement_refs']['security_fund_transaction_id'], $breakdown['settlement_refs']['security_fund_account_id']);
-                            }
-                            $payment->settlement_refs = $refs;
-                            $payment->breakdown = $breakdown;
-                            $payment->save();
-                        }
-
-                        $this->settlements->undoSettlements($payment, $actorUserId);
-                    }
+                    $this->settlements->undoSettlementsWithSecurityFund(
+                        $payment,
+                        $actorUserId,
+                        $reason ?: 'Final clearance #'.$clearance->id.' disbursement reverted',
+                    );
 
                     $payment->loadMissing('separation');
                     if ($payment->separation) {
