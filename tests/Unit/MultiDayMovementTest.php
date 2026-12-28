@@ -10,7 +10,6 @@ use App\Models\Movement;
 use App\Models\MovementPenalty;
 use App\Services\MovementPenaltySyncService;
 use App\Services\MovementAttendancePolicy;
-use App\Services\Mobile\MobileMovementService;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
@@ -391,24 +390,6 @@ test('a repeated device punch survives cancellation and report eligibility follo
     $row = Attendance::sole();
     expect($row->check_in->format('H:i'))->toBe('11:00')->and($row->check_out->format('H:i'))->toBe('17:30')
         ->and($row->movement_id)->toBeNull()->and(Movement::coveringAttendanceDate('2026-10-12')->exists())->toBeFalse();
-})->with([true, false]);
-
-test('mobile movement start and close apply the employee setting', function (bool $enabled) {
-    Carbon::setTestNow('2026-10-12 10:00');
-    Employee::whereKey($this->employee)->update(['movement_attendance_override' => $enabled]);
-    $user = (new User)->forceFill(['employee_id' => $this->employee->id])->setRelation('employee', $this->employee);
-    $mobile = app(MobileMovementService::class);
-    $created = $mobile->create($user, Request::create('/', 'POST', [
-        'from_datetime' => '2026-10-12 10:00', 'to_datetime' => '2026-10-12 17:00',
-        'movement_type' => 'official', 'purpose' => 'Visit', 'destination' => 'Office',
-    ]));
-    $movement = Movement::findOrFail($created['movement']['id']);
-    Carbon::setTestNow('2026-10-12 16:00');
-    $mobile->complete($user, $movement, Request::create('/', 'POST', ['work_result' => 'Visit completed']));
-    expect($movement->fresh()->status)->toBe('completed')->and(Attendance::count())->toBe((int) $enabled);
-    if ($enabled) {
-        expect(Attendance::sole()->check_out->format('H:i'))->toBe('16:00');
-    }
 })->with([true, false]);
 
 test('multi-day movement covers full range and single-day only covers single date', function () {

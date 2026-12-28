@@ -246,3 +246,22 @@ it('keeps web session state between requests of one token', function () {
     $this->withToken($token)->getJson('/api/v1/app/departments?per_page=100')->assertOk();
     $this->withToken($token)->getJson('/api/v1/app/departments')->assertOk();
 });
+
+it('applies the employee attendance setting when a movement starts and closes in the app', function (bool $enabled) {
+    $this->travelTo(now()->startOfWeek()->addWeek()->setTime(10, 0));
+    $user = demo('staff');
+    Employee::query()->whereKey($user->employee_id)->update(['movement_attendance_override' => $enabled]);
+
+    $id = $this->postJson('/api/v1/movements', [
+        'from_datetime' => now()->format('Y-m-d H:i'), 'to_datetime' => now()->setTime(17, 0)->format('Y-m-d H:i'),
+        'movement_type' => 'official', 'purpose' => 'Visit', 'destination' => 'Office',
+    ])->assertSuccessful()->json('movement.id');
+    $this->travelTo(now()->setTime(16, 0));
+    $this->postJson("/api/v1/movements/{$id}/complete", ['work_result' => 'Visit completed'])->assertOk();
+
+    $attendance = \App\Models\Attendance::query()->where('employee_id', $user->employee_id)->get();
+    expect($attendance)->toHaveCount((int) $enabled);
+    if ($enabled) {
+        expect($attendance->first()->check_out->format('H:i'))->toBe('16:00');
+    }
+})->with([true, false]);
