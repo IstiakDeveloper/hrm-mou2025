@@ -10,6 +10,7 @@ use App\Models\RegionalOffice;
 use App\Models\Zone;
 use App\Services\BranchAccountService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 
@@ -115,9 +116,20 @@ class BranchController extends Controller
             'geofence_longitude' => 'nullable|numeric|between:-180,180',
             'geofence_radius_meters' => 'nullable|integer|min:1|max:5000',
             'geofence_max_accuracy_meters' => 'nullable|integer|min:1|max:500',
+            'login_pin' => 'nullable|string|min:4|max:12|regex:/^[0-9]+$/',
         ]);
 
-        Branch::create($validated);
+        $validated['login_pin'] = Hash::make(
+            $request->filled('login_pin')
+                ? (string) $request->input('login_pin')
+                : trim((string) $validated['branch_code'])
+        );
+
+        DB::transaction(function () use ($validated) {
+            $branch = Branch::create($validated);
+            $branch->refresh();
+            $this->branchAccounts->ensureForBranch($branch);
+        });
 
         app(\App\Services\MisLoanOrganizationSyncService::class)->pushOrganization('branch_created');
 

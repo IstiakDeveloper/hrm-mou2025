@@ -15,6 +15,12 @@ class BranchAccountService
 
     public function ensureForBranch(Branch $branch): User
     {
+        if (! $branch->hasLoginPin() && filled($branch->branch_code)) {
+            $branch->forceFill([
+                'login_pin' => Hash::make(trim((string) $branch->branch_code)),
+            ])->saveQuietly();
+        }
+
         $role = $this->resolveBranchAccountRole();
         $username = $this->buildUsername($branch);
         $email = $this->buildEmail($branch);
