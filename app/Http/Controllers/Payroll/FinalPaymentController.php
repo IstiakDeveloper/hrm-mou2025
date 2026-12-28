@@ -189,6 +189,12 @@ class FinalPaymentController extends Controller
 
     public function show(SeparationFinalPayment $final_payment)
     {
+        if ($final_payment->isPending()) {
+            $this->settlementService->refreshSnapshot($final_payment);
+            $final_payment->refresh();
+        }
+
+        // Loaded after refresh(), which drops nested relations.
         $final_payment->load([
             'employee.department',
             'employee.designation',
@@ -197,11 +203,6 @@ class FinalPaymentController extends Controller
             'payer:id,name',
             'creator:id,name',
         ]);
-
-        if ($final_payment->isPending()) {
-            $this->settlementService->refreshSnapshot($final_payment);
-            $final_payment->refresh();
-        }
 
         $settlementDetails = $this->buildSettlementDetails($final_payment);
         /** @var User|null $user */

@@ -118,7 +118,7 @@ class MousumiApiClient {
       data: {
         'login': login,
         'password': password,
-        if (deviceName != null) 'device_name': deviceName,
+        'device_name': ?deviceName,
       },
     );
     return LoginResult.fromJson(response.data!);
@@ -134,7 +134,7 @@ class MousumiApiClient {
       data: {
         'branch_id': branchId,
         'pin': pin,
-        if (deviceName != null) 'device_name': deviceName,
+        'device_name': ?deviceName,
       },
     );
     return LoginResult.fromJson(response.data!);
@@ -188,8 +188,8 @@ class MousumiApiClient {
     final response = await _dio.get<Map<String, dynamic>>(
       'attendance/self/history',
       queryParameters: {
-        if (from != null) 'from': from,
-        if (to != null) 'to': to,
+        'from': ?from,
+        'to': ?to,
       },
     );
     final data = response.data?['data'] as List? ?? const [];
@@ -213,7 +213,7 @@ class MousumiApiClient {
         'lng': lng,
         'accuracy': accuracy,
         'device_fingerprint': deviceFingerprint,
-        if (samples != null) 'samples': samples,
+        'samples': ?samples,
       },
     );
     return PunchResult.fromJson(response.data!);
@@ -233,7 +233,7 @@ class MousumiApiClient {
         'lng': lng,
         'accuracy': accuracy,
         'device_fingerprint': deviceFingerprint,
-        if (samples != null) 'samples': samples,
+        'samples': ?samples,
       },
     );
     return PunchResult.fromJson(response.data!);
@@ -261,7 +261,7 @@ class MousumiApiClient {
     final response = await _dio.get<Map<String, dynamic>>(
       'leave/applications/mine',
       queryParameters: {
-        if (status != null) 'status': status,
+        'status': ?status,
       },
     );
     final data = response.data?['data'] as List? ?? const [];
@@ -313,7 +313,7 @@ class MousumiApiClient {
     final response = await _dio.post<Map<String, dynamic>>(
       'leave/applications/$id/approve',
       data: {
-        if (comments != null) 'comments': comments,
+        'comments': ?comments,
       },
     );
     return LeaveApplicationItem.fromJson(
@@ -377,7 +377,7 @@ class MousumiApiClient {
   Future<List<Map<String, dynamic>>> movementsMine({String? status}) async {
     final response = await _dio.get<Map<String, dynamic>>(
       'movements/mine',
-      queryParameters: {if (status != null) 'status': status},
+      queryParameters: {'status': ?status},
     );
     return (response.data?['data'] as List? ?? const [])
         .whereType<Map>()

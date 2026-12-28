@@ -48,6 +48,11 @@ class ApiException implements Exception {
       );
     }
 
+    // Some middleware answers with Laravel's plain {"message": ...} body.
+    if (body is Map && body['message'] is String && status != null && status < 500) {
+      return ApiException(code: 'http_error', message: body['message'] as String, statusCode: status);
+    }
+
     return ApiException(
       code: 'http_error',
       message: status != null && status >= 500 ? 'সার্ভারে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।' : 'কাজটি সম্পন্ন হয়নি${status != null ? ' ($status)' : ''}।',

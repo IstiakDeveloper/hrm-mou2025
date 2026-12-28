@@ -7,6 +7,7 @@ class BootstrapData {
     required this.blockedSections,
     required this.sections,
     required this.movementFineLocked,
+    this.absentResolutionPenaltyId,
     this.employee,
     this.features = const {},
     this.homeMode = 'employee',
@@ -25,6 +26,9 @@ class BootstrapData {
   final List<String> blockedSections;
   final List<BootstrapSection> sections;
   final bool movementFineLocked;
+
+  /// Set while an approved absent fine still needs the employee to explain the day.
+  final int? absentResolutionPenaltyId;
   final Map<String, dynamic> features;
   final String homeMode;
   final int pendingLeaveReviews;
@@ -38,6 +42,7 @@ class BootstrapData {
     final fine = locks['movement_fine'] is Map
         ? Map<String, dynamic>.from(locks['movement_fine'] as Map)
         : const {};
+    final absent = locks['absent_resolution'] is Map ? locks['absent_resolution'] as Map : const {};
     final home = json['home'] is Map ? Map<String, dynamic>.from(json['home'] as Map) : const {};
     final maintenance =
         json['maintenance'] is Map ? Map<String, dynamic>.from(json['maintenance'] as Map) : const {};
@@ -60,6 +65,7 @@ class BootstrapData {
           .map((e) => BootstrapSection.fromJson(Map<String, dynamic>.from(e)))
           .toList(growable: false),
       movementFineLocked: fine['locked'] == true,
+      absentResolutionPenaltyId: absent['locked'] == true ? (absent['penalty_id'] as num?)?.toInt() : null,
       features: json['features'] is Map
           ? Map<String, dynamic>.from(json['features'] as Map)
           : const {},
@@ -86,6 +92,7 @@ class BootstrapUser {
     required this.activeStatus,
     required this.isBranchAccount,
     required this.roleNames,
+    this.isSuperAdmin = false,
     this.username,
     this.email,
     this.employeeId,
@@ -101,6 +108,7 @@ class BootstrapUser {
   final int? employeeId;
   final int? branchId;
   final bool isBranchAccount;
+  final bool isSuperAdmin;
   final List<String> roleNames;
 
   factory BootstrapUser.fromJson(Map<String, dynamic> json) {
@@ -114,6 +122,7 @@ class BootstrapUser {
       employeeId: json['employee_id'] is num ? (json['employee_id'] as num).toInt() : null,
       branchId: json['branch_id'] is num ? (json['branch_id'] as num).toInt() : null,
       isBranchAccount: json['is_branch_account'] == true || json['account_type'] == 'branch',
+      isSuperAdmin: json['is_super_admin'] == true,
       roleNames: (json['role_names'] as List? ?? const []).map((e) => e.toString()).toList(),
     );
   }

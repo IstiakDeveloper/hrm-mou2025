@@ -48,6 +48,8 @@ String money(Object? value) {
 }
 
 DateTime? parseDate(Object? value) {
+  final local = RegExp(r'^(\d{2})[-/](\d{2})[-/](\d{4})$').firstMatch('${value ?? ''}');
+  if (local != null) return DateTime(int.parse(local.group(3)!), int.parse(local.group(2)!), int.parse(local.group(1)!));
   final parsed = DateTime.tryParse('${value ?? ''}');
   if (parsed == null) return null;
   // The server sends UTC instants for +06:00 dates; Bangladesh has no daylight saving.
@@ -104,6 +106,12 @@ const _statuses = {
   'holiday': 'ছুটির দিন', 'weekend': 'সাপ্তাহিক ছুটি', 'closed': 'বন্ধ', 'official': 'দাপ্তরিক', 'personal': 'ব্যক্তিগত', 'in': 'গ্রহণ', 'out': 'বিতরণ',
   'branch_manager': 'শাখা ব্যবস্থাপক', 'regional_manager': 'আঞ্চলিক ব্যবস্থাপক', 'zonal_manager': 'জোনাল ব্যবস্থাপক', 'department_head': 'বিভাগীয় প্রধান',
   'hr': 'এইচআর', 'accounts': 'হিসাব বিভাগ', 'ed': 'নির্বাহী পরিচালক', 'terminated': 'অব্যাহতি', 'resigned': 'পদত্যাগ', 'assigned': 'বরাদ্দ', 'available': 'মজুদ',
+  'disposed': 'নিষ্পত্তি হয়েছে', 'under_maintenance': 'মেরামতে', 'in_transit': 'স্থানান্তর চলছে', 'not_in_use': 'অব্যবহৃত', 'scheduled': 'নির্ধারিত',
+  'in_progress': 'চলমান', 'preventive': 'নিয়মিত রক্ষণাবেক্ষণ', 'corrective': 'মেরামত', 'inspection': 'পরিদর্শন', 'sale': 'বিক্রি', 'scrap': 'বাতিল মাল',
+  'donate': 'দান', 'write_off': 'হিসাব থেকে বাদ', 'other': 'অন্যান্য', 'straight_line': 'সরলরৈখিক', 'declining_balance': 'ক্রমহ্রাসমান', 'none': 'নেই',
+  'auto': 'স্বয়ংক্রিয়', 'manual': 'হাতে লেখা', 'new': 'নতুন', 'old': 'পুরোনো', 'branch': 'শাখা', 'project': 'প্রকল্প', 'custodian': 'জিম্মাদার',
+  'created': 'তৈরি', 'updated': 'হালনাগাদ', 'deleted': 'মোছা', 'earning': 'আয়', 'deduction': 'কর্তন', 'fixed': 'নির্দিষ্ট', 'percentage': 'শতকরা',
+  'payroll': 'বেতন থেকে', 'opening_balance': 'প্রারম্ভিক জমা', 'adjustment': 'সমন্বয়', 'withdrawal': 'উত্তোলন', 'interest': 'সুদ', 'deposit': 'জমা', 'refund': 'ফেরত প্রদান',
 };
 
 String statusLabel(Object? status) {

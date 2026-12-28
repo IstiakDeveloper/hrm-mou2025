@@ -91,7 +91,7 @@ class _FormScreenState extends State<FormScreen> {
       final result = await widget.scope.gateway.send(action.method, path, body: body, idempotencyKey: _attemptKey);
       widget.scope.onChanged?.call();
       if (!mounted) return;
-      showMessage(context, result.message ?? 'সংরক্ষণ হয়েছে।');
+      showMessage(context, result.warning ?? result.message ?? 'সংরক্ষণ হয়েছে।', error: result.warning != null);
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -408,7 +408,12 @@ class FieldInput extends StatelessWidget {
                           props: props,
                           errors: errors,
                           errorKey: '${field.name}.$index.${column.name}',
-                          onChanged: (value) => onChanged([...rows]..[index] = {...row, column.name: value}),
+                          onChanged: (value) => onChanged([...rows]..[index] = {
+                            ...row,
+                            column.name: value,
+                            for (final other in field.columns)
+                              if (other.dependsOn == column.name && other.optionParent != null) other.name: null,
+                          }),
                         ),
                       ),
                 ],

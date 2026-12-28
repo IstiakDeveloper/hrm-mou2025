@@ -1,4 +1,4 @@
-library app_core;
+library;
 
 export 'src/app_environment.dart';
 export 'src/service_locator.dart';

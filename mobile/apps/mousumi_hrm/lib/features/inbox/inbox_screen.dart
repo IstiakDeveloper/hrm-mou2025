@@ -1,124 +1,113 @@
-import 'package:api_client/api_client.dart';
 import 'package:app_core/app_core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:resource_kit/resource_kit.dart';
 
-class InboxScreen extends StatefulWidget {
+class InboxScreen extends StatelessWidget {
   const InboxScreen({super.key});
 
   @override
-  State<InboxScreen> createState() => _InboxScreenState();
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('নোটিশ ও বার্তা'), bottom: const TabBar(tabs: [Tab(text: 'নোটিশ'), Tab(text: 'বার্তা')])),
+          body: TabBarView(children: [
+            _Messages(load: ServiceLocator.api.notices, readAll: () => ServiceLocator.api.raw.post<void>('inbox/notices/read-all'), notice: true),
+            _Messages(load: ServiceLocator.api.notifications, readAll: ServiceLocator.api.markAllNotificationsRead),
+          ]),
+        ),
+      );
 }
 
-class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
-  List<Map<String, dynamic>> _notifications = const [];
-  List<Map<String, dynamic>> _notices = const [];
-  bool _loading = true;
-  String? _error;
+class _Messages extends StatefulWidget {
+  const _Messages({required this.load, required this.readAll, this.notice = false});
+
+  final Future<List<Record>> Function() load;
+  final Future<void> Function() readAll;
+  final bool notice;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  State<_Messages> createState() => _MessagesState();
+}
+
+class _MessagesState extends State<_Messages> with AutomaticKeepAliveClientMixin {
+  late Future<List<Record>> _rows = widget.load();
 
   @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  bool get wantKeepAlive => true;
+
+  Future<void> _reload() async {
+    final next = widget.load();
+    setState(() => _rows = next);
+    await next.then<void>((_) {}, onError: (_) {});
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _readAll() async {
     try {
-      final notifications = await ServiceLocator.api.notifications();
-      final notices = await ServiceLocator.api.notices();
-      if (!mounted) return;
-      setState(() {
-        _notifications = notifications;
-        _notices = notices;
-      });
+      await widget.readAll();
+      await _reload();
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = mapDioError(error).message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) showMessage(context, errorText(error), error: true);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Notifications'),
-            Tab(text: 'Notices'),
-          ],
+  void _open(Record row) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${row['title']}', style: Theme.of(context).textTheme.titleLarge),
+              if (row['created_at'] != null) Text(date(row['created_at']), style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              SelectableText('${row['message'] ?? row['body'] ?? ''}', style: Theme.of(context).textTheme.bodyLarge),
+            ]),
+          ),
         ),
-        Expanded(
-          child: _loading
-              ? const SkeletonList()
-              : _error != null
-                  ? AppErrorPanel(message: _error!, onRetry: _load)
-                  : TabBarView(
-                      controller: _tabs,
-                      children: [
-                        _List(rows: _notifications, onRefresh: _load),
-                        _List(rows: _notices, onRefresh: _load),
-                      ],
-                    ),
-        ),
-      ],
-    );
-  }
-}
-
-class _List extends StatelessWidget {
-  const _List({required this.rows, required this.onRefresh});
-
-  final List<Map<String, dynamic>> rows;
-  final Future<void> Function() onRefresh;
+      );
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: rows.isEmpty
-          ? ListView(
-              children: const [
-                SizedBox(height: 80),
-                AppEmptyState(title: 'এখন কিছু নেই', icon: Icons.notifications_none),
-              ],
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: rows.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final row = rows[index];
-                return SoftCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text('${row['title']}', style: Theme.of(context).textTheme.titleMedium)),
-                          if (row['read'] != true) const StatusChip(label: 'Unread', tone: StatusTone.warning),
-                        ],
+    super.build(context);
+    return FutureBuilder(
+      future: _rows,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return AppErrorPanel(message: errorText(snapshot.error!), onRetry: _reload);
+        if (!snapshot.hasData) return const SkeletonList();
+        final rows = snapshot.data!;
+        final unread = rows.any((row) => row['read'] != true);
+        return RefreshIndicator(
+          onRefresh: _reload,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (rows.isEmpty) const AppEmptyState(title: 'এখন কিছু নেই', icon: Icons.notifications_none),
+              if (unread) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _readAll, child: const Text('সব পড়া হয়েছে'))),
+              for (final row in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SoftCard(
+                    onTap: () => _open(row),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(widget.notice ? Icons.campaign_outlined : Icons.notifications_none, color: row['read'] == true ? MousumiColors.textSecondary : MousumiColors.brandPrimary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${row['title']}', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: row['read'] == true ? FontWeight.w500 : FontWeight.w700)),
+                          Text('${row['message'] ?? row['body'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
+                          if (row['created_at'] != null) Text(date(row['created_at']), style: Theme.of(context).textTheme.bodySmall),
+                        ]),
                       ),
-                      const SizedBox(height: 6),
-                      Text('${row['message'] ?? row['body'] ?? ''}', style: Theme.of(context).textTheme.bodyMedium),
-                    ],
+                      if (row['read'] != true) const StatusChip(label: 'নতুন', tone: StatusTone.info),
+                    ]),
                   ),
-                );
-              },
-            ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

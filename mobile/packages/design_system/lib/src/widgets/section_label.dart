@@ -21,7 +21,7 @@ class SectionLabel extends StatelessWidget {
                 ),
           ),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     );
   }

@@ -15,9 +15,12 @@ class GatewayPage {
 
 /// Outcome of a write.
 class GatewayResult {
-  const GatewayResult({this.message, this.location, this.body = const {}});
+  const GatewayResult({this.message, this.warning, this.location, this.body = const {}});
 
   final String? message;
+
+  /// The request was accepted but something was skipped, e.g. salary already processed.
+  final String? warning;
   final String? location;
   final Json body;
 }
@@ -78,7 +81,7 @@ class GatewayClient {
       ),
     );
     final data = _map(response.data);
-    return GatewayResult(message: data['message']?.toString(), location: data['location']?.toString(), body: data);
+    return GatewayResult(message: data['message']?.toString(), warning: data['warning']?.toString(), location: data['location']?.toString(), body: data);
   }
 
   Future<GatewayFile> download(String path, {String method = 'GET', Json query = const {}, Json? body}) async {

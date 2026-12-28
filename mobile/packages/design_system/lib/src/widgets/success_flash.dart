@@ -17,7 +17,7 @@ class MousumiFeedback {
       barrierLabel: title,
       barrierColor: const Color(0x66000000),
       transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, _, __) {
+      pageBuilder: (dialogContext, _, _) {
         Future<void>.delayed(const Duration(milliseconds: 700), () {
           if (dialogContext.mounted) Navigator.of(dialogContext).pop();
         });

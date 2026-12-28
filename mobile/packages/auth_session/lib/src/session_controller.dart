@@ -3,120 +3,90 @@ import 'package:flutter/foundation.dart';
 
 import 'session_store.dart';
 
-enum SessionStatus { unknown, guest, authenticating, authenticated, lockedFine }
+enum SessionStatus { unknown, offline, guest, authenticating, authenticated, lockedFine, lockedAbsent }
 
+/// Owns the signed-in state. The token is dropped only when the server rejects it,
+/// so losing the network never logs anyone out.
 class SessionController extends ChangeNotifier {
-  SessionController({
-    required MousumiApiClient api,
-    required SessionStore store,
-  })  : _api = api,
-        _store = store;
+  SessionController({required MousumiApiClient api, required SessionStore store, this.onSignedOut}) : _api = api, _store = store;
 
   final MousumiApiClient _api;
   final SessionStore _store;
+
+  /// Clears private files and caches.
+  final Future<void> Function()? onSignedOut;
 
   SessionStatus status = SessionStatus.unknown;
   BootstrapData? bootstrap;
   String? lastError;
 
   Future<void> restore() async {
-    try {
-      final token = await _store.readToken().timeout(const Duration(seconds: 5));
-      if (token == null || token.isEmpty) {
-        status = SessionStatus.guest;
-        lastError = null;
-        notifyListeners();
-        return;
-      }
-
-      bootstrap = await _api.bootstrap().timeout(const Duration(seconds: 25));
-      status = bootstrap!.movementFineLocked
-          ? SessionStatus.lockedFine
-          : SessionStatus.authenticated;
-      lastError = null;
-    } catch (error, stack) {
-      debugPrint('SessionController.restore failed: $error\n$stack');
-      final mapped = mapDioError(error);
-      if (mapped.statusCode == 401) {
-        await _store.clearToken();
-        lastError = null;
-      } else {
-        await _store.clearToken();
-        lastError = mapped.message;
-      }
-      bootstrap = null;
-      status = SessionStatus.guest;
-    }
-    notifyListeners();
+    final token = await _store.readToken();
+    if (token == null || token.isEmpty) return _set(SessionStatus.guest);
+    await refresh();
   }
 
-  Future<bool> loginStaff(String login, String password) async {
-    status = SessionStatus.authenticating;
-    lastError = null;
-    notifyListeners();
-
+  /// Reloads permissions and locks.
+  Future<void> refresh() async {
     try {
-      final result = await _api
-          .loginStaff(login: login, password: password)
-          .timeout(const Duration(seconds: 30));
+      _accept(await _api.bootstrap());
+    } catch (error) {
+      final failure = mapDioError(error);
+      if (failure.statusCode == 401) {
+        await _forget();
+        return _set(SessionStatus.guest, error: 'আপনার সেশন শেষ হয়েছে। আবার লগইন করুন।');
+      }
+      if (bootstrap == null) _set(SessionStatus.offline, error: failure.message);
+    }
+  }
+
+  Future<bool> loginStaff(String login, String password) => _login(() => _api.loginStaff(login: login, password: password));
+
+  Future<bool> loginBranch(int branchId, String pin) => _login(() => _api.loginBranch(branchId: branchId, pin: pin));
+
+  Future<bool> _login(Future<LoginResult> Function() request) async {
+    _set(SessionStatus.authenticating);
+    try {
+      final result = await request();
       await _store.writeToken(result.token);
-      bootstrap = result.bootstrap;
-      status = bootstrap!.movementFineLocked
-          ? SessionStatus.lockedFine
-          : SessionStatus.authenticated;
-      notifyListeners();
+      _accept(result.bootstrap);
       return true;
-    } catch (error, stack) {
-      debugPrint('SessionController.loginStaff failed: $error\n$stack');
-      lastError = mapDioError(error).message;
-      status = SessionStatus.guest;
-      notifyListeners();
+    } catch (error) {
+      _set(SessionStatus.guest, error: mapDioError(error).message);
       return false;
     }
   }
 
-  Future<bool> loginBranch(int branchId, String pin) async {
-    status = SessionStatus.authenticating;
-    lastError = null;
-    notifyListeners();
-
+  Future<void> logout({bool everywhere = false}) async {
     try {
-      final result = await _api
-          .loginBranch(branchId: branchId, pin: pin)
-          .timeout(const Duration(seconds: 30));
-      await _store.writeToken(result.token);
-      bootstrap = result.bootstrap;
-      status = bootstrap!.movementFineLocked
-          ? SessionStatus.lockedFine
-          : SessionStatus.authenticated;
-      notifyListeners();
-      return true;
-    } catch (error, stack) {
-      debugPrint('SessionController.loginBranch failed: $error\n$stack');
-      lastError = mapDioError(error).message;
-      status = SessionStatus.guest;
-      notifyListeners();
-      return false;
+      await (everywhere ? _api.logoutAll() : _api.logout()).timeout(const Duration(seconds: 8));
+    } catch (error) {
+      debugPrint('Server logout failed; clearing this phone anyway: $error');
     }
+    await _forget();
+    _set(SessionStatus.guest);
   }
 
-  Future<void> logout() async {
-    try {
-      await _api.logout().timeout(const Duration(seconds: 10));
-    } catch (_) {
-      // Still clear local session.
-    }
-    await _store.clearToken();
+  void _accept(BootstrapData data) {
+    bootstrap = data;
+    _set(
+      data.movementFineLocked
+          ? SessionStatus.lockedFine
+          : data.absentResolutionPenaltyId != null
+          ? SessionStatus.lockedAbsent
+          : SessionStatus.authenticated,
+    );
+  }
+
+  Future<void> _forget() async {
     bootstrap = null;
-    status = SessionStatus.guest;
-    notifyListeners();
+    await _store.clearToken();
+    await onSignedOut?.call();
   }
 
-  void forceGuest({String? error}) {
-    status = SessionStatus.guest;
-    if (error != null) {
-      lastError = error;
-    }
+  void _set(SessionStatus next, {String? error}) {
+    status = next;
+    lastError = error;
     notifyListeners();
   }
 }

@@ -34,7 +34,7 @@ Future<bool> runAction(BuildContext context, ActionSpec action, Record record) a
   final result = await _withProgress(context, () => scope.gateway.send(action.method, path, body: action.fixed));
   if (result == null) return false;
   scope.onChanged?.call();
-  if (context.mounted) showMessage(context, result.message ?? 'কাজটি সম্পন্ন হয়েছে।');
+  if (context.mounted) showMessage(context, result.warning ?? result.message ?? 'কাজটি সম্পন্ন হয়েছে।', error: result.warning != null);
   return true;
 }
 

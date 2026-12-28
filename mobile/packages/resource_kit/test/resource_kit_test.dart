@@ -72,6 +72,22 @@ void main() {
     expect(date('2026-12-28'), '২৮ ডিসেম্বর ২০২৬');
   });
 
+  test('reads the dd-mm-yyyy dates some payroll pages send', () => expect(date('28-12-2026'), '২৮ ডিসেম্বর ২০২৬'));
+
+  testWidgets('a skipped action shows the warning, not success', (tester) async {
+    final server = FakeServer((r) => r.method == 'GET' ? page(r) : (200, {'ok': true, 'message': 'Done', 'warning': 'Already processed'}));
+    await tester.pumpWidget(host(server, {'departments.approve'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('অনুমোদন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-action')));
+    await tester.pumpAndSettle();
+    expect(find.text('Already processed'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+  });
+
   test('path placeholders are encoded', () => expect(fillPath('a/{employee.id}/b', {'employee': {'id': '1/2'}}), 'a/1%2F2/b'));
 
   test('rows are found in every pagination style', () {

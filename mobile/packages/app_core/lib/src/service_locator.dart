@@ -14,7 +14,7 @@ class ServiceLocator {
   static late final MousumiApiClient api;
   static late final SessionController session;
 
-  static Future<void> init(AppEnvironment environment) async {
+  static void init(AppEnvironment environment, {Future<void> Function()? onSignedOut}) {
     env = environment;
     sessionStore = SessionStore();
 
@@ -32,7 +32,7 @@ class ServiceLocator {
       },
     );
 
-    session = SessionController(api: api, store: sessionStore);
+    session = SessionController(api: api, store: sessionStore, onSignedOut: onSignedOut);
   }
 
   static String _platform() {

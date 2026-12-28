@@ -1,69 +1,62 @@
-# Mousumi Flutter (Android + iOS)
+# Mousumi HRM Android app
 
-Monorepo client for Mousumi ERP. Follows `docs/mobile-app/04-ARCHITECTURE-API.md`.
+The app talks to the website through `/api/v1`. Every module runs the website's own controllers, permissions and validation, so web and app always agree.
 
-## Layout
+## Structure
 
 ```text
 mobile/
-  apps/mousumi_hrm/     # Android + iOS application
+  apps/mousumi_hrm/        The app: login, home, approvals, attendance, profile, locks
+    lib/app/               App root, session gate, shared inbox counter
+    lib/features/          One folder per feature
   packages/
-    design_system/      # brand tokens + shared widgets
-    api_client/         # Dio + /api/v1 DTOs
-    auth_session/       # secure token + session controller
-    app_core/           # flavors, service locator
+    design_system/         Colours, type, cards, chips, banners
+    api_client/            HTTP client, errors, GatewayClient for website actions
+    auth_session/          Token storage and session state
+    app_core/              Build-time environment and service locator
+    resource_kit/          Shared list, detail, form and action screens
+    hrm_modules/           Each module described as data (paths, fields, permissions)
 ```
 
-## Prerequisites
-
-- Flutter stable (repo verified with 3.24.x / Dart 3.5)
-- Xcode for iOS builds (macOS)
-- Android Studio / SDK for Android
-- Laravel API running with `/api/v1` routes
-
-## Configure API base URL
-
-Default Android emulator → host machine:
+To add or change a screen, edit its spec in `packages/hrm_modules/lib/src/`. `test/contract_test.dart` checks every path, method and permission against the real route list. Refresh that list after changing web routes:
 
 ```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+php artisan route:list --json > mobile/packages/hrm_modules/test/routes.json
 ```
 
-iOS simulator → host machine:
+Reports, Training, Store and server command pages are intentionally not in the app.
+
+## Run locally
 
 ```bash
-flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
-```
-
-Physical device: use your LAN IP or staging HTTPS URL.
-
-```bash
-flutter run --dart-define=API_BASE_URL=https://staging.example.org/api/v1 --dart-define=FLAVOR=staging
-```
-
-## Run
-
-```bash
+php artisan migrate && php artisan db:seed --class=MobileDemoSeeder   # fictional data only
+php artisan serve
 cd mobile/apps/mousumi_hrm
-flutter pub get
-flutter analyze
-flutter test
-flutter run
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1    # emulator
 ```
 
-## Backend pairing
+Demo users are `demo_admin`, `demo_hr`, `demo_bm`, `demo_staff` and others in `MobileDemoSeeder`. The password is `password`; branch PIN is `1234`. The seeder refuses to run in production.
 
-1. `composer install`
-2. migrate (includes `personal_access_tokens`)
-3. `php artisan serve`
-4. Login via `POST /api/v1/auth/staff/login` or the Flutter login screen
+## Release APK
 
-## Current foundation status
+1. Copy `android/key.properties.example` to `android/key.properties` and point it at the release keystore. Keep both outside git. Losing the keystore means existing installs can no longer be updated.
+2. Build:
 
-- Staff + branch PIN login screens
-- Secure token storage
-- Bootstrap-driven home / modules / me shell
-- Movement-fine lock gate (423)
-- Design tokens from UI blueprint
+```bash
+flutter build apk --release --dart-define=FLAVOR=production --dart-define=APP_VERSION=2.0.0
+```
 
-Next checklist items: P04 remaining polish, P06 attendance, P07 leave.
+Production uses `https://hrm.mousumibd.org/api/v1`. Release builds refuse plain HTTP.
+
+## Deploy order
+
+Deploy the backend first (a push to `main` deploys and migrates automatically), then hand out the APK. Against an older backend, login works but module screens answer 404.
+
+Installs signed with the old debug key must be uninstalled once before installing this APK.
+
+## Tests
+
+```bash
+cd mobile/packages/<name> && flutter analyze && flutter test
+php vendor/bin/pest -c phpunit.mysql.xml tests/Feature/Mobile        # needs a hrm_test MySQL database
+```

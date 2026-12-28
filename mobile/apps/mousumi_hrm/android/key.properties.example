@@ -1,0 +1,4 @@
+storeFile=C:/path/outside/the/repo/mousumi-release.jks
+storePassword=
+keyAlias=mousumi
+keyPassword=
