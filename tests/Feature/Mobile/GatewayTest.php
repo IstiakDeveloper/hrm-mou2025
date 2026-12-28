@@ -265,3 +265,29 @@ it('applies the employee attendance setting when a movement starts and closes in
         expect($attendance->first()->check_out->format('H:i'))->toBe('16:00');
     }
 })->with([true, false]);
+
+it('filters and searches salary head changes', function () {
+    demo('admin');
+    $this->getJson('/api/v1/app/salary-head-modifications?branch_id=1')->assertOk();
+    $this->getJson('/api/v1/app/salary-head-modifications?search=demo')->assertOk();
+});
+
+it('returns the summary its callers read from batch disposal and depreciation rollback', function () {
+    $reason = \App\Models\AssetDisposalReason::query()->where('is_active', true)->first()
+        ?? \App\Models\AssetDisposalReason::query()->create(['name' => 'Broken', 'is_active' => true]);
+
+    expect(app(\App\Services\AssetDisposalService::class)->disposeBatch([], ['asset_disposal_reason_id' => $reason->id], null))
+        ->toHaveKeys(['disposed', 'skipped', 'errors', 'batch_reference']);
+    expect(app(\App\Services\FixedAssetDepreciationService::class)->rollbackForPeriod(2026, 1, null, null))
+        ->toHaveKeys(['rolled_back', 'errors']);
+});
+
+it('lists employees for the asset custodian picker', function () {
+    $request = \Illuminate\Http\Request::create('/');
+    $request->setUserResolver(fn () => demo('admin'));
+    $controller = app(\App\Http\Controllers\FixedAsset\AssetCustodianController::class);
+    $method = collect((new ReflectionClass($controller))->getMethods())->first(fn ($m) => str_contains(strtolower($m->getName()), 'employee') && $m->isPublic());
+
+    expect($method)->not->toBeNull()
+        ->and($method->invoke($controller, $request)->getData(true)['employees'])->not->toBeEmpty();
+});

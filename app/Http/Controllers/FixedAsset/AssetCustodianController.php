@@ -159,7 +159,7 @@ class AssetCustodianController extends Controller
             $query->where('current_branch_id', $request->integer('branch_id'));
         }
 
-        $employees = $query->get(['id', 'employee_id', 'name_en', 'name_bn', 'current_branch_id', 'phone', 'email']);
+        $employees = $query->get(['id', 'employee_id', 'name_en', 'name_bn', 'current_branch_id', 'mobile_personal', 'email']);
 
         $linkedEmployeeIds = AssetCustodian::query()
             ->whereNotNull('employee_id')
@@ -173,7 +173,7 @@ class AssetCustodianController extends Controller
                 'name_en' => $e->name_en,
                 'name_bn' => $e->name_bn,
                 'current_branch_id' => $e->current_branch_id,
-                'phone' => $e->phone,
+                'phone' => $e->mobile_personal,
                 'email' => $e->email,
                 'already_custodian' => $linkedEmployeeIds->contains($e->id),
             ]),
