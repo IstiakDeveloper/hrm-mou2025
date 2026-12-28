@@ -18,12 +18,12 @@ class _OfficeMapScreenState extends State<OfficeMapScreen> {
 
   Future<void> _launch(Uri uri) async {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) showMessage(context, 'এটি খোলার অ্যাপ ফোনে নেই।', error: true);
+    if (!opened && mounted) showMessage(context, 'No app on this phone can open this.', error: true);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('অফিস ম্যাপ')),
+        appBar: AppBar(title: const Text('Office Map')),
         body: FutureBuilder(
           future: _data,
           builder: (context, snapshot) {
@@ -35,10 +35,10 @@ class _OfficeMapScreenState extends State<OfficeMapScreen> {
                 if ('${row['name']} ${row['code']} ${row['zone_name']} ${row['region_name']} ${row['address']}'.toLowerCase().contains(query)) Record.from(row as Map),
             ];
             return Column(children: [
-              Padding(padding: const EdgeInsets.all(16), child: TextField(decoration: const InputDecoration(hintText: 'শাখার নাম বা কোড', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value))),
+              Padding(padding: const EdgeInsets.all(16), child: TextField(decoration: const InputDecoration(hintText: 'Branch name or code', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value))),
               Expanded(
                 child: offices.isEmpty
-                    ? const AppEmptyState(title: 'কোনো অফিস পাওয়া যায়নি', icon: Icons.location_off_outlined)
+                    ? const AppEmptyState(title: 'No Office Found', icon: Icons.location_off_outlined)
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
                         itemCount: offices.length,
@@ -58,8 +58,8 @@ class _OfficeMapScreenState extends State<OfficeMapScreen> {
         Icon(office['is_head_office'] == true ? Icons.apartment : Icons.store_outlined, color: MousumiColors.brandPrimary),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${office['name']} · ${office['code'] ?? ''}', style: Theme.of(context).textTheme.titleSmall), if (area.isNotEmpty) Text(area, style: Theme.of(context).textTheme.bodySmall)])),
-        if (office['phone'] != null) IconButton(tooltip: 'কল করুন', onPressed: () => _launch(Uri(scheme: 'tel', path: '${office['phone']}')), icon: const Icon(Icons.call_outlined)),
-        IconButton(tooltip: 'দিকনির্দেশনা', onPressed: () => _launch(Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '${office['latitude']},${office['longitude']}'})), icon: const Icon(Icons.directions_outlined)),
+        if (office['phone'] != null) IconButton(tooltip: 'Call', onPressed: () => _launch(Uri(scheme: 'tel', path: '${office['phone']}')), icon: const Icon(Icons.call_outlined)),
+        IconButton(tooltip: 'Directions', onPressed: () => _launch(Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '${office['latitude']},${office['longitude']}'})), icon: const Icon(Icons.directions_outlined)),
       ]),
     );
   }

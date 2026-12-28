@@ -45,10 +45,10 @@ Future<Position?> _currentPosition() async {
 }
 
 String locationMessage(LocationProblem problem) => switch (problem) {
-      LocationProblem.off => 'ফোনের লোকেশন বন্ধ আছে। চালু করুন।',
-      LocationProblem.denied => 'হাজিরা দিতে লোকেশনের অনুমতি লাগবে।',
-      LocationProblem.blocked => 'লোকেশনের অনুমতি বন্ধ আছে। অ্যাপ সেটিংস থেকে চালু করুন।',
-      LocationProblem.weak => 'GPS দুর্বল। খোলা জায়গায় গিয়ে আবার চেষ্টা করুন।',
-      LocationProblem.unavailable => 'লোকেশন পাওয়া যায়নি। আবার চেষ্টা করুন।',
-      LocationProblem.mocked => 'নকল লোকেশন অ্যাপ চালু আছে। বন্ধ করে আবার চেষ্টা করুন।',
+      LocationProblem.off => 'Phone location is off. Please turn it on.',
+      LocationProblem.denied => 'Location permission is needed to give attendance.',
+      LocationProblem.blocked => 'Location permission is blocked. Turn it on from app settings.',
+      LocationProblem.weak => 'GPS is weak. Go to an open area and try again.',
+      LocationProblem.unavailable => 'Location not found. Please try again.',
+      LocationProblem.mocked => 'A fake location app is running. Turn it off and try again.',
     };

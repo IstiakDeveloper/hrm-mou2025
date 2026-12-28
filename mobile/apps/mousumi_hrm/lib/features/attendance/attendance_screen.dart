@@ -11,12 +11,12 @@ import 'location_probe.dart';
 
 /// Why neither button is available. Never says "done" unless attendance really exists.
 String closedAttendanceMessage(AttendanceStatus status) => status.isWeekend
-    ? 'আজ সাপ্তাহিক ছুটি।'
+    ? 'Today is a weekend.'
     : status.alreadyCheckedOut
-    ? 'আজকের হাজিরা সম্পন্ন হয়েছে।'
+    ? 'Attendance is completed for today.'
     : status.eligibleBranches.isEmpty
-    ? 'আপনার শাখার GPS এলাকা সেট করা হয়নি, তাই অ্যাপ থেকে হাজিরা দেওয়া যাচ্ছে না। এইচআর বা আইটি বিভাগকে জানান।'
-    : 'এখন হাজিরা দেওয়া যাচ্ছে না।';
+    ? 'The GPS area of your branch is not set, so attendance cannot be given from the app. Please inform HR or IT.'
+    : 'Attendance is not available right now.';
 
 /// The employee's own GPS attendance and history.
 class AttendanceScreen extends StatefulWidget {
@@ -113,7 +113,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
       setState(() => _status = result.status);
       await MousumiFeedback.receipt(
         context,
-        title: checkIn ? 'চেক-ইন হয়েছে' : 'চেক-আউট হয়েছে',
+        title: checkIn ? 'Checked In' : 'Checked Out',
         message: '${date(result.status.date)}, ${time(checkIn ? result.status.checkIn : result.status.checkOut)}\n${result.receipt?.branchName ?? ''}',
       );
       await _load();
@@ -126,7 +126,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
         final after = checkIn ? _status?.alreadyCheckedIn : _status?.alreadyCheckedOut;
         if (before != after && after == true) return;
       }
-      if (mounted) setState(() => _punchError = banglaMessage(failure.message));
+      if (mounted) setState(() => _punchError = readableMessage(failure.message));
     } finally {
       if (mounted) setState(() => _punching = false);
     }
@@ -136,7 +136,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
   Widget build(BuildContext context) {
     final status = _status;
     return Scaffold(
-      appBar: AppBar(title: const Text('আমার হাজিরা')),
+      appBar: AppBar(title: const Text('My Attendance')),
       body: _error != null && status == null
           ? AppErrorPanel(message: errorText(_error!), onRetry: _load)
           : status == null
@@ -160,16 +160,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
           Text(date(status.date), textAlign: TextAlign.center, style: theme.bodyMedium),
           const SizedBox(height: 18),
           Row(children: [
-            Expanded(child: MetricTile(label: 'চেক-ইন', value: status.checkIn == null ? '—' : time(status.checkIn))),
+            Expanded(child: MetricTile(label: 'Check In', value: status.checkIn == null ? '—' : time(status.checkIn))),
             const SizedBox(width: 10),
-            Expanded(child: MetricTile(label: 'চেক-আউট', value: status.checkOut == null ? '—' : time(status.checkOut))),
+            Expanded(child: MetricTile(label: 'Check Out', value: status.checkOut == null ? '—' : time(status.checkOut))),
           ]),
           const SizedBox(height: 16),
           if (open) _place(status) else NoticeBanner(message: closedAttendanceMessage(status), tone: status.alreadyCheckedOut || status.isWeekend ? StatusTone.success : StatusTone.warning),
           if (_punchError != null) NoticeBanner(message: _punchError!, tone: StatusTone.error),
-          if (status.canCheckIn) PrimaryButton(key: const Key('check-in'), label: 'চেক-ইন করুন', loading: _punching, onPressed: _punching ? null : () => _punch(true)),
+          if (status.canCheckIn) PrimaryButton(key: const Key('check-in'), label: 'Check In', loading: _punching, onPressed: _punching ? null : () => _punch(true)),
           if (status.canCheckIn && status.canCheckOut) const SizedBox(height: 10),
-          if (status.canCheckOut) PrimaryButton(key: const Key('check-out'), label: 'চেক-আউট করুন', loading: _punching, onPressed: _punching ? null : () => _punch(false)),
+          if (status.canCheckOut) PrimaryButton(key: const Key('check-out'), label: 'Check Out', loading: _punching, onPressed: _punching ? null : () => _punch(false)),
         ],
       ),
     );
@@ -177,10 +177,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
 
   Widget _place(AttendanceStatus status) {
     final location = _location;
-    if (location == null) return const NoticeBanner(message: 'লোকেশন দেখা হচ্ছে…');
+    if (location == null) return const NoticeBanner(message: 'Getting location…');
     final problem = location.problem;
     if (problem == null) {
-      return NoticeBanner(message: '${status.eligibleBranches.map((b) => b.name).join(', ')}\nGPS নির্ভুলতা ±${bn(location.position!.accuracy.round())} মিটার', tone: StatusTone.success);
+      return NoticeBanner(message: '${status.eligibleBranches.map((b) => b.name).join(', ')}\nGPS accuracy ±${location.position!.accuracy.round()} m', tone: StatusTone.success);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,16 +193,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
             _ => _locate,
           },
           icon: const Icon(Icons.my_location),
-          label: Text(problem == LocationProblem.off || problem == LocationProblem.blocked ? 'সেটিংস খুলুন' : 'আবার দেখুন'),
+          label: Text(problem == LocationProblem.off || problem == LocationProblem.blocked ? 'Open Settings' : 'Check Again'),
         ),
       ],
     );
   }
 
   Iterable<Widget> _past() sync* {
-    yield Text('সাম্প্রতিক হাজিরা', style: Theme.of(context).textTheme.titleMedium);
+    yield Text('Recent Attendance', style: Theme.of(context).textTheme.titleMedium);
     yield const SizedBox(height: 8);
-    if (_history.isEmpty) yield const AppEmptyState(title: 'কোনো হাজিরা নেই', icon: Icons.event_busy_outlined);
+    if (_history.isEmpty) yield const AppEmptyState(title: 'No Attendance Yet', icon: Icons.event_busy_outlined);
     for (final item in _history) {
       yield Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -212,7 +212,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(date(item.date), style: Theme.of(context).textTheme.titleSmall),
-                Text('${item.checkIn == null ? '—' : time(item.checkIn)} থেকে ${item.checkOut == null ? '—' : time(item.checkOut)}', style: Theme.of(context).textTheme.bodySmall),
+                Text('${item.checkIn == null ? '—' : time(item.checkIn)} to ${item.checkOut == null ? '—' : time(item.checkOut)}', style: Theme.of(context).textTheme.bodySmall),
               ]),
             ),
             if (item.status != null) StatusChip(label: statusLabel(item.status), tone: statusTone(item.status)),

@@ -54,14 +54,14 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => OptionSheet(title: 'শাখা নির্বাচন', options: [for (final branch in _branches!) Option(branch.id, branch.label)], selected: {if (_branch != null) '${_branch!.id}'}),
+      builder: (_) => OptionSheet(title: 'Select Branch', options: [for (final branch in _branches!) Option(branch.id, branch.label)], selected: {if (_branch != null) '${_branch!.id}'}),
     );
     if (id != null) setState(() => _branch = _branches!.firstWhere((branch) => branch.id == id));
   }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    if (_branchMode && _branch == null) return showMessage(context, 'শাখা নির্বাচন করুন', error: true);
+    if (_branchMode && _branch == null) return showMessage(context, 'Select a branch', error: true);
     FocusScope.of(context).unfocus();
     final session = ServiceLocator.session;
     final ok = _branchMode ? await session.loginBranch(_branch!.id, latinDigits(_pin.text)) : await session.loginStaff(_login.text.trim(), _password.text);
@@ -85,17 +85,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(child: Image.asset('assets/branding/logo.png', width: 88, height: 88, semanticLabel: 'মৌসুমী')),
+                    Center(child: Image.asset('assets/branding/logo.png', width: 88, height: 88, semanticLabel: 'Mousumi')),
                     const SizedBox(height: 14),
-                    Text('মৌসুমী এইচআরএম', textAlign: TextAlign.center, style: theme.headlineMedium?.copyWith(color: MousumiColors.brandPrimary)),
-                    Text('আপনার অফিসের কাজ, এক জায়গায়', textAlign: TextAlign.center, style: theme.bodyMedium),
+                    Text('Mousumi HRM', textAlign: TextAlign.center, style: theme.headlineMedium?.copyWith(color: MousumiColors.brandPrimary)),
+                    Text('All your office work in one place', textAlign: TextAlign.center, style: theme.bodyMedium),
                     const SizedBox(height: 26),
                     SegmentedButton<bool>(
                       showSelectedIcon: false,
                       style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
                       segments: const [
-                        ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('কর্মী')),
-                        ButtonSegment(value: true, icon: Icon(Icons.store_outlined), label: Text('শাখা')),
+                        ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Employee')),
+                        ButtonSegment(value: true, icon: Icon(Icons.store_outlined), label: Text('Branch')),
                       ],
                       selected: {_branchMode},
                       onSelectionChanged: busy ? null : (value) => _setMode(value.first),
@@ -104,23 +104,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (session.lastError != null) NoticeBanner(message: session.lastError!, tone: StatusTone.error),
                     if (_branchMode) ..._branchFields() else ..._staffFields(),
                     const SizedBox(height: 20),
-                    PrimaryButton(label: 'লগইন করুন', loading: busy, onPressed: busy ? null : _submit),
+                    PrimaryButton(label: 'Log In', loading: busy, onPressed: busy ? null : _submit),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () => showDialog<void>(
                         context: context,
                         builder: (dialog) => AlertDialog(
-                          title: Text(_branchMode ? 'PIN ভুলে গেছেন?' : 'পাসওয়ার্ড ভুলে গেছেন?'),
-                          content: const Text('প্রধান কার্যালয়ের এইচআর বা আইটি বিভাগে যোগাযোগ করুন। তারা নতুন করে সেট করে দেবে।'),
-                          actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('ঠিক আছে'))],
+                          title: Text(_branchMode ? 'Forgot PIN?' : 'Forgot password?'),
+                          content: const Text('Contact HR or IT at the Head Office. They will reset it for you.'),
+                          actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('OK'))],
                         ),
                       ),
-                      child: Text(_branchMode ? 'PIN ভুলে গেছেন?' : 'পাসওয়ার্ড ভুলে গেছেন?'),
+                      child: Text(_branchMode ? 'Forgot PIN?' : 'Forgot password?'),
                     ),
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfficeMapScreen())),
                       icon: const Icon(Icons.map_outlined),
-                      label: const Text('অফিসের ঠিকানা দেখুন'),
+                      label: const Text('View Office Addresses'),
                     ),
                   ],
                 ),
@@ -139,8 +139,8 @@ class _LoginScreenState extends State<LoginScreen> {
           autocorrect: false,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.username],
-          decoration: const InputDecoration(labelText: 'ইউজারনেম বা ইমেইল', prefixIcon: Icon(Icons.person_outline)),
-          validator: (value) => (value ?? '').trim().isEmpty ? 'ইউজারনেম বা ইমেইল দিন' : null,
+          decoration: const InputDecoration(labelText: 'Username or Email', prefixIcon: Icon(Icons.person_outline)),
+          validator: (value) => (value ?? '').trim().isEmpty ? 'Enter username or email' : null,
         ),
         const SizedBox(height: 14),
         TextFormField(
@@ -150,11 +150,11 @@ class _LoginScreenState extends State<LoginScreen> {
           autofillHints: const [AutofillHints.password],
           onFieldSubmitted: (_) => _submit(),
           decoration: InputDecoration(
-            labelText: 'পাসওয়ার্ড',
+            labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline),
-            suffixIcon: IconButton(tooltip: _hidden ? 'পাসওয়ার্ড দেখুন' : 'পাসওয়ার্ড লুকান', onPressed: () => setState(() => _hidden = !_hidden), icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
+            suffixIcon: IconButton(tooltip: _hidden ? 'Show password' : 'Hide password', onPressed: () => setState(() => _hidden = !_hidden), icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
           ),
-          validator: (value) => (value ?? '').isEmpty ? 'পাসওয়ার্ড দিন' : null,
+          validator: (value) => (value ?? '').isEmpty ? 'Enter password' : null,
         ),
       ];
 
@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onTap: _branches == null ? null : _pickBranch,
             child: InputDecorator(
               isEmpty: _branch == null,
-              decoration: InputDecoration(labelText: _branches == null ? 'শাখার তালিকা আসছে…' : 'শাখা নির্বাচন করুন', prefixIcon: const Icon(Icons.store_outlined), suffixIcon: const Icon(Icons.expand_more)),
+              decoration: InputDecoration(labelText: _branches == null ? 'Loading branches…' : 'Select a branch', prefixIcon: const Icon(Icons.store_outlined), suffixIcon: const Icon(Icons.expand_more)),
               child: _branch == null ? null : Text(_branch!.label),
             ),
           ),
@@ -179,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9০-৯]')), LengthLimitingTextInputFormatter(12)],
           onFieldSubmitted: (_) => _submit(),
           decoration: const InputDecoration(labelText: 'PIN', prefixIcon: Icon(Icons.dialpad)),
-          validator: (value) => (value ?? '').length < 4 ? 'কমপক্ষে ৪ সংখ্যার PIN দিন' : null,
+          validator: (value) => (value ?? '').length < 4 ? 'Enter a PIN of at least 4 digits' : null,
         ),
       ];
 }

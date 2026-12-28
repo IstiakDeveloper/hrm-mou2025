@@ -34,7 +34,7 @@ Future<bool> runAction(BuildContext context, ActionSpec action, Record record) a
   final result = await _withProgress(context, () => scope.gateway.send(action.method, path, body: action.fixed));
   if (result == null) return false;
   scope.onChanged?.call();
-  if (context.mounted) showMessage(context, result.warning ?? result.message ?? 'কাজটি সম্পন্ন হয়েছে।', error: result.warning != null);
+  if (context.mounted) showMessage(context, result.warning ?? result.message ?? 'Done successfully.', error: result.warning != null);
   return true;
 }
 
@@ -75,16 +75,16 @@ Future<bool> confirmAction(BuildContext context, ActionSpec action, Record recor
             const SizedBox(height: 12),
             Text(action.label, textAlign: TextAlign.center, style: Theme.of(sheet).textTheme.titleLarge),
             const SizedBox(height: 6),
-            Text(action.confirm ?? 'আপনি কি নিশ্চিত?', textAlign: TextAlign.center, style: Theme.of(sheet).textTheme.bodyMedium),
+            Text(action.confirm ?? 'Are you sure?', textAlign: TextAlign.center, style: Theme.of(sheet).textTheme.bodyMedium),
             const SizedBox(height: 20),
             FilledButton(
               key: const Key('confirm-action'),
               style: action.destructive ? FilledButton.styleFrom(backgroundColor: MousumiColors.error) : null,
               onPressed: () => Navigator.pop(sheet, true),
-              child: const Text('নিশ্চিত করুন'),
+              child: const Text('Confirm'),
             ),
             const SizedBox(height: 8),
-            TextButton(onPressed: () => Navigator.pop(sheet, false), child: const Text('ফিরে যান')),
+            TextButton(onPressed: () => Navigator.pop(sheet, false), child: const Text('Go Back')),
           ],
         ),
       ),
@@ -95,7 +95,7 @@ Future<bool> confirmAction(BuildContext context, ActionSpec action, Record recor
 
 /// Label for an option row coming from the website.
 String optionText(Record option) {
-  final name = readFirst(option, 'name_bn|name_en|name|title|label|full_name_en') ?? option['id'];
+  final name = readFirst(option, 'name_en|name_bn|name|title|label|full_name_en') ?? option['id'];
   final code = readFirst(option, 'pin|branch_code|asset_tag|code');
   return code == null ? '$name' : '$name · $code';
 }

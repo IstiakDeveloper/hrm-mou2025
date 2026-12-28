@@ -22,6 +22,18 @@ const List<ModuleSpec> allModules = [
   administrationModule,
 ];
 
+/// The screen an approval belongs to, whether it opens as a record or from a list.
+ResourceSpec? specForApproval(String path) {
+  final record = resourceForPath(path);
+  if (record != null) return record.spec;
+  for (final module in allModules) {
+    for (final spec in module.resources) {
+      if (path == spec.path || path.startsWith('${spec.path}/')) return spec;
+    }
+  }
+  return null;
+}
+
 /// Opens a website path such as `transfers/12` from an approval or notification.
 ({ResourceSpec spec, String id})? resourceForPath(String path) {
   final clean = path.split('?').first.replaceAll(RegExp(r'^/+|/+$'), '');

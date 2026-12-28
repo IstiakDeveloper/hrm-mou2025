@@ -26,9 +26,7 @@ dynamic readFirst(dynamic source, String paths) {
 }
 
 const _digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-const _months = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
-
-String bn(Object? value) => '$value'.replaceAllMapped(RegExp('[0-9]'), (m) => _digits[int.parse(m.group(0)!)]);
+const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /// Digits a user may have typed in Bangla, converted for the server.
 String latinDigits(String value) => value.split('').map((c) => _digits.contains(c) ? '${_digits.indexOf(c)}' : c).join();
@@ -43,7 +41,7 @@ String money(Object? value) {
   final tail = whole.length > 3 ? whole.substring(whole.length - 3) : whole;
   final grouped = head.isEmpty ? tail : '${head.replaceAllMapped(RegExp(r'(\d)(?=(\d\d)+$)'), (m) => '${m.group(1)},')},$tail';
   final cents = (match.group(3) ?? '').padRight(2, '0').substring(0, 2);
-  return '${match.group(1)}৳${bn(grouped)}${cents == '00' ? '' : '.${bn(cents)}'}';
+  return '${match.group(1)}৳$grouped${cents == '00' ? '' : '.$cents'}';
 }
 
 DateTime? parseDate(Object? value) {
@@ -57,7 +55,7 @@ DateTime? parseDate(Object? value) {
 
 String date(Object? value) {
   final d = parseDate(value);
-  return d == null ? '${value ?? '—'}' : '${bn(d.day)} ${_months[d.month - 1]} ${bn(d.year)}';
+  return d == null ? '${value ?? '—'}' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
 /// Current Bangladesh time, whatever time zone the phone is set to.
@@ -74,7 +72,7 @@ String time(Object? value) {
   final d = short != null ? DateTime(2000, 1, 1, int.parse(short.group(1)!), int.parse(short.group(2)!)) : parseDate(value);
   if (d == null) return raw.isEmpty ? '—' : raw;
   final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  return bn('$hour:${'${d.minute}'.padLeft(2, '0')} ${d.hour < 12 ? 'এএম' : 'পিএম'}');
+  return '$hour:${'${d.minute}'.padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
 String isoDate(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
@@ -86,15 +84,15 @@ String formatValue(Object? value, [ValueFormat format = ValueFormat.auto]) {
     ValueFormat.date => date(value),
     ValueFormat.dateTime => '${date(value)}, ${time(value)}',
     ValueFormat.time => time(value),
-    ValueFormat.number => bn(value),
-    ValueFormat.percent => '${bn(value)}%',
+    ValueFormat.number => '$value',
+    ValueFormat.percent => '$value%',
     ValueFormat.status => statusLabel(value),
-    ValueFormat.yesNo => value == true || value == 1 || value == '1' ? 'হ্যাঁ' : 'না',
+    ValueFormat.yesNo => value == true || value == 1 || value == '1' ? 'Yes' : 'No',
     ValueFormat.text => '$value',
     ValueFormat.auto => switch (value) {
-        bool() => value ? 'হ্যাঁ' : 'না',
-        num() => bn(value),
-        Map() => '${value['name_bn'] ?? value['name_en'] ?? value['name'] ?? value['title'] ?? value['label'] ?? '—'}',
+        bool() => value ? 'Yes' : 'No',
+        num() => '$value',
+        Map() => '${value['name_en'] ?? value['name_bn'] ?? value['name'] ?? value['title'] ?? value['label'] ?? '—'}',
         List() => value.isEmpty ? '—' : value.map(formatValue).join(', '),
         _ => RegExp(r'^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$').hasMatch('$value') ? date(value) : '$value',
       },
@@ -102,31 +100,31 @@ String formatValue(Object? value, [ValueFormat format = ValueFormat.auto]) {
 }
 
 const _statuses = {
-  'pending': 'অপেক্ষমাণ', 'in_review': 'পর্যালোচনায়', 'approved': 'অনুমোদিত', 'rejected': 'বাতিল', 'cancelled': 'প্রত্যাহার',
-  'active': 'সক্রিয়', 'inactive': 'নিষ্ক্রিয়', 'completed': 'সম্পন্ন', 'draft': 'খসড়া', 'sent_back': 'ফেরত', 'paid': 'পরিশোধিত',
-  'unpaid': 'অপরিশোধিত', 'posted': 'পোস্ট হয়েছে', 'processed': 'প্রস্তুত', 'rolled_back': 'রোলব্যাক', 'disbursed': 'বিতরণ হয়েছে',
-  'pending_verification': 'যাচাই বাকি', 'pending_disbursement': 'বিতরণ বাকি', 'pending_recommendation': 'সুপারিশ বাকি', 'pending_approval': 'অনুমোদন বাকি',
-  'submitted_to_department_head': 'বিভাগীয় প্রধানের কাছে', 'submitted_to_supervisor': 'সুপারভাইজারের কাছে', 'submitted_to_rm': 'আঞ্চলিক ব্যবস্থাপকের কাছে',
-  'submitted_to_zm': 'জোনাল ব্যবস্থাপকের কাছে', 'submitted_to_director': 'পরিচালকের কাছে', 'submitted_to_director_fa': 'পরিচালকের (অর্থ) কাছে',
-  'submitted_to_hr': 'এইচআরের কাছে', 'submitted_to_accounts': 'হিসাব বিভাগের কাছে', 'submitted_to_ed': 'নির্বাহী পরিচালকের কাছে',
-  'present': 'উপস্থিত', 'absent': 'অনুপস্থিত', 'late': 'বিলম্ব', 'half_day': 'অর্ধদিবস', 'leave': 'ছুটি', 'on_leave': 'ছুটিতে', 'on_duty': 'দায়িত্বে',
-  'holiday': 'ছুটির দিন', 'weekend': 'সাপ্তাহিক ছুটি', 'closed': 'বন্ধ', 'official': 'দাপ্তরিক', 'personal': 'ব্যক্তিগত', 'in': 'গ্রহণ', 'out': 'বিতরণ',
-  'branch_manager': 'শাখা ব্যবস্থাপক', 'regional_manager': 'আঞ্চলিক ব্যবস্থাপক', 'zonal_manager': 'জোনাল ব্যবস্থাপক', 'department_head': 'বিভাগীয় প্রধান',
-  'hr': 'এইচআর', 'accounts': 'হিসাব বিভাগ', 'ed': 'নির্বাহী পরিচালক', 'terminated': 'অব্যাহতি', 'resigned': 'পদত্যাগ', 'assigned': 'বরাদ্দ', 'available': 'মজুদ',
-  'disposed': 'নিষ্পত্তি হয়েছে', 'under_maintenance': 'মেরামতে', 'in_transit': 'স্থানান্তর চলছে', 'not_in_use': 'অব্যবহৃত', 'scheduled': 'নির্ধারিত',
-  'in_progress': 'চলমান', 'preventive': 'নিয়মিত রক্ষণাবেক্ষণ', 'corrective': 'মেরামত', 'inspection': 'পরিদর্শন', 'sale': 'বিক্রি', 'scrap': 'বাতিল মাল',
-  'donate': 'দান', 'write_off': 'হিসাব থেকে বাদ', 'other': 'অন্যান্য', 'straight_line': 'সরলরৈখিক', 'declining_balance': 'ক্রমহ্রাসমান', 'none': 'নেই',
-  'auto': 'স্বয়ংক্রিয়', 'manual': 'হাতে লেখা', 'new': 'নতুন', 'old': 'পুরোনো', 'branch': 'শাখা', 'project': 'প্রকল্প', 'custodian': 'জিম্মাদার',
-  'created': 'তৈরি', 'updated': 'হালনাগাদ', 'deleted': 'মোছা', 'earning': 'আয়', 'deduction': 'কর্তন', 'fixed': 'নির্দিষ্ট', 'percentage': 'শতকরা',
-  'recommended': 'সুপারিশ হয়েছে', 'maintenance': 'মেরামতে', 'head_office': 'প্রধান কার্যালয়', 'designation': 'পদবি', 'branch_head': 'শাখা প্রধান',
-  'executive_director': 'নির্বাহী পরিচালক', 'movement_overdue': 'মুভমেন্ট সময়মতো শেষ হয়নি', 'attendance_absent': 'অনুপস্থিতি',
-  'payroll': 'বেতন থেকে', 'opening_balance': 'প্রারম্ভিক জমা', 'adjustment': 'সমন্বয়', 'withdrawal': 'উত্তোলন', 'interest': 'সুদ', 'deposit': 'জমা', 'refund': 'ফেরত প্রদান',
+  'pending': 'Pending', 'in_review': 'In Review', 'approved': 'Approved', 'rejected': 'Rejected', 'cancelled': 'Cancelled',
+  'active': 'Active', 'inactive': 'Inactive', 'completed': 'Completed', 'draft': 'Draft', 'sent_back': 'Returned', 'paid': 'Paid',
+  'unpaid': 'Unpaid', 'posted': 'Posted', 'processed': 'Processed', 'rolled_back': 'Rolled Back', 'disbursed': 'Disbursed',
+  'pending_verification': 'Pending Verification', 'pending_disbursement': 'Pending Disbursement', 'pending_recommendation': 'Pending Recommendation', 'pending_approval': 'Pending Approval',
+  'submitted_to_department_head': 'With Department Head', 'submitted_to_supervisor': 'With Supervisor', 'submitted_to_rm': 'With Regional Manager',
+  'submitted_to_zm': 'With Zonal Manager', 'submitted_to_director': 'With Director', 'submitted_to_director_fa': 'With Director (Finance)',
+  'submitted_to_hr': 'With HR', 'submitted_to_accounts': 'With Accounts', 'submitted_to_ed': 'With Executive Director',
+  'present': 'Present', 'absent': 'Absent', 'late': 'Late', 'half_day': 'Half Day', 'leave': 'Leave', 'on_leave': 'On Leave', 'on_duty': 'On Duty',
+  'holiday': 'Holiday', 'weekend': 'Weekend', 'closed': 'Closed', 'official': 'Official', 'personal': 'Personal', 'in': 'Received', 'out': 'Disbursed',
+  'branch_manager': 'Branch Manager', 'regional_manager': 'Regional Manager', 'zonal_manager': 'Zonal Manager', 'department_head': 'Department Head',
+  'hr': 'HR', 'accounts': 'Accounts', 'ed': 'Executive Director', 'terminated': 'Terminated', 'resigned': 'Resigned', 'assigned': 'Assigned', 'available': 'Available',
+  'disposed': 'Disposed', 'under_maintenance': 'Under Maintenance', 'in_transit': 'In Transit', 'not_in_use': 'Not in Use', 'scheduled': 'Scheduled',
+  'in_progress': 'In Progress', 'preventive': 'Preventive Maintenance', 'corrective': 'Corrective', 'inspection': 'Inspection', 'sale': 'Sale', 'scrap': 'Scrap',
+  'donate': 'Donate', 'write_off': 'Write-off', 'other': 'Other', 'straight_line': 'Straight line', 'declining_balance': 'Declining balance', 'none': 'None',
+  'auto': 'Automatic', 'manual': 'Manual', 'new': 'New', 'old': 'Old', 'branch': 'Branch', 'project': 'Project', 'custodian': 'Custodian',
+  'created': 'Created', 'updated': 'Updated', 'deleted': 'Deleted', 'earning': 'Earning', 'deduction': 'Deduction', 'fixed': 'Fixed', 'percentage': 'Percentage',
+  'recommended': 'Recommended', 'maintenance': 'Under Maintenance', 'head_office': 'Head Office', 'designation': 'Designation', 'branch_head': 'Branch Head',
+  'executive_director': 'Executive Director', 'movement_overdue': 'Movement not closed on time', 'attendance_absent': 'Absence',
+  'payroll': 'From payroll', 'opening_balance': 'Opening Balance', 'adjustment': 'Adjustment', 'withdrawal': 'Withdrawal', 'interest': 'Interest', 'deposit': 'Deposit', 'refund': 'Refund',
 };
 
 String statusLabel(Object? status) {
-  if (status is bool) return status ? 'সক্রিয়' : 'নিষ্ক্রিয়';
+  if (status is bool) return status ? 'Active' : 'Inactive';
   final key = '${status ?? ''}'.toLowerCase();
-  return _statuses[key] ?? (key.isEmpty ? '—' : key.replaceAll('_', ' '));
+  return _statuses[key] ?? (key.isEmpty ? '—' : '${key[0].toUpperCase()}${key.substring(1).replaceAll('_', ' ')}');
 }
 
 StatusTone statusTone(Object? status) {

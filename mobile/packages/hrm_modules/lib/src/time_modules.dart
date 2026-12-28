@@ -8,17 +8,17 @@ import 'time_settings.dart';
 
 const attendanceMovementModule = ModuleSpec(
   id: 'attendance-movement',
-  title: 'হাজিরা ও মুভমেন্ট',
-  subtitle: 'দৈনিক হাজিরা, মুভমেন্ট, লগ বুক ও জরিমানা',
+  title: 'Attendance & Movement',
+  subtitle: 'Daily attendance, movements, log books and penalties',
   icon: Icons.fingerprint,
   color: Color(0xFF1F6F8B),
   groups: [
-    ModuleGroup(title: 'হাজিরা', resources: [attendanceResource, monthlyAttendanceResource, dailyBranchSummaryResource]),
-    ModuleGroup(title: 'মুভমেন্ট', resources: [movementResource, logBookResource, logBookPaymentResource]),
-    ModuleGroup(title: 'জরিমানা', resources: [myPenaltyResource, absentResolutionResource, penaltyAdminResource]),
-    ModuleGroup(title: 'হাজিরা মেশিন', resources: [deviceResource, devicePushResource, biometricIdResource]),
+    ModuleGroup(title: 'Attendance', resources: [attendanceResource, monthlyAttendanceResource, dailyBranchSummaryResource]),
+    ModuleGroup(title: 'Movement', resources: [movementResource, logBookResource, logBookPaymentResource]),
+    ModuleGroup(title: 'Penalties', resources: [myPenaltyResource, absentResolutionResource, penaltyAdminResource]),
+    ModuleGroup(title: 'Attendance Devices', resources: [deviceResource, devicePushResource, biometricIdResource]),
     ModuleGroup(
-      title: 'হাজিরার সেটিংস',
+      title: 'Attendance Settings',
       resources: [
         attendanceSettingResource,
         employeeTimeResource,
@@ -35,13 +35,13 @@ const attendanceMovementModule = ModuleSpec(
 
 const leaveModule = ModuleSpec(
   id: 'leave',
-  title: 'ছুটি',
-  subtitle: 'ছুটির আবেদন, অনুমোদন ও ব্যালেন্স',
+  title: 'Leave',
+  subtitle: 'Leave applications, approval and balances',
   icon: Icons.beach_access_outlined,
   color: Color(0xFF7A5C99),
   groups: [
-    ModuleGroup(title: 'আবেদন', resources: [leaveApplicationResource]),
-    ModuleGroup(title: 'ব্যালেন্স', resources: [leaveBalanceResource, leaveBalanceAdminResource]),
-    ModuleGroup(title: 'সেটিংস', resources: [leaveTypeResource, leaveTierResource]),
+    ModuleGroup(title: 'Application', resources: [leaveApplicationResource]),
+    ModuleGroup(title: 'Balance', resources: [leaveBalanceResource, leaveBalanceAdminResource]),
+    ModuleGroup(title: 'Settings', resources: [leaveTypeResource, leaveTierResource]),
   ],
 );

@@ -29,12 +29,12 @@ void main() {
       builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
       home: const LoginScreen(),
     ));
-    await tester.ensureVisible(find.text('লগইন করুন'));
+    await tester.ensureVisible(find.text('Log In'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('লগইন করুন'));
+    await tester.tap(find.text('Log In'));
     await tester.pumpAndSettle();
-    expect(find.text('ইউজারনেম বা ইমেইল দিন', skipOffstage: false), findsOneWidget);
-    expect(find.text('পাসওয়ার্ড দিন', skipOffstage: false), findsOneWidget);
+    expect(find.text('Enter username or email', skipOffstage: false), findsOneWidget);
+    expect(find.text('Enter password', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

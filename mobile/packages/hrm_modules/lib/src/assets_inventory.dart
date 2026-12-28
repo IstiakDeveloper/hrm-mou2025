@@ -20,33 +20,33 @@ bool _isOutToOther(Record r) => r['type'] == 'out' && readPath(r, 'recipient.emp
 bool _isNewProduct(Record v) => v['product_id'] == null;
 bool _hasNewProduct(Record v) => _isNewProduct(v) && '${v['new_product_name'] ?? ''}'.trim().isNotEmpty;
 
-const _branch = FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, required: true, optionsFrom: 'branches.branches', initialFrom: 'branchScope.branch_id');
-const _headOffice = FieldSpec('branch_id', 'প্রধান কার্যালয়', kind: FieldKind.select, required: true, optionsFrom: 'branches.headOffice', initialFrom: 'branches.headOffice.0.id');
-const _product = FieldSpec('product_id', 'পণ্য', kind: FieldKind.select, required: true, optionsFrom: 'products', initialFrom: 'product_id');
-const _quantity = FieldSpec('quantity', 'পরিমাণ', kind: FieldKind.number, required: true, min: 1, initialFrom: 'quantity');
-const _date = FieldSpec('movement_date', 'তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'movement_date');
-const _remarks = FieldSpec('remarks', 'মন্তব্য', kind: FieldKind.multiline, initialFrom: 'remarks');
+const _branch = FieldSpec('branch_id', 'Branch', kind: FieldKind.select, required: true, optionsFrom: 'branches.branches', initialFrom: 'branchScope.branch_id');
+const _headOffice = FieldSpec('branch_id', 'Head Office', kind: FieldKind.select, required: true, optionsFrom: 'branches.headOffice', initialFrom: 'branches.headOffice.0.id');
+const _product = FieldSpec('product_id', 'Product', kind: FieldKind.select, required: true, optionsFrom: 'products', initialFrom: 'product_id');
+const _quantity = FieldSpec('quantity', 'Quantity', kind: FieldKind.number, required: true, min: 1, initialFrom: 'quantity');
+const _date = FieldSpec('movement_date', 'Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'movement_date');
+const _remarks = FieldSpec('remarks', 'Remarks', kind: FieldKind.multiline, initialFrom: 'remarks');
 
 /// Editing keeps the entry in its branch.
-const _sameBranch = FieldSpec('branch_id', 'শাখা', kind: FieldKind.hidden, required: true, initialFrom: 'branch_id');
+const _sameBranch = FieldSpec('branch_id', 'Branch', kind: FieldKind.hidden, required: true, initialFrom: 'branch_id');
 
 const _stockInFields = [
-  FieldSpec('product_id', 'পণ্য', kind: FieldKind.select, optionsFrom: 'products', help: 'তালিকায় না থাকলে খালি রেখে নিচে নতুন পণ্যের নাম লিখুন।'),
-  FieldSpec('new_product_name', 'নতুন পণ্যের নাম', visibleWhen: _isNewProduct),
-  FieldSpec('new_product_unit', 'নতুন পণ্যের একক', kind: FieldKind.select, optionsFrom: 'units', initial: 'pcs', visibleWhen: _hasNewProduct),
+  FieldSpec('product_id', 'Product', kind: FieldKind.select, optionsFrom: 'products', help: 'If it is not in the list, leave this blank and enter the new product name below.'),
+  FieldSpec('new_product_name', 'New Product Name', visibleWhen: _isNewProduct),
+  FieldSpec('new_product_unit', 'New Product Unit', kind: FieldKind.select, optionsFrom: 'units', initial: 'pcs', visibleWhen: _hasNewProduct),
   _quantity,
   _date,
   _remarks,
 ];
 
 /// The web field `recipient_key` is `e:{employee}`, so it travels in the action path.
-const _recipientEmployee = FieldSpec('employee_id', 'প্রাপক কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees', dependsOn: 'branch_id', optionParent: 'current_branch_id', initialFrom: 'recipient.employee_id');
+const _recipientEmployee = FieldSpec('employee_id', 'Recipient Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees', dependsOn: 'branch_id', optionParent: 'current_branch_id', initialFrom: 'recipient.employee_id');
 const _disburseFields = [_product, _quantity, _recipientEmployee, _date, _remarks];
 
-const _stockIn = ActionSpec(id: 'stock-in', label: 'স্টক যোগ', path: 'inventory/operations/stock-in', permission: _create, when: _hasBranches, fields: [_branch, ..._stockInFields]);
+const _stockIn = ActionSpec(id: 'stock-in', label: 'Stock In', path: 'inventory/operations/stock-in', permission: _create, when: _hasBranches, fields: [_branch, ..._stockInFields]);
 const _stockInHeadOffice = ActionSpec(
   id: 'stock-in-head-office',
-  label: 'প্রধান কার্যালয়ে স্টক যোগ',
+  label: 'Stock In at Head Office',
   icon: Icons.add_business_outlined,
   path: 'inventory/operations/stock-in',
   permission: _create,
@@ -54,10 +54,10 @@ const _stockInHeadOffice = ActionSpec(
   fields: [_headOffice, ..._stockInFields],
 );
 
-const _disburse = ActionSpec(id: 'disburse', label: 'বিতরণ করুন', path: 'inventory/operations/disburse?recipient_key=e:{employee_id}', permission: _create, when: _hasBranches, fields: [_branch, ..._disburseFields]);
+const _disburse = ActionSpec(id: 'disburse', label: 'Disburse', path: 'inventory/operations/disburse?recipient_key=e:{employee_id}', permission: _create, when: _hasBranches, fields: [_branch, ..._disburseFields]);
 const _disburseHeadOffice = ActionSpec(
   id: 'disburse-head-office',
-  label: 'প্রধান কার্যালয় থেকে বিতরণ',
+  label: 'Disburse from Head Office',
   icon: Icons.outbox_outlined,
   path: 'inventory/operations/disburse?recipient_key=e:{employee_id}',
   permission: _create,
@@ -66,29 +66,29 @@ const _disburseHeadOffice = ActionSpec(
 );
 
 // People who are not employees are saved per branch, so these two need the branch chosen in the filter.
-const _filteredBranch = FieldSpec('branch_id', 'শাখা', kind: FieldKind.hidden, required: true, initialFrom: 'filters.branch_id');
+const _filteredBranch = FieldSpec('branch_id', 'Branch', kind: FieldKind.hidden, required: true, initialFrom: 'filters.branch_id');
 const _addRecipient = ActionSpec(
   id: 'add-recipient',
-  label: 'কর্মী নন এমন প্রাপক যোগ',
+  label: 'Add Non-Employee Recipient',
   icon: Icons.person_add_alt,
   path: 'inventory/operations/recipients',
   permission: _create,
   when: _hasFilteredBranch,
-  confirm: 'ফিল্টারে বাছাই করা শাখার প্রাপক তালিকায় নামটি যোগ হবে।',
-  fields: [_filteredBranch, FieldSpec('name', 'প্রাপকের নাম', required: true)],
+  confirm: 'The name will be added to the recipients of the branch selected in the filter.',
+  fields: [_filteredBranch, FieldSpec('name', 'Recipient Name', required: true)],
 );
 const _disburseToOther = ActionSpec(
   id: 'disburse-other',
-  label: 'অন্য প্রাপককে বিতরণ',
+  label: 'Disburse to Other Recipient',
   icon: Icons.outbox_outlined,
   path: 'inventory/operations/disburse?recipient_key=r:{recipient_id}',
   permission: _create,
   when: _hasFilteredBranch,
   formPath: 'inventory/operations/recipients?branch_id={filters.branch_id}',
-  confirm: 'ফিল্টারে বাছাই করা শাখার স্টক থেকে যাবে।',
+  confirm: 'Stock will be taken from the branch selected in the filter.',
   fields: [
     _filteredBranch,
-    FieldSpec('recipient_id', 'প্রাপক', kind: FieldKind.select, required: true, optionsFrom: 'saved', help: 'নাম না পেলে আগে “কর্মী নন এমন প্রাপক যোগ” থেকে যোগ করুন।'),
+    FieldSpec('recipient_id', 'Recipients', kind: FieldKind.select, required: true, optionsFrom: 'saved', help: 'If the name is missing, add it first with “Add Non-Employee Recipient”.'),
     _product,
     _quantity,
     _date,
@@ -99,7 +99,7 @@ const _disburseToOther = ActionSpec(
 const _movementActions = [
   ActionSpec(
     id: 'edit-in',
-    label: 'সম্পাদনা',
+    label: 'Edit',
     icon: Icons.edit_outlined,
     method: 'PUT',
     path: 'inventory/operations/movements/{id}',
@@ -110,7 +110,7 @@ const _movementActions = [
   ),
   ActionSpec(
     id: 'edit-out',
-    label: 'সম্পাদনা',
+    label: 'Edit',
     icon: Icons.edit_outlined,
     method: 'PUT',
     path: 'inventory/operations/movements/{id}?recipient_key=e:{employee_id}',
@@ -121,7 +121,7 @@ const _movementActions = [
   ),
   ActionSpec(
     id: 'edit-out-other',
-    label: 'সম্পাদনা',
+    label: 'Edit',
     icon: Icons.edit_outlined,
     method: 'PUT',
     path: 'inventory/operations/movements/{id}?recipient_key=r:{recipient_id}',
@@ -132,35 +132,35 @@ const _movementActions = [
   ),
   ActionSpec(
     id: 'delete',
-    label: 'মুছে ফেলুন',
+    label: 'Delete',
     icon: Icons.delete_outline,
     method: 'DELETE',
     path: 'inventory/operations/movements/{id}',
     permission: _delete,
     destructive: true,
-    confirm: 'এন্ট্রিটি মুছে যাবে এবং স্টকের হিসাব বদলে যাবে।',
+    confirm: 'The entry will be deleted and the stock will change.',
   ),
 ];
 
 const _movementFacts = [
-  ValueSpec('quantity', 'পরিমাণ', format: ValueFormat.number),
-  ValueSpec('product.unit', 'একক', format: ValueFormat.text),
-  ValueSpec('movement_date', 'তারিখ', format: ValueFormat.date),
-  ValueSpec('remarks', 'মন্তব্য', format: ValueFormat.text),
-  ValueSpec('creator.name', 'লিখেছেন'),
+  ValueSpec('quantity', 'Quantity', format: ValueFormat.number),
+  ValueSpec('product.unit', 'Unit', format: ValueFormat.text),
+  ValueSpec('movement_date', 'Date', format: ValueFormat.date),
+  ValueSpec('remarks', 'Remarks', format: ValueFormat.text),
+  ValueSpec('creator.name', 'Recorded By'),
 ];
 const _movementSubtitles = ['branch.name', 'recipient.employee.name_bn|recipient.name'];
 const _movementFilters = [
-  FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches.branches'),
-  FieldSpec('branch_id', 'প্রধান কার্যালয়', kind: FieldKind.select, optionsFrom: 'branches.headOffice'),
-  FieldSpec('product_id', 'পণ্য', kind: FieldKind.select, optionsFrom: 'products'),
-  FieldSpec('date_from', 'শুরুর তারিখ', kind: FieldKind.date),
-  FieldSpec('date_to', 'শেষ তারিখ', kind: FieldKind.date),
+  FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches.branches'),
+  FieldSpec('branch_id', 'Head Office', kind: FieldKind.select, optionsFrom: 'branches.headOffice'),
+  FieldSpec('product_id', 'Product', kind: FieldKind.select, optionsFrom: 'products'),
+  FieldSpec('date_from', 'Start Date', kind: FieldKind.date),
+  FieldSpec('date_to', 'End Date', kind: FieldKind.date),
 ];
 
 const _stockInList = ResourceSpec(
   id: 'inventory-stock-in',
-  title: 'স্টক গ্রহণ',
+  title: 'Stock In',
   path: 'inventory/operations',
   query: {'tab': 'in'},
   icon: Icons.move_to_inbox_outlined,
@@ -180,7 +180,7 @@ const _stockInList = ResourceSpec(
 
 const _disburseList = ResourceSpec(
   id: 'inventory-disburse',
-  title: 'পণ্য বিতরণ',
+  title: 'Disburse',
   path: 'inventory/operations',
   query: {'tab': 'out'},
   icon: Icons.outbox_outlined,
@@ -200,7 +200,7 @@ const _disburseList = ResourceSpec(
 
 const _ledger = ResourceSpec(
   id: 'inventory-operations',
-  title: 'স্টক লেনদেন',
+  title: 'Stock Transactions',
   path: 'inventory/operations',
   icon: Icons.swap_vert,
   permission: _view,
@@ -211,7 +211,7 @@ const _ledger = ResourceSpec(
   statusPath: 'type',
   facts: _movementFacts,
   filters: [
-    FieldSpec('tab', 'ধরন', kind: FieldKind.select, options: [Option('in', 'গ্রহণ'), Option('out', 'বিতরণ')]),
+    FieldSpec('tab', 'Type', kind: FieldKind.select, options: [Option('in', 'Received'), Option('out', 'Disbursed')]),
     ..._movementFilters,
   ],
   pageActions: [_stockIn, _stockInHeadOffice, _disburse, _disburseHeadOffice],
@@ -221,7 +221,7 @@ const _ledger = ResourceSpec(
 
 const _currentStock = ResourceSpec(
   id: 'inventory-current-stock',
-  title: 'বর্তমান স্টক',
+  title: 'Current Stock',
   path: 'inventory/operations',
   icon: Icons.warehouse_outlined,
   permission: _view,
@@ -229,47 +229,47 @@ const _currentStock = ResourceSpec(
   searchParam: null,
   titlePath: 'product_name',
   subtitlePaths: ['branch_name'],
-  facts: [ValueSpec('balance', 'আছে', format: ValueFormat.number)],
+  facts: [ValueSpec('balance', 'Available', format: ValueFormat.number)],
   filters: [
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches.branches'),
-    FieldSpec('branch_id', 'প্রধান কার্যালয়', kind: FieldKind.select, optionsFrom: 'branches.headOffice'),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches.branches'),
+    FieldSpec('branch_id', 'Head Office', kind: FieldKind.select, optionsFrom: 'branches.headOffice'),
   ],
   keywords: 'current stock balance available মজুদ বাকি',
 );
 
 const _productFields = [
-  FieldSpec('name', 'পণ্যের নাম', required: true, initialFrom: 'name'),
-  FieldSpec('code', 'কোড', initialFrom: 'code'),
-  FieldSpec('unit', 'একক', kind: FieldKind.select, required: true, optionsFrom: 'units', initial: 'pcs', initialFrom: 'unit'),
-  FieldSpec('is_active', 'সক্রিয়', kind: FieldKind.toggle, initial: true, initialFrom: 'is_active'),
+  FieldSpec('name', 'Product Name', required: true, initialFrom: 'name'),
+  FieldSpec('code', 'Code', initialFrom: 'code'),
+  FieldSpec('unit', 'Unit', kind: FieldKind.select, required: true, optionsFrom: 'units', initial: 'pcs', initialFrom: 'unit'),
+  FieldSpec('is_active', 'Active', kind: FieldKind.toggle, initial: true, initialFrom: 'is_active'),
 ];
 
 const _products = ResourceSpec(
   id: 'inventory-products',
-  title: 'পণ্য',
+  title: 'Products',
   path: 'inventory/products',
   icon: Icons.shopping_bag_outlined,
   permission: _view,
   listProp: 'products',
   subtitlePaths: ['code'],
   statusPath: 'is_active',
-  facts: [ValueSpec('unit', 'একক', format: ValueFormat.text)],
-  create: ActionSpec(id: 'create', label: 'নতুন পণ্য', path: 'inventory/products', permission: _create, fields: _productFields),
+  facts: [ValueSpec('unit', 'Unit', format: ValueFormat.text)],
+  create: ActionSpec(id: 'create', label: 'New Product', path: 'inventory/products', permission: _create, fields: _productFields),
   actions: [
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', icon: Icons.edit_outlined, method: 'PUT', path: 'inventory/products/{id}', permission: _edit, formPath: 'inventory/products', fields: _productFields),
-    ActionSpec(id: 'delete', label: 'মুছে ফেলুন', icon: Icons.delete_outline, method: 'DELETE', path: 'inventory/products/{id}', permission: _delete, destructive: true, confirm: 'পণ্যটি মুছে যাবে। এর স্টক লেনদেন থাকলে মোছা যাবে না।'),
+    ActionSpec(id: 'edit', label: 'Edit', icon: Icons.edit_outlined, method: 'PUT', path: 'inventory/products/{id}', permission: _edit, formPath: 'inventory/products', fields: _productFields),
+    ActionSpec(id: 'delete', label: 'Delete', icon: Icons.delete_outline, method: 'DELETE', path: 'inventory/products/{id}', permission: _delete, destructive: true, confirm: 'The product will be deleted. It cannot be deleted if it has stock transactions.'),
   ],
   keywords: 'product item goods পণ্য মালামাল',
 );
 
 const inventoryModule = ModuleSpec(
   id: 'inventory',
-  title: 'ইনভেন্টরি',
-  subtitle: 'পণ্য, স্টক গ্রহণ ও বিতরণ',
+  title: 'Inventory',
+  subtitle: 'Products, stock in and disbursement',
   icon: Icons.warehouse_outlined,
   color: Color(0xFF2F6F8F),
   groups: [
-    ModuleGroup(title: 'স্টক', resources: [_currentStock, _stockInList, _disburseList, _ledger]),
-    ModuleGroup(title: 'পণ্য', resources: [_products]),
+    ModuleGroup(title: 'Stock', resources: [_currentStock, _stockInList, _disburseList, _ledger]),
+    ModuleGroup(title: 'Product', resources: [_products]),
   ],
 );

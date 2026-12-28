@@ -74,7 +74,7 @@ class MousumiFeedback {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: const Text('ঠিক আছে'),
+                  child: const Text('OK'),
                 ),
               ),
             ],

@@ -6,16 +6,16 @@ import 'time_common.dart';
 const _view = 'movements.view';
 const _approve = 'movements.approve';
 
-const _typeOptions = [Option('official', 'দাপ্তরিক'), Option('personal', 'ব্যক্তিগত')];
+const _typeOptions = [Option('official', 'Official'), Option('personal', 'Personal')];
 
-const _movementEmployee = FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees', optionLabel: employeeOption, initialFrom: 'movement.employee_id|currentEmployee.id');
-const _movementType = FieldSpec('movement_type', 'মুভমেন্টের ধরন', kind: FieldKind.select, required: true, options: _typeOptions, initialFrom: 'movement.movement_type', initial: 'official', help: 'সাপ্তাহিক ছুটির দিনে সব মুভমেন্ট ব্যক্তিগত ধরা হয়।');
+const _movementEmployee = FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees', optionLabel: employeeOption, initialFrom: 'movement.employee_id|currentEmployee.id');
+const _movementType = FieldSpec('movement_type', 'Movement Type', kind: FieldKind.select, required: true, options: _typeOptions, initialFrom: 'movement.movement_type', initial: 'official', help: 'Movements on weekend days are treated as personal.');
 const _movementDetails = [
-  FieldSpec('from_datetime', 'শুরুর সময়', kind: FieldKind.datetime, required: true, initialFrom: 'movement.from_datetime'),
-  FieldSpec('to_datetime', 'ফেরার সম্ভাব্য সময়', kind: FieldKind.datetime, required: true, initialFrom: 'movement.to_datetime'),
-  FieldSpec('destination', 'গন্তব্য', required: true, initialFrom: 'movement.destination'),
-  FieldSpec('purpose', 'উদ্দেশ্য', kind: FieldKind.multiline, required: true, initialFrom: 'movement.purpose'),
-  FieldSpec('remarks', 'মন্তব্য', kind: FieldKind.multiline, initialFrom: 'movement.remarks'),
+  FieldSpec('from_datetime', 'Start Time', kind: FieldKind.datetime, required: true, initialFrom: 'movement.from_datetime'),
+  FieldSpec('to_datetime', 'Expected Return Time', kind: FieldKind.datetime, required: true, initialFrom: 'movement.to_datetime'),
+  FieldSpec('destination', 'Destination', required: true, initialFrom: 'movement.destination'),
+  FieldSpec('purpose', 'Purpose', kind: FieldKind.multiline, required: true, initialFrom: 'movement.purpose'),
+  FieldSpec('remarks', 'Remarks', kind: FieldKind.multiline, initialFrom: 'movement.remarks'),
 ];
 
 /// HR may pick someone from an allowed branch; the server checks that branch.
@@ -26,7 +26,7 @@ const _createMovementFields = [
   _movementType,
   FieldSpec('isMultiDayAllowedForCurrent', '', kind: FieldKind.hidden, initialFrom: 'isMultiDayAllowedForCurrent'),
   FieldSpec('isAdmin', '', kind: FieldKind.hidden, initialFrom: 'isAdmin'),
-  FieldSpec('is_multi_day', 'একাধিক দিনের মুভমেন্ট', kind: FieldKind.toggle, visibleWhen: _multiDayPossible, help: 'শুধু অনুমোদিত শাখার জন্য। বন্ধ থাকলে একই দিনে ফিরতে হবে।'),
+  FieldSpec('is_multi_day', 'Multi-day movement', kind: FieldKind.toggle, visibleWhen: _multiDayPossible, help: 'Only for allowed branches. If off, return must be on the same day.'),
   ..._movementDetails,
 ];
 
@@ -37,7 +37,7 @@ const _editMovementFields = [
   _movementType,
   ..._movementDetails,
   FieldSpec('status', '', kind: FieldKind.hidden, initialFrom: 'movement.status'),
-  FieldSpec('actual_return_datetime', 'প্রকৃত ফেরার সময়', kind: FieldKind.datetime, required: true, visibleWhen: _wasCompleted, initialFrom: 'movement.actual_return_datetime'),
+  FieldSpec('actual_return_datetime', 'Actual Return Time', kind: FieldKind.datetime, required: true, visibleWhen: _wasCompleted, initialFrom: 'movement.actual_return_datetime'),
 ];
 
 bool _forgotReturn(Record values) => values['forgot_return_time'] == true;
@@ -46,16 +46,16 @@ bool _firstMeter(Record values) => _withLogBook(values) && values['last_end_mete
 bool _officialLogBook(Record values) => _withLogBook(values) && values['movement_type'] != 'personal';
 
 const _completeFields = [
-  FieldSpec('work_result', 'কী কাজ হয়েছে', kind: FieldKind.multiline, required: true, help: 'কমপক্ষে ৫ অক্ষর লিখুন।'),
-  FieldSpec('forgot_return_time', 'আগে বন্ধ করতে ভুলে গিয়েছিলাম', kind: FieldKind.toggle),
-  FieldSpec('actual_return_datetime', 'প্রকৃত ফেরার সময়', kind: FieldKind.datetime, required: true, visibleWhen: _forgotReturn),
-  FieldSpec('create_log_book', 'লগ বুকে লিখুন', kind: FieldKind.toggle, initial: true),
-  FieldSpec('start_place', 'কোথা থেকে শুরু', visibleWhen: _withLogBook, initialFrom: 'start_place|employee.branch.name'),
+  FieldSpec('work_result', 'Work Result', kind: FieldKind.multiline, required: true, help: 'Enter at least 5 characters.'),
+  FieldSpec('forgot_return_time', 'I forgot to close it earlier', kind: FieldKind.toggle),
+  FieldSpec('actual_return_datetime', 'Actual Return Time', kind: FieldKind.datetime, required: true, visibleWhen: _forgotReturn),
+  FieldSpec('create_log_book', 'Add to log book', kind: FieldKind.toggle, initial: true),
+  FieldSpec('start_place', 'Start Location', visibleWhen: _withLogBook, initialFrom: 'start_place|employee.branch.name'),
   FieldSpec('movement_type', '', kind: FieldKind.hidden, initialFrom: 'movement_type'),
   FieldSpec('last_end_meter_reading', '', kind: FieldKind.hidden, initialFrom: 'last_end_meter_reading|start_meter_reading'),
-  FieldSpec('start_meter_reading', 'শুরুর মিটার', kind: FieldKind.number, required: true, min: 0, visibleWhen: _firstMeter),
-  FieldSpec('end_meter_reading', 'শেষ মিটার', kind: FieldKind.number, required: true, min: 0, visibleWhen: _withLogBook, help: 'শুরুর মিটারের সমান বা বেশি হতে হবে।'),
-  FieldSpec('personal_km', 'ব্যক্তিগত km', kind: FieldKind.number, min: 0, visibleWhen: _officialLogBook, help: 'মোট দূরত্বের মধ্যে ব্যক্তিগত কাজে কত km।'),
+  FieldSpec('start_meter_reading', 'Start Meter', kind: FieldKind.number, required: true, min: 0, visibleWhen: _firstMeter),
+  FieldSpec('end_meter_reading', 'End Meter', kind: FieldKind.number, required: true, min: 0, visibleWhen: _withLogBook, help: 'Must be equal to or more than the start meter.'),
+  FieldSpec('personal_km', 'Personal km', kind: FieldKind.number, min: 0, visibleWhen: _officialLogBook, help: 'Personal km out of the total distance.'),
 ];
 
 const _editable = {'active', 'completed', 'pending', 'approved'};
@@ -70,8 +70,8 @@ bool _canCancelMovement(Record r) => isPending(r) || (r['canEdit'] == true && (r
 String _movementOption(Record row) => '${readFirst(row, employeeTitle) ?? row['id']} · ${date(row['from_datetime'])} · ${row['destination'] ?? ''}';
 
 const _movementFilters = [
-  FieldSpec('status', 'অবস্থা', kind: FieldKind.select, options: [Option('active', 'চলমান'), Option('completed', 'সম্পন্ন')]),
-  FieldSpec('movement_type', 'ধরন', kind: FieldKind.select, options: _typeOptions),
+  FieldSpec('status', 'Status', kind: FieldKind.select, options: [Option('active', 'Ongoing'), Option('completed', 'Completed')]),
+  FieldSpec('movement_type', 'Type', kind: FieldKind.select, options: _typeOptions),
   fromDateFilter,
   toDateFilter,
   employeeFilter,
@@ -83,7 +83,7 @@ const _movementFilters = [
 
 const movementResource = ResourceSpec(
   id: 'movements',
-  title: 'মুভমেন্ট',
+  title: 'Movements',
   path: 'movements',
   icon: Icons.directions_walk,
   permission: _view,
@@ -92,49 +92,49 @@ const movementResource = ResourceSpec(
   subtitlePaths: ['destination', 'purpose'],
   statusPath: 'status',
   facts: [
-    ValueSpec('movement_type', 'ধরন', format: ValueFormat.status),
-    ValueSpec('from_datetime', 'শুরু', format: ValueFormat.dateTime),
-    ValueSpec('actual_return_datetime|to_datetime', 'ফেরা', format: ValueFormat.dateTime),
+    ValueSpec('movement_type', 'Type', format: ValueFormat.status),
+    ValueSpec('from_datetime', 'Start', format: ValueFormat.dateTime),
+    ValueSpec('actual_return_datetime|to_datetime', 'Returned', format: ValueFormat.dateTime),
   ],
   filters: _movementFilters,
   summary: [
-    ValueSpec('summary.total', 'মোট'),
-    ValueSpec('summary.active', 'চলমান'),
-    ValueSpec('summary.completed', 'সম্পন্ন'),
+    ValueSpec('summary.total', 'Total'),
+    ValueSpec('summary.active', 'Ongoing'),
+    ValueSpec('summary.completed', 'Completed'),
   ],
   detailPath: 'movements/{id}',
   detailProp: 'movement',
   sections: [
-    SectionSpec('মুভমেন্ট', values: [
-      ValueSpec('movement_type', 'ধরন', format: ValueFormat.status),
-      ValueSpec('destination', 'গন্তব্য'),
-      ValueSpec('purpose', 'উদ্দেশ্য'),
-      ValueSpec('from_datetime', 'শুরু', format: ValueFormat.dateTime),
-      ValueSpec('to_datetime', 'ফেরার সম্ভাব্য সময়', format: ValueFormat.dateTime),
-      ValueSpec('actual_return_datetime', 'প্রকৃত ফেরা', format: ValueFormat.dateTime),
-      ValueSpec('is_multi_day', 'একাধিক দিন', format: ValueFormat.yesNo),
-      ValueSpec('last_end_meter_reading', 'আগের শেষ মিটার'),
-      ValueSpec('work_result', 'কাজের ফল'),
-      ValueSpec('remarks', 'মন্তব্য'),
+    SectionSpec('Movement', values: [
+      ValueSpec('movement_type', 'Type', format: ValueFormat.status),
+      ValueSpec('destination', 'Destination'),
+      ValueSpec('purpose', 'Purpose'),
+      ValueSpec('from_datetime', 'Start', format: ValueFormat.dateTime),
+      ValueSpec('to_datetime', 'Expected Return Time', format: ValueFormat.dateTime),
+      ValueSpec('actual_return_datetime', 'Actual Return', format: ValueFormat.dateTime),
+      ValueSpec('is_multi_day', 'Multi-Day', format: ValueFormat.yesNo),
+      ValueSpec('last_end_meter_reading', 'Last End Meter'),
+      ValueSpec('work_result', 'Work Result'),
+      ValueSpec('remarks', 'Remarks'),
     ]),
-    SectionSpec('কর্মী', values: [
+    SectionSpec('Employee', values: [
       ValueSpec('employee.pin', 'PIN', format: ValueFormat.text),
-      ValueSpec('employee.designation.name', 'পদবি'),
-      ValueSpec('employee.department.name', 'বিভাগ'),
-      ValueSpec('employee.branch.name', 'শাখা'),
+      ValueSpec('employee.designation.name', 'Designation'),
+      ValueSpec('employee.department.name', 'Department'),
+      ValueSpec('employee.branch.name', 'Branch'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন মুভমেন্ট', path: 'movements', icon: Icons.add, permission: 'movements.create', formPath: 'movements/create', fields: _createMovementFields),
+  create: ActionSpec(id: 'create', label: 'New Movement', path: 'movements', icon: Icons.add, permission: 'movements.create', formPath: 'movements/create', fields: _createMovementFields),
   actions: [
-    ActionSpec(id: 'complete', label: 'মুভমেন্ট শেষ করুন', path: 'movements/{id}/complete', icon: Icons.flag_outlined, permission: 'movements.complete', primary: true, when: _canClose, fields: _completeFields),
-    ActionSpec(id: 'edit', label: 'মুভমেন্ট সংশোধন', path: 'movements/{id}', method: 'PUT', icon: Icons.edit_outlined, permission: 'movements.edit', when: _canEditMovement, formPath: 'movements/{id}/edit', fields: _editMovementFields),
-    ActionSpec(id: 'cancel', label: 'মুভমেন্ট বাতিল', path: 'movements/{id}/cancel', icon: Icons.cancel_outlined, permission: 'movements.cancel', when: _canCancelMovement, confirm: 'মুভমেন্টটি বাতিল হবে।', destructive: true),
-    ActionSpec(id: 'delete', label: 'মুভমেন্ট মুছুন', path: 'movements/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: 'movements.delete', when: _canDelete, confirm: 'মুভমেন্টটি স্থায়ীভাবে মুছে যাবে।', destructive: true, closes: true),
+    ActionSpec(id: 'complete', label: 'Complete Movement', path: 'movements/{id}/complete', icon: Icons.flag_outlined, permission: 'movements.complete', primary: true, when: _canClose, fields: _completeFields),
+    ActionSpec(id: 'edit', label: 'Edit Movement', path: 'movements/{id}', method: 'PUT', icon: Icons.edit_outlined, permission: 'movements.edit', when: _canEditMovement, formPath: 'movements/{id}/edit', fields: _editMovementFields),
+    ActionSpec(id: 'cancel', label: 'Cancel Movement', path: 'movements/{id}/cancel', icon: Icons.cancel_outlined, permission: 'movements.cancel', when: _canCancelMovement, confirm: 'The movement will be cancelled.', destructive: true),
+    ActionSpec(id: 'delete', label: 'Delete Movement', path: 'movements/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: 'movements.delete', when: _canDelete, confirm: 'The movement will be permanently deleted.', destructive: true, closes: true),
   ],
   pageActions: [
     ActionSpec(
       id: 'export',
-      label: 'এক্সেল ফাইল নামান',
+      label: 'Download Excel',
       path: 'movements/export/xlsx',
       method: 'GET',
       icon: Icons.download_outlined,
@@ -143,8 +143,8 @@ const movementResource = ResourceSpec(
       fields: [
         fromDateFilter,
         toDateFilter,
-        FieldSpec('status', 'অবস্থা', kind: FieldKind.select, options: [Option('active', 'চলমান'), Option('completed', 'সম্পন্ন')]),
-        FieldSpec('movement_type', 'ধরন', kind: FieldKind.select, options: _typeOptions),
+        FieldSpec('status', 'Status', kind: FieldKind.select, options: [Option('active', 'Ongoing'), Option('completed', 'Completed')]),
+        FieldSpec('movement_type', 'Type', kind: FieldKind.select, options: _typeOptions),
         branchFilter,
         departmentFilter,
         employeeFilter,
@@ -152,27 +152,27 @@ const movementResource = ResourceSpec(
     ),
     ActionSpec(
       id: 'bulk-delete',
-      label: 'একসঙ্গে কয়েকটি মুছুন',
+      label: 'Delete Several',
       path: 'movements/bulk-destroy',
       icon: Icons.delete_sweep_outlined,
       permission: 'movements.delete',
       formPath: 'movements?per_page=100',
-      confirm: 'চলতি মাসের শেষ ১০০টি মুভমেন্ট দেখানো হচ্ছে। বাছাই করাগুলো স্থায়ীভাবে মুছে যাবে।',
+      confirm: 'Shows the last 100 movements of this month. The selected ones will be permanently deleted.',
       destructive: true,
-      fields: [FieldSpec('ids', 'মুভমেন্ট', kind: FieldKind.multiSelect, required: true, optionsFrom: 'movements', optionLabel: _movementOption)],
+      fields: [FieldSpec('ids', 'Movement', kind: FieldKind.multiSelect, required: true, optionsFrom: 'movements', optionLabel: _movementOption)],
     ),
   ],
   keywords: 'movement visit tour field official personal মুভমেন্ট ভ্রমণ মাঠ পরিদর্শন বাইরে',
 );
 
-const _payOptions = [Option('unpaid', 'অপরিশোধিত'), Option('paid', 'পরিশোধিত')];
-const _scopeFilter = FieldSpec('view', 'কার তথ্য', kind: FieldKind.select, options: [Option('team', 'সবার'), Option('mine', 'শুধু আমার')]);
+const _payOptions = [Option('unpaid', 'Unpaid'), Option('paid', 'Paid')];
+const _scopeFilter = FieldSpec('view', 'Show', kind: FieldKind.select, options: [Option('team', 'Everyone'), Option('mine', 'Only mine')]);
 
 bool _canManageLogBook(Record r) => r['canManageLogBook'] == true;
 
 const logBookResource = ResourceSpec(
   id: 'movement-log-books',
-  title: 'লগ বুক',
+  title: 'Log Books',
   path: 'movement-log-books',
   icon: Icons.menu_book_outlined,
   permission: _view,
@@ -181,14 +181,14 @@ const logBookResource = ResourceSpec(
   subtitlePaths: ['destination', 'purpose'],
   statusPath: 'payment_status',
   facts: [
-    ValueSpec('date', 'তারিখ', format: ValueFormat.date),
-    ValueSpec('distance_km', 'মোট km'),
-    ValueSpec('official_km', 'দাপ্তরিক km'),
-    ValueSpec('personal_km', 'ব্যক্তিগত km'),
+    ValueSpec('date', 'Date', format: ValueFormat.date),
+    ValueSpec('distance_km', 'Total km'),
+    ValueSpec('official_km', 'Official km'),
+    ValueSpec('personal_km', 'Personal km'),
   ],
   filters: [
     _scopeFilter,
-    FieldSpec('payment_status', 'বিলের অবস্থা', kind: FieldKind.select, options: _payOptions),
+    FieldSpec('payment_status', 'Bill Status', kind: FieldKind.select, options: _payOptions),
     fromDateFilter,
     toDateFilter,
     employeeFilter,
@@ -198,40 +198,40 @@ const logBookResource = ResourceSpec(
     zoneFilter,
   ],
   summary: [
-    ValueSpec('summary.totalKm', 'মোট km'),
-    ValueSpec('summary.officialKm', 'দাপ্তরিক km'),
-    ValueSpec('summary.unpaid', 'অপরিশোধিত'),
+    ValueSpec('summary.totalKm', 'Total km'),
+    ValueSpec('summary.officialKm', 'Official km'),
+    ValueSpec('summary.unpaid', 'Unpaid'),
   ],
   detailPath: 'movement-log-books/{id}',
   detailProp: 'logBook',
   sections: [
-    SectionSpec('যাত্রা', values: [
-      ValueSpec('date', 'তারিখ', format: ValueFormat.date),
-      ValueSpec('start_place', 'শুরুর স্থান'),
-      ValueSpec('destination', 'গন্তব্য'),
-      ValueSpec('purpose', 'উদ্দেশ্য'),
-      ValueSpec('start_time', 'শুরুর সময়', format: ValueFormat.dateTime),
-      ValueSpec('return_time', 'ফেরার সময়', format: ValueFormat.dateTime),
-      ValueSpec('work_result', 'কাজের ফল'),
+    SectionSpec('Trip', values: [
+      ValueSpec('date', 'Date', format: ValueFormat.date),
+      ValueSpec('start_place', 'Start Location'),
+      ValueSpec('destination', 'Destination'),
+      ValueSpec('purpose', 'Purpose'),
+      ValueSpec('start_time', 'Start Time', format: ValueFormat.dateTime),
+      ValueSpec('return_time', 'Return Time', format: ValueFormat.dateTime),
+      ValueSpec('work_result', 'Work Result'),
     ]),
-    SectionSpec('মিটার ও দূরত্ব', values: [
-      ValueSpec('start_meter_reading', 'শুরুর মিটার'),
-      ValueSpec('end_meter_reading', 'শেষ মিটার'),
-      ValueSpec('distance_km', 'মোট km'),
-      ValueSpec('personal_km', 'ব্যক্তিগত km'),
-      ValueSpec('official_km', 'দাপ্তরিক km'),
-      ValueSpec('ratePerKm', 'প্রতি km', format: ValueFormat.money),
+    SectionSpec('Meter & Distance', values: [
+      ValueSpec('start_meter_reading', 'Start Meter'),
+      ValueSpec('end_meter_reading', 'End Meter'),
+      ValueSpec('distance_km', 'Total km'),
+      ValueSpec('personal_km', 'Personal km'),
+      ValueSpec('official_km', 'Official km'),
+      ValueSpec('ratePerKm', 'Per km', format: ValueFormat.money),
     ]),
-    SectionSpec('বিল', values: [
-      ValueSpec('payment_status', 'অবস্থা', format: ValueFormat.status),
-      ValueSpec('payment_batch.status', 'মাসিক বিলের অবস্থা', format: ValueFormat.status),
-      ValueSpec('payment_batch.voucher_no', 'ভাউচার নম্বর', format: ValueFormat.text),
+    SectionSpec('Bill', values: [
+      ValueSpec('payment_status', 'Status', format: ValueFormat.status),
+      ValueSpec('payment_batch.status', 'Monthly Bill Status', format: ValueFormat.status),
+      ValueSpec('payment_batch.voucher_no', 'Voucher Number', format: ValueFormat.text),
     ]),
   ],
   actions: [
     ActionSpec(
       id: 'edit',
-      label: 'লগ বুক সংশোধন',
+      label: 'Edit Log Book',
       path: 'movement-log-books/{id}',
       method: 'PUT',
       icon: Icons.edit_outlined,
@@ -239,21 +239,21 @@ const logBookResource = ResourceSpec(
       when: _canManageLogBook,
       formPath: 'movement-log-books/{id}/edit',
       fields: [
-        FieldSpec('start_place', 'শুরুর স্থান', required: true, initialFrom: 'logBook.start_place'),
-        FieldSpec('destination', 'গন্তব্য', initialFrom: 'logBook.destination'),
-        FieldSpec('purpose', 'উদ্দেশ্য', required: true, initialFrom: 'logBook.purpose'),
-        FieldSpec('start_meter_reading', 'শুরুর মিটার', kind: FieldKind.number, required: true, min: 0, initialFrom: 'logBook.start_meter_reading'),
-        FieldSpec('end_meter_reading', 'শেষ মিটার', kind: FieldKind.number, required: true, min: 0, initialFrom: 'logBook.end_meter_reading', help: 'শুরুর মিটারের চেয়ে বেশি হতে হবে।'),
-        FieldSpec('personal_km', 'ব্যক্তিগত km', kind: FieldKind.number, min: 0, initialFrom: 'logBook.personal_km'),
-        FieldSpec('work_result', 'কাজের ফল', kind: FieldKind.multiline, initialFrom: 'logBook.work_result'),
+        FieldSpec('start_place', 'Start Location', required: true, initialFrom: 'logBook.start_place'),
+        FieldSpec('destination', 'Destination', initialFrom: 'logBook.destination'),
+        FieldSpec('purpose', 'Purpose', required: true, initialFrom: 'logBook.purpose'),
+        FieldSpec('start_meter_reading', 'Start Meter', kind: FieldKind.number, required: true, min: 0, initialFrom: 'logBook.start_meter_reading'),
+        FieldSpec('end_meter_reading', 'End Meter', kind: FieldKind.number, required: true, min: 0, initialFrom: 'logBook.end_meter_reading', help: 'Must be more than the start meter.'),
+        FieldSpec('personal_km', 'Personal km', kind: FieldKind.number, min: 0, initialFrom: 'logBook.personal_km'),
+        FieldSpec('work_result', 'Work Result', kind: FieldKind.multiline, initialFrom: 'logBook.work_result'),
       ],
     ),
-    ActionSpec(id: 'delete', label: 'লগ বুক মুছুন', path: 'movement-log-books/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canManageLogBook, confirm: 'লগ বুকের এই লেখা মুছে যাবে। মাসিক বিল অপেক্ষমাণ থাকলে হিসাবও বদলাবে।', destructive: true, closes: true),
+    ActionSpec(id: 'delete', label: 'Delete Log Book', path: 'movement-log-books/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canManageLogBook, confirm: 'This log book entry will be deleted. A pending monthly bill will be recalculated.', destructive: true, closes: true),
   ],
   pageActions: [
     ActionSpec(
       id: 'export',
-      label: 'এক্সেল ফাইল নামান',
+      label: 'Download Excel',
       path: 'movement-log-books/export/xlsx',
       method: 'GET',
       icon: Icons.download_outlined,
@@ -262,7 +262,7 @@ const logBookResource = ResourceSpec(
       fields: [
         fromDateFilter,
         toDateFilter,
-        FieldSpec('payment_status', 'বিলের অবস্থা', kind: FieldKind.select, options: _payOptions),
+        FieldSpec('payment_status', 'Bill Status', kind: FieldKind.select, options: _payOptions),
         employeeFilter,
         branchFilter,
         departmentFilter,
@@ -279,7 +279,7 @@ bool _canRejectPayment(Record r) => r['canReject'] == true;
 
 const logBookPaymentResource = ResourceSpec(
   id: 'movement-log-book-payments',
-  title: 'লগ বুকের মাসিক বিল',
+  title: 'Monthly Log Book Bills',
   path: 'movement-log-book-payments',
   icon: Icons.receipt_long_outlined,
   permission: _view,
@@ -289,136 +289,136 @@ const logBookPaymentResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_amount',
   facts: [
-    ValueSpec('period_month', 'মাস'),
-    ValueSpec('period_year', 'বছর', format: ValueFormat.text),
-    ValueSpec('billed_official_km', 'বিলের km'),
-    ValueSpec('entry_count', 'যাত্রা'),
+    ValueSpec('period_month', 'Month'),
+    ValueSpec('period_year', 'Year', format: ValueFormat.text),
+    ValueSpec('billed_official_km', 'Billed km'),
+    ValueSpec('entry_count', 'Trip'),
   ],
   filters: [
     _scopeFilter,
     FieldSpec(
       'status',
-      'অবস্থা',
+      'Status',
       kind: FieldKind.select,
       options: [
-        Option('my_pending', 'আমার কাছে অপেক্ষমাণ'),
-        Option('pending', 'অপেক্ষমাণ'),
-        Option('recommended', 'সুপারিশকৃত'),
-        Option('in_process', 'প্রক্রিয়াধীন'),
-        Option('paid', 'পরিশোধিত'),
-        Option('rejected', 'বাতিল'),
+        Option('my_pending', 'Waiting for me'),
+        Option('pending', 'Pending'),
+        Option('recommended', 'Recommended'),
+        Option('in_process', 'In Process'),
+        Option('paid', 'Paid'),
+        Option('rejected', 'Rejected'),
       ],
     ),
-    FieldSpec('period_month', 'মাস', kind: FieldKind.select, options: monthOptions),
-    FieldSpec('period_year', 'বছর', kind: FieldKind.number, min: 2020, max: 2100),
+    FieldSpec('period_month', 'Month', kind: FieldKind.select, options: monthOptions),
+    FieldSpec('period_year', 'Year', kind: FieldKind.number, min: 2020, max: 2100),
   ],
   summary: [
-    ValueSpec('myPendingCounts.total', 'আমার কাছে অপেক্ষমাণ'),
-    ValueSpec('summary.pendingAmount', 'অপেক্ষমাণ টাকা', format: ValueFormat.money),
-    ValueSpec('summary.totalAmount', 'অনুমোদিত টাকা', format: ValueFormat.money),
+    ValueSpec('myPendingCounts.total', 'Waiting for me'),
+    ValueSpec('summary.pendingAmount', 'Pending Amount', format: ValueFormat.money),
+    ValueSpec('summary.totalAmount', 'Approved Amount', format: ValueFormat.money),
   ],
   detailPath: 'movement-log-book-payments/{id}',
   detailProp: 'payment',
   sections: [
-    SectionSpec('বিল', values: [
-      ValueSpec('voucher_no', 'ভাউচার নম্বর', format: ValueFormat.text),
-      ValueSpec('period_month', 'মাস'),
-      ValueSpec('period_year', 'বছর', format: ValueFormat.text),
-      ValueSpec('total_official_km', 'মোট দাপ্তরিক km'),
-      ValueSpec('km_limit', 'km সীমা'),
-      ValueSpec('billed_official_km', 'বিলের km'),
-      ValueSpec('rate_per_km', 'প্রতি km', format: ValueFormat.money),
-      ValueSpec('total_amount', 'মোট টাকা', format: ValueFormat.money),
+    SectionSpec('Bill', values: [
+      ValueSpec('voucher_no', 'Voucher Number', format: ValueFormat.text),
+      ValueSpec('period_month', 'Month'),
+      ValueSpec('period_year', 'Year', format: ValueFormat.text),
+      ValueSpec('total_official_km', 'Total Official km'),
+      ValueSpec('km_limit', 'km Limit'),
+      ValueSpec('billed_official_km', 'Billed km'),
+      ValueSpec('rate_per_km', 'Per km', format: ValueFormat.money),
+      ValueSpec('total_amount', 'Total Amount', format: ValueFormat.money),
     ]),
-    SectionSpec('অনুমোদন', values: [
-      ValueSpec('processor.name', 'জমা দিয়েছেন'),
-      ValueSpec('processed_at', 'জমার সময়', format: ValueFormat.dateTime),
-      ValueSpec('recommender.name', 'সুপারিশ করেছেন'),
-      ValueSpec('recommended_at', 'সুপারিশের সময়', format: ValueFormat.dateTime),
-      ValueSpec('recommendation_remarks', 'সুপারিশের মন্তব্য'),
-      ValueSpec('approver.name', 'সিদ্ধান্ত দিয়েছেন'),
-      ValueSpec('approved_at', 'সিদ্ধান্তের সময়', format: ValueFormat.dateTime),
-      ValueSpec('approval_remarks', 'সিদ্ধান্তের মন্তব্য'),
+    SectionSpec('Approve', values: [
+      ValueSpec('processor.name', 'Submitted By'),
+      ValueSpec('processed_at', 'Submitted At', format: ValueFormat.dateTime),
+      ValueSpec('recommender.name', 'Recommended By'),
+      ValueSpec('recommended_at', 'Recommended At', format: ValueFormat.dateTime),
+      ValueSpec('recommendation_remarks', 'Recommendation Remarks'),
+      ValueSpec('approver.name', 'Decided By'),
+      ValueSpec('approved_at', 'Decided At', format: ValueFormat.dateTime),
+      ValueSpec('approval_remarks', 'Decision Remarks'),
     ]),
-    SectionSpec('যাত্রার তালিকা', listPath: 'log_books', itemTitle: 'date', itemValues: [
-      ValueSpec('start_place', 'শুরু'),
-      ValueSpec('destination', 'গন্তব্য'),
-      ValueSpec('purpose', 'উদ্দেশ্য'),
-      ValueSpec('start_meter_reading', 'শুরুর মিটার'),
-      ValueSpec('end_meter_reading', 'শেষ মিটার'),
-      ValueSpec('official_km', 'দাপ্তরিক km'),
-      ValueSpec('personal_km', 'ব্যক্তিগত km'),
+    SectionSpec('Trips', listPath: 'log_books', itemTitle: 'date', itemValues: [
+      ValueSpec('start_place', 'Start'),
+      ValueSpec('destination', 'Destination'),
+      ValueSpec('purpose', 'Purpose'),
+      ValueSpec('start_meter_reading', 'Start Meter'),
+      ValueSpec('end_meter_reading', 'End Meter'),
+      ValueSpec('official_km', 'Official km'),
+      ValueSpec('personal_km', 'Personal km'),
     ]),
   ],
   create: ActionSpec(
     id: 'process',
-    label: 'আমার বিল জমা দিন',
+    label: 'Submit My Bill',
     path: 'movement-log-book-payments/process',
     icon: Icons.add,
     permission: _view,
     when: _canProcess,
-    confirm: 'মাসের শেষ দিন পর্যন্ত আপনার সব অপরিশোধিত লগ বুক এই বিলে যাবে।',
+    confirm: 'All your unpaid log books up to the end of the month will be included in this bill.',
     fields: [
-      FieldSpec('period_month', 'মাস', kind: FieldKind.select, required: true, options: monthOptions),
-      FieldSpec('period_year', 'বছর', kind: FieldKind.number, required: true, min: 2020, max: 2100),
+      FieldSpec('period_month', 'Month', kind: FieldKind.select, required: true, options: monthOptions),
+      FieldSpec('period_year', 'Year', kind: FieldKind.number, required: true, min: 2020, max: 2100),
     ],
   ),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন', path: 'movement-log-book-payments/{id}/approve', permission: _view, primary: true, when: _canApprovePayment, fields: [FieldSpec('approval_remarks', 'মন্তব্য', kind: FieldKind.multiline)]),
-    ActionSpec(id: 'recommend', label: 'সুপারিশ', path: 'movement-log-book-payments/{id}/recommend', icon: Icons.thumb_up_outlined, permission: _view, primary: true, when: _canRecommend, fields: [FieldSpec('recommendation_remarks', 'মন্তব্য', kind: FieldKind.multiline)]),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'movement-log-book-payments/{id}/approve', permission: _view, primary: true, when: _canApprovePayment, fields: [FieldSpec('approval_remarks', 'Remarks', kind: FieldKind.multiline)]),
+    ActionSpec(id: 'recommend', label: 'Recommendation', path: 'movement-log-book-payments/{id}/recommend', icon: Icons.thumb_up_outlined, permission: _view, primary: true, when: _canRecommend, fields: [FieldSpec('recommendation_remarks', 'Remarks', kind: FieldKind.multiline)]),
     ActionSpec(
       id: 'reject',
-      label: 'বাতিল',
+      label: 'Reject',
       path: 'movement-log-book-payments/{id}/reject',
       icon: Icons.close,
       permission: _view,
       when: _canRejectPayment,
-      confirm: 'লগ বুকগুলো আবার অপরিশোধিত হবে।',
+      confirm: 'The log books will become unpaid again.',
       destructive: true,
-      fields: [FieldSpec('approval_remarks', 'বাতিলের কারণ', kind: FieldKind.multiline, required: true, help: 'কমপক্ষে ৩ অক্ষর লিখুন।')],
+      fields: [FieldSpec('approval_remarks', 'Rejection Reason', kind: FieldKind.multiline, required: true, help: 'Enter at least 3 characters.')],
     ),
-    ActionSpec(id: 'delete', label: 'বিল মুছুন', path: 'movement-log-book-payments/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canDelete, confirm: 'বিল মুছে যাবে, লগ বুকগুলো আবার অপরিশোধিত হবে।', destructive: true, closes: true),
+    ActionSpec(id: 'delete', label: 'Delete Bill', path: 'movement-log-book-payments/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canDelete, confirm: 'The bill will be deleted and the log books become unpaid again.', destructive: true, closes: true),
   ],
   keywords: 'log book payment voucher bill monthly recommend approve লগ বুক বিল ভাউচার সুপারিশ অনুমোদন',
 );
 
-const _penaltyTypes = [Option('movement_overdue', 'মুভমেন্ট বন্ধ হয়নি'), Option('attendance_absent', 'অনুপস্থিতি')];
+const _penaltyTypes = [Option('movement_overdue', 'Movement not closed'), Option('attendance_absent', 'Absence')];
 /// The day the fine is for: the absent day, or the day the movement began.
 const _penaltyDate = 'absent_date|movement.from_datetime|created_at';
 
 const _payMethods = [
-  Option('cash', 'নগদ'),
+  Option('cash', 'Cash'),
   Option('bkash', 'bKash'),
   Option('nagad', 'Nagad'),
   Option('rocket', 'Rocket'),
-  Option('bank', 'ব্যাংক'),
-  Option('direct', 'সরাসরি'),
+  Option('bank', 'Bank'),
+  Option('direct', 'Direct'),
 ];
 const _penaltySections = [
-  SectionSpec('জরিমানা', values: [
-    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
-    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
-    ValueSpec('movement.purpose', 'মুভমেন্ট'),
-    ValueSpec('movement.from_datetime', 'মুভমেন্ট শুরু', format: ValueFormat.dateTime),
-    ValueSpec('overdue_days', 'কত দিন'),
-    ValueSpec('fine_per_day', 'প্রতিদিন', format: ValueFormat.money),
-    ValueSpec('total_fine', 'মোট', format: ValueFormat.money),
+  SectionSpec('Fine', values: [
+    ValueSpec('penalty_type', 'Reason', format: ValueFormat.status),
+    ValueSpec(_penaltyDate, 'Date', format: ValueFormat.date),
+    ValueSpec('movement.purpose', 'Movement'),
+    ValueSpec('movement.from_datetime', 'Movement Started', format: ValueFormat.dateTime),
+    ValueSpec('overdue_days', 'Days'),
+    ValueSpec('fine_per_day', 'Per Day', format: ValueFormat.money),
+    ValueSpec('total_fine', 'Total', format: ValueFormat.money),
   ]),
-  SectionSpec('পেমেন্ট', values: [
-    ValueSpec('payment_method', 'মাধ্যম'),
-    ValueSpec('sender_number', 'প্রেরকের নম্বর', format: ValueFormat.text),
+  SectionSpec('Payment', values: [
+    ValueSpec('payment_method', 'Method'),
+    ValueSpec('sender_number', 'Sender Number', format: ValueFormat.text),
     ValueSpec('transaction_id', 'TrxID', format: ValueFormat.text),
-    ValueSpec('payment_submitted_at', 'জমার সময়', format: ValueFormat.dateTime),
-    ValueSpec('admin_remarks', 'অফিসের মন্তব্য'),
+    ValueSpec('payment_submitted_at', 'Submitted At', format: ValueFormat.dateTime),
+    ValueSpec('admin_remarks', 'Office Remarks'),
   ]),
 ];
 
 /// Only the office page sends who verified a payment.
 const _penaltyAdminSections = [
   ..._penaltySections,
-  SectionSpec('যাচাই', values: [
-    ValueSpec('approver.name', 'যাচাই করেছেন'),
-    ValueSpec('approved_at', 'যাচাইয়ের সময়', format: ValueFormat.dateTime),
+  SectionSpec('Verification', values: [
+    ValueSpec('approver.name', 'Verified By'),
+    ValueSpec('approved_at', 'Verified At', format: ValueFormat.dateTime),
   ]),
 ];
 
@@ -430,15 +430,15 @@ bool _seesPenalties(Access access) => access.can(_approve) || access.can('moveme
 
 String _penaltyOption(Record row) => '${readFirst(row, employeeTitle) ?? row['id']} · ${money(row['total_fine'])} · ${date(readFirst(row, _penaltyDate))}';
 
-const _adminNote = FieldSpec('admin_remarks', 'মন্তব্য');
-const _unpaidIds = FieldSpec('ids', 'জরিমানা', kind: FieldKind.multiSelect, required: true, optionsFrom: 'unpaidPenalties', optionLabel: _penaltyOption);
-const _submittedIds = FieldSpec('ids', 'জরিমানা', kind: FieldKind.multiSelect, required: true, optionsFrom: 'pendingPenalties', optionLabel: _penaltyOption);
+const _adminNote = FieldSpec('admin_remarks', 'Remarks');
+const _unpaidIds = FieldSpec('ids', 'Fine', kind: FieldKind.multiSelect, required: true, optionsFrom: 'unpaidPenalties', optionLabel: _penaltyOption);
+const _submittedIds = FieldSpec('ids', 'Fine', kind: FieldKind.multiSelect, required: true, optionsFrom: 'pendingPenalties', optionLabel: _penaltyOption);
 
 /// Reads the bare rows: this page counts pages with `all_page`, so asking for
 /// `page=2` would repeat the first rows. 500 is the largest page the server gives.
 const penaltyAdminResource = ResourceSpec(
   id: 'movement-penalties',
-  title: 'জরিমানা যাচাই',
+  title: 'Penalty Verification',
   path: 'movement-penalties',
   icon: Icons.gavel_outlined,
   permission: _view,
@@ -449,93 +449,93 @@ const penaltyAdminResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_fine',
   facts: [
-    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
-    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
-    ValueSpec('overdue_days', 'দিন'),
-    ValueSpec('sender_number', 'প্রেরক', format: ValueFormat.text),
+    ValueSpec(_penaltyDate, 'Date', format: ValueFormat.date),
+    ValueSpec('penalty_type', 'Reason', format: ValueFormat.status),
+    ValueSpec('overdue_days', 'Days'),
+    ValueSpec('sender_number', 'Sender', format: ValueFormat.text),
   ],
   query: {'per_page': 500},
   filters: [
     FieldSpec(
       'status',
-      'অবস্থা',
+      'Status',
       kind: FieldKind.select,
-      options: [Option('unpaid', 'অপরিশোধিত'), Option('pending_verification', 'যাচাই বাকি'), Option('approved', 'নিষ্পত্তি হয়েছে'), Option('rejected', 'পেমেন্ট বাতিল')],
+      options: [Option('unpaid', 'Unpaid'), Option('pending_verification', 'Pending Verification'), Option('approved', 'Disposed'), Option('rejected', 'Payment Rejected')],
     ),
-    FieldSpec('penalty_type', 'ধরন', kind: FieldKind.select, options: _penaltyTypes),
+    FieldSpec('penalty_type', 'Type', kind: FieldKind.select, options: _penaltyTypes),
     branchFilter,
-    FieldSpec('start_date', 'শুরুর তারিখ', kind: FieldKind.date),
-    FieldSpec('end_date', 'শেষ তারিখ', kind: FieldKind.date),
+    FieldSpec('start_date', 'Start Date', kind: FieldKind.date),
+    FieldSpec('end_date', 'End Date', kind: FieldKind.date),
   ],
   summary: [
-    ValueSpec('stats.unpaid_count', 'অপরিশোধিত'),
-    ValueSpec('stats.pending_count', 'যাচাই বাকি'),
-    ValueSpec('stats.total_fine_amount', 'মোট জরিমানা', format: ValueFormat.money),
+    ValueSpec('stats.unpaid_count', 'Unpaid'),
+    ValueSpec('stats.pending_count', 'Pending Verification'),
+    ValueSpec('stats.total_fine_amount', 'Total Penalty', format: ValueFormat.money),
   ],
   sections: _penaltyAdminSections,
   actions: [
     ActionSpec(
       id: 'approve',
-      label: 'পরিশোধ হয়েছে',
+      label: 'Paid',
       path: 'movement-penalties/{id}/approve',
       permission: _approve,
       primary: true,
       when: _notCleared,
       fixed: {'action_type': 'paid'},
-      confirm: 'জরিমানা পরিশোধিত হবে এবং কর্মীর ID খুলে যাবে।',
+      confirm: 'The penalty will be marked as paid and the employee unlocked.',
       fields: [
-        FieldSpec('payment_method', 'মাধ্যম', kind: FieldKind.select, required: true, options: _payMethods, initialFrom: 'payment_method', initial: 'cash'),
-        FieldSpec('sender_number', 'প্রেরকের নম্বর', initialFrom: 'sender_number', initial: 'Cash Payment'),
+        FieldSpec('payment_method', 'Method', kind: FieldKind.select, required: true, options: _payMethods, initialFrom: 'payment_method', initial: 'cash'),
+        FieldSpec('sender_number', 'Sender Number', initialFrom: 'sender_number', initial: 'Cash Payment'),
         FieldSpec('transaction_id', 'TrxID', initialFrom: 'transaction_id'),
         _adminNote,
       ],
     ),
-    ActionSpec(id: 'waive', label: 'জরিমানা মওকুফ', path: 'movement-penalties/{id}/approve', icon: Icons.volunteer_activism_outlined, permission: _approve, when: _notCleared, fixed: {'action_type': 'waive'}, confirm: 'টাকা ছাড়াই কর্মীর ID খুলে যাবে।', fields: [_adminNote]),
+    ActionSpec(id: 'waive', label: 'Waive Penalty', path: 'movement-penalties/{id}/approve', icon: Icons.volunteer_activism_outlined, permission: _approve, when: _notCleared, fixed: {'action_type': 'waive'}, confirm: 'The employee will be unlocked without payment.', fields: [_adminNote]),
     ActionSpec(
       id: 'reject',
-      label: 'পেমেন্ট বাতিল',
+      label: 'Payment Rejected',
       path: 'movement-penalties/{id}/reject',
       icon: Icons.close,
       permission: _approve,
       when: _isSubmitted,
       destructive: true,
-      confirm: 'কর্মীকে আবার সঠিক পেমেন্ট তথ্য দিতে হবে।',
-      fields: [FieldSpec('admin_remarks', 'বাতিলের কারণ', kind: FieldKind.multiline, required: true)],
+      confirm: 'The employee must submit correct payment details again.',
+      fields: [FieldSpec('admin_remarks', 'Rejection Reason', kind: FieldKind.multiline, required: true)],
     ),
   ],
   pageActions: [
-    ActionSpec(id: 'sync', label: 'জরিমানা হালনাগাদ', path: 'movement-penalties/sync', icon: Icons.sync, permission: _approve, confirm: 'বন্ধ না করা মুভমেন্ট ও অনুপস্থিতির জরিমানা নতুন করে হিসাব হবে।'),
+    ActionSpec(id: 'sync', label: 'Refresh Penalties', path: 'movement-penalties/sync', icon: Icons.sync, permission: _approve, confirm: 'Penalties for unclosed movements and absences will be recalculated.'),
     ActionSpec(
       id: 'bulk-verify',
-      label: 'জমা পেমেন্ট একসঙ্গে যাচাই',
+      label: 'Verify Payments in Bulk',
       path: 'movement-penalties/bulk',
       icon: Icons.fact_check_outlined,
       permission: _approve,
       when: _hasSubmitted,
       fixed: {'action': 'paid'},
-      fields: [_submittedIds, FieldSpec('payment_method', 'মাধ্যম', kind: FieldKind.select, options: _payMethods, initial: 'bkash'), _adminNote],
+      fields: [_submittedIds, FieldSpec('payment_method', 'Method', kind: FieldKind.select, options: _payMethods, initial: 'bkash'), _adminNote],
     ),
     ActionSpec(
       id: 'bulk-paid',
-      label: 'একসঙ্গে পরিশোধিত করুন',
+      label: 'Mark All as Paid',
       path: 'movement-penalties/bulk',
       icon: Icons.done_all,
       permission: _approve,
       when: _hasUnpaid,
       fixed: {'action': 'paid'},
-      fields: [_unpaidIds, FieldSpec('payment_method', 'মাধ্যম', kind: FieldKind.select, options: _payMethods, initial: 'cash'), _adminNote],
+      fields: [_unpaidIds, FieldSpec('payment_method', 'Method', kind: FieldKind.select, options: _payMethods, initial: 'cash'), _adminNote],
     ),
-    ActionSpec(id: 'bulk-waive', label: 'একসঙ্গে মওকুফ', path: 'movement-penalties/bulk', icon: Icons.volunteer_activism_outlined, permission: _approve, when: _hasUnpaid, fixed: {'action': 'waive'}, confirm: 'টাকা ছাড়াই বাছাই করা কর্মীদের ID খুলে যাবে।', fields: [_unpaidIds, _adminNote]),
+    ActionSpec(id: 'bulk-waive', label: 'Waive in Bulk', path: 'movement-penalties/bulk', icon: Icons.volunteer_activism_outlined, permission: _approve, when: _hasUnpaid, fixed: {'action': 'waive'}, confirm: 'The selected employees will be unlocked without payment.', fields: [_unpaidIds, _adminNote]),
     ActionSpec(
       id: 'bulk-reject',
-      label: 'জমা পেমেন্ট একসঙ্গে বাতিল',
+      label: 'Reject Payments in Bulk',
       path: 'movement-penalties/bulk',
       icon: Icons.close,
       permission: _approve,
       when: _hasSubmitted,
       fixed: {'action': 'reject'},
       destructive: true,
-      fields: [_submittedIds, FieldSpec('admin_remarks', 'বাতিলের কারণ', kind: FieldKind.multiline, required: true)],
+      fields: [_submittedIds, FieldSpec('admin_remarks', 'Rejection Reason', kind: FieldKind.multiline, required: true)],
     ),
   ],
   keywords: 'penalty fine approve waive bkash জরিমানা মওকুফ যাচাই পেমেন্ট',
@@ -544,8 +544,8 @@ const penaltyAdminResource = ResourceSpec(
 const _penaltyId = FieldSpec('penalty_id', '', kind: FieldKind.hidden, required: true, initialFrom: 'id');
 
 const _paymentFields = [
-  FieldSpec('payment_method', 'মাধ্যম', kind: FieldKind.select, required: true, options: [Option('bkash', 'bKash'), Option('nagad', 'Nagad')], initial: 'bkash'),
-  FieldSpec('sender_number', 'যে নম্বর থেকে টাকা পাঠিয়েছেন', required: true, initialFrom: 'sender_number|penalty.sender_number', help: '১১ সংখ্যার মোবাইল নম্বর, ইংরেজি সংখ্যায়।'),
+  FieldSpec('payment_method', 'Method', kind: FieldKind.select, required: true, options: [Option('bkash', 'bKash'), Option('nagad', 'Nagad')], initial: 'bkash'),
+  FieldSpec('sender_number', 'Number the Money Was Sent From', required: true, initialFrom: 'sender_number|penalty.sender_number', help: '11-digit mobile number.'),
   FieldSpec('transaction_id', 'TrxID', initialFrom: 'transaction_id|penalty.transaction_id'),
 ];
 
@@ -553,7 +553,7 @@ bool _hasPenalty(Record props) => props['penalty'] != null;
 
 const myPenaltyResource = ResourceSpec(
   id: 'my-penalties',
-  title: 'আমার জরিমানা',
+  title: 'My Penalties',
   path: 'movement/penalty-payment',
   icon: Icons.payments_outlined,
   listProp: 'activePenalties',
@@ -563,40 +563,40 @@ const myPenaltyResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_fine',
   facts: [
-    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
-    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
-    ValueSpec('overdue_days', 'দিন'),
-    ValueSpec('admin_remarks', 'অফিসের মন্তব্য'),
+    ValueSpec(_penaltyDate, 'Date', format: ValueFormat.date),
+    ValueSpec('penalty_type', 'Reason', format: ValueFormat.status),
+    ValueSpec('overdue_days', 'Days'),
+    ValueSpec('admin_remarks', 'Office Remarks'),
   ],
   summary: [
-    ValueSpec('totalPayableAmount', 'মোট দিতে হবে', format: ValueFormat.money),
-    ValueSpec('merchantNumbers.bkash', 'bKash মার্চেন্ট', format: ValueFormat.text),
-    ValueSpec('merchantNumbers.nagad', 'Nagad মার্চেন্ট', format: ValueFormat.text),
+    ValueSpec('totalPayableAmount', 'Total Payable', format: ValueFormat.money),
+    ValueSpec('merchantNumbers.bkash', 'bKash Merchant', format: ValueFormat.text),
+    ValueSpec('merchantNumbers.nagad', 'Nagad Merchant', format: ValueFormat.text),
   ],
   sections: _penaltySections,
   actions: [
     ActionSpec(
       id: 'pay',
-      label: 'পেমেন্টের তথ্য দিন',
+      label: 'Submit Payment Details',
       path: 'movement/penalty-submit',
       icon: Icons.payments_outlined,
       primary: true,
       when: _notCleared,
-      confirm: 'আগে মার্চেন্ট নম্বরে টাকা পাঠান, তারপর তথ্য দিন।',
+      confirm: 'Send the money to the merchant number first, then enter the details.',
       fields: [_penaltyId, ..._paymentFields],
     ),
   ],
   pageActions: [
     ActionSpec(
       id: 'pay-many',
-      label: 'একসঙ্গে সব জরিমানার পেমেন্ট',
+      label: 'Pay All Penalties Together',
       path: 'movement/penalty-submit',
       icon: Icons.payments_outlined,
       when: _hasPenalty,
-      confirm: 'আগে মার্চেন্ট নম্বরে মোট টাকা পাঠান, তারপর তথ্য দিন।',
+      confirm: 'Send the total to the merchant number first, then enter the details.',
       fields: [
         FieldSpec('penalty_id', '', kind: FieldKind.hidden, required: true, initialFrom: 'penalty.id'),
-        FieldSpec('penalty_ids', 'জরিমানা', kind: FieldKind.multiSelect, required: true, optionsFrom: 'activePenalties', optionLabel: _penaltyOption, initialFrom: 'activePenalties'),
+        FieldSpec('penalty_ids', 'Fine', kind: FieldKind.multiSelect, required: true, optionsFrom: 'activePenalties', optionLabel: _penaltyOption, initialFrom: 'activePenalties'),
         ..._paymentFields,
       ],
     ),
@@ -606,7 +606,7 @@ const myPenaltyResource = ResourceSpec(
 
 const absentResolutionResource = ResourceSpec(
   id: 'absent-resolution',
-  title: 'অনুপস্থিতির ব্যাখ্যা',
+  title: 'Absence Explanation',
   path: 'movement/absent-resolution',
   icon: Icons.event_busy_outlined,
   listProp: 'penalties',
@@ -614,29 +614,29 @@ const absentResolutionResource = ResourceSpec(
   titlePath: 'absent_date',
   subtitlePaths: ['employee_name', 'branch_name'],
   amountPath: 'total_fine',
-  facts: [ValueSpec('absent_date', 'অনুপস্থিতির তারিখ', format: ValueFormat.date), ValueSpec('total_fine', 'জরিমানা', format: ValueFormat.money)],
+  facts: [ValueSpec('absent_date', 'Absent Date', format: ValueFormat.date), ValueSpec('total_fine', 'Fine', format: ValueFormat.money)],
   actions: [
     ActionSpec(
       id: 'present',
-      label: 'আমি উপস্থিত ছিলাম',
+      label: 'I was present',
       path: 'movement/absent-resolution',
       icon: Icons.how_to_reg_outlined,
       primary: true,
       fixed: {'resolution_type': 'present'},
       fields: [
         _penaltyId,
-        FieldSpec('check_in', 'প্রবেশের সময়', kind: FieldKind.time, required: true, initial: '09:00'),
-        FieldSpec('check_out', 'বের হওয়ার সময়', kind: FieldKind.time, required: true, initial: '17:00'),
-        FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline),
+        FieldSpec('check_in', 'Check-in Time', kind: FieldKind.time, required: true, initial: '09:00'),
+        FieldSpec('check_out', 'Check-out Time', kind: FieldKind.time, required: true, initial: '17:00'),
+        FieldSpec('notes', 'Remarks', kind: FieldKind.multiline),
       ],
     ),
     ActionSpec(
       id: 'absent',
-      label: 'আমি অনুপস্থিত ছিলাম',
+      label: 'I was absent',
       path: 'movement/absent-resolution',
       icon: Icons.event_busy_outlined,
       fixed: {'resolution_type': 'absent_confirmed'},
-      fields: [_penaltyId, FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline)],
+      fields: [_penaltyId, FieldSpec('notes', 'Remarks', kind: FieldKind.multiline)],
     ),
   ],
   keywords: 'absent resolution present অনুপস্থিত ব্যাখ্যা উপস্থিত',

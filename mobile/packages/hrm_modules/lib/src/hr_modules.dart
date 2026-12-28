@@ -9,16 +9,16 @@ import 'hr_organization.dart';
 
 const humanResourcesModule = ModuleSpec(
   id: 'human-resources',
-  title: 'মানবসম্পদ',
-  subtitle: 'কর্মী, বদলি, পদোন্নতি, মূল্যায়ন ও ছাড়পত্র',
+  title: 'Human Resources',
+  subtitle: 'Employees, transfers, promotions, evaluations and clearance',
   icon: Icons.groups_2_outlined,
   color: Color(0xFF2F6F8F),
   groups: [
-    ModuleGroup(title: 'কর্মী', resources: employeeResources),
-    ModuleGroup(title: 'চাকরির পরিবর্তন', resources: changeResources),
-    ModuleGroup(title: 'মূল্যায়ন', resources: evaluationResources),
-    ModuleGroup(title: 'বিদায় ও ছাড়পত্র', resources: exitResources),
-    ModuleGroup(title: 'প্রতিষ্ঠান', resources: organizationResources),
-    ModuleGroup(title: 'ছুটির দিন', resources: [holidaysResource]),
+    ModuleGroup(title: 'Employees', resources: employeeResources),
+    ModuleGroup(title: 'Job Changes', resources: changeResources),
+    ModuleGroup(title: 'Evaluations', resources: evaluationResources),
+    ModuleGroup(title: 'Exit & Clearance', resources: exitResources),
+    ModuleGroup(title: 'Organization', resources: organizationResources),
+    ModuleGroup(title: 'Holidays', resources: [holidaysResource]),
   ],
 );

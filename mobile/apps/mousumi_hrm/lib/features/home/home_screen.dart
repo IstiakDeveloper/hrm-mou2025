@@ -24,7 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _greeting {
     final hour = dhakaNow().hour;
-    return hour < 12 ? 'শুভ সকাল' : (hour < 17 ? 'শুভ দুপুর' : 'শুভ সন্ধ্যা');
+    return hour < 12 ? 'Good Morning' : (hour < 17 ? 'Good Afternoon' : 'Good Evening');
   }
 
   @override
@@ -52,33 +52,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(data.isBranchAccount ? 'শাখা অ্যাকাউন্ট' : _greeting, style: theme.bodyMedium),
+                        Text(data.isBranchAccount ? 'Branch Account' : _greeting, style: theme.bodyMedium),
                         Text(data.user.name, style: theme.titleLarge),
                         if (place.isNotEmpty) Text(place, style: theme.bodySmall),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip: 'নোটিশ ও বার্তা',
+                    tooltip: 'Notices & Notifications',
                     onPressed: () async {
                       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResourceScope.of(context).wrap(const InboxScreen())));
                       inbox.refresh();
                     },
-                    icon: Badge(isLabelVisible: inbox.unread > 0, label: Text(bn(inbox.unread)), child: const Icon(Icons.notifications_outlined)),
+                    icon: Badge(isLabelVisible: inbox.unread > 0, label: Text('${inbox.unread}'), child: const Icon(Icons.notifications_outlined)),
                   ),
                 ],
               ),
               const SizedBox(height: 18),
               if (inbox.approvals.isNotEmpty) ...[_ApprovalCard(rows: inbox.approvals, onTap: widget.onOpenApprovals), const SizedBox(height: 14)],
               if (data.employee != null && !data.isBranchAccount) ...[AttendanceCard(key: ValueKey(_refresh)), const SizedBox(height: 22)],
-              Text('দ্রুত কাজ', style: theme.titleMedium),
+              Text('Quick Actions', style: theme.titleMedium),
               const SizedBox(height: 10),
               _Shortcuts(branch: data.isBranchAccount),
               const SizedBox(height: 14),
-              OutlinedButton.icon(onPressed: widget.onOpenModules, icon: const Icon(Icons.grid_view_outlined), label: const Text('সব মডিউল দেখুন')),
+              OutlinedButton.icon(onPressed: widget.onOpenModules, icon: const Icon(Icons.grid_view_outlined), label: const Text('View All Modules')),
               if (data.isBranchAccount) ...[
                 const SizedBox(height: 10),
-                OutlinedButton.icon(onPressed: ServiceLocator.session.logout, icon: const Icon(Icons.lock_outline), label: const Text('শাখা লক করুন')),
+                OutlinedButton.icon(onPressed: ServiceLocator.session.logout, icon: const Icon(Icons.lock_outline), label: const Text('Lock Branch')),
               ],
             ],
           );
@@ -111,9 +111,9 @@ class _ApprovalCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${bn(rows.length)}টি অনুমোদন বাকি', style: theme.titleLarge?.copyWith(color: Colors.white)),
+                Text('${rows.length} Pending Approvals', style: theme.titleLarge?.copyWith(color: Colors.white)),
                 const SizedBox(height: 4),
-                Text(counts.entries.map((e) => '${approvalModuleLabel(e.key)} ${bn(e.value)}').join(' · '), style: theme.bodyMedium?.copyWith(color: Colors.white)),
+                Text(counts.entries.map((e) => '${approvalModuleLabel(e.key)} ${e.value}').join(' · '), style: theme.bodyMedium?.copyWith(color: Colors.white)),
               ],
             ),
           ),
@@ -125,16 +125,16 @@ class _ApprovalCard extends StatelessWidget {
 }
 
 String approvalModuleLabel(String module) => switch (module) {
-      'leave' => 'ছুটি',
-      'logbook' => 'লগ বুক',
-      'appraisal' => 'মূল্যায়ন',
-      'loan' => 'ঋণ',
-      'resignation' => 'পদত্যাগ',
-      'clearance' => 'ছাড়পত্র',
-      'hr' => 'এইচআর',
-      'penalty' => 'জরিমানা',
-      'disposal' => 'সম্পদ',
-      _ => 'অন্যান্য',
+      'leave' => 'Leave',
+      'logbook' => 'Log Books',
+      'appraisal' => 'Evaluations',
+      'loan' => 'Loan',
+      'resignation' => 'Resigned',
+      'clearance' => 'Clearance',
+      'hr' => 'HR',
+      'penalty' => 'Fine',
+      'disposal' => 'Asset',
+      _ => 'Other',
     };
 
 class _Shortcuts extends StatelessWidget {

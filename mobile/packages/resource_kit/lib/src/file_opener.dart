@@ -11,7 +11,7 @@ Future<String?> openGatewayFile(GatewayFile file) async {
   final target = File('${directory.path}/${file.name}');
   await target.writeAsBytes(file.bytes, flush: true);
   final result = await OpenFilex.open(target.path);
-  return result.type == ResultType.done ? null : 'এই ফাইল খোলার মতো অ্যাপ ফোনে নেই।';
+  return result.type == ResultType.done ? null : 'No app on this phone can open this file.';
 }
 
 /// Private files must not stay on the phone after logout.

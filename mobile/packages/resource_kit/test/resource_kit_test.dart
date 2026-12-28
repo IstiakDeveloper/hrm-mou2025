@@ -27,14 +27,14 @@ class FakeServer implements HttpClientAdapter {
 
 const spec = ResourceSpec(
   id: 'departments',
-  title: 'বিভাগ',
+  title: 'Department',
   path: 'departments',
   listProp: 'departments',
   statusPath: 'status',
-  create: ActionSpec(id: 'create', label: 'নতুন বিভাগ', path: 'departments', permission: 'departments.create', fields: [FieldSpec('name', 'নাম', required: true)]),
+  create: ActionSpec(id: 'create', label: 'New Category', path: 'departments', permission: 'departments.create', fields: [FieldSpec('name', 'Name', required: true)]),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন', path: 'departments/{id}/approve', permission: 'departments.approve', primary: true),
-    ActionSpec(id: 'delete', label: 'মুছুন', path: 'departments/{id}', method: 'DELETE', permission: 'departments.delete', destructive: true, primary: true, closes: true),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'departments/{id}/approve', permission: 'departments.approve', primary: true),
+    ActionSpec(id: 'delete', label: 'Delete', path: 'departments/{id}', method: 'DELETE', permission: 'departments.delete', destructive: true, primary: true, closes: true),
   ],
 );
 
@@ -60,19 +60,19 @@ Widget host(FakeServer server, Set<String> permissions, {bool readOnly = false, 
     });
 
 void main() {
-  test('money keeps every taka and uses Bangla grouping', () {
-    expect(money('1234567.50'), '৳১২,৩৪,৫৬৭.৫০');
-    expect(money('99999999999999.99'), '৳৯,৯৯,৯৯,৯৯,৯৯,৯৯,৯৯৯.৯৯');
-    expect(money('-500'), '-৳৫০০');
+  test('money keeps every taka and uses lakh grouping', () {
+    expect(money('1234567.50'), '৳12,34,567.50');
+    expect(money('99999999999999.99'), '৳9,99,99,99,99,99,999.99');
+    expect(money('-500'), '-৳500');
     expect(money(null), '—');
   });
 
   test('server midnight in UTC stays on the Bangladesh day', () {
-    expect(date('2026-12-27T18:00:00.000000Z'), '২৮ ডিসেম্বর ২০২৬');
-    expect(date('2026-12-28'), '২৮ ডিসেম্বর ২০২৬');
+    expect(date('2026-12-27T18:00:00.000000Z'), '28 December 2026');
+    expect(date('2026-12-28'), '28 December 2026');
   });
 
-  test('reads the dd-mm-yyyy dates some payroll pages send', () => expect(date('28-12-2026'), '২৮ ডিসেম্বর ২০২৬'));
+  test('reads the dd-mm-yyyy dates some payroll pages send', () => expect(date('28-12-2026'), '28 December 2026'));
 
   testWidgets('a skipped action shows the warning, not success', (tester) async {
     final server = FakeServer((r) => r.method == 'GET' ? page(r) : (200, {'ok': true, 'message': 'Done', 'warning': 'Already processed'}));
@@ -80,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Finance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('অনুমোদন'));
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-action')));
     await tester.pumpAndSettle();
@@ -89,9 +89,9 @@ void main() {
   });
 
   test('times read correctly around noon and midnight', () {
-    expect(time('00:05:00'), '১২:০৫ এএম');
-    expect(time('12:30'), '১২:৩০ পিএম');
-    expect(time('2026-12-29T03:02:00.000000Z'), '৯:০২ এএম');
+    expect(time('00:05:00'), '12:05 AM');
+    expect(time('12:30'), '12:30 PM');
+    expect(time('2026-12-29T03:02:00.000000Z'), '9:02 AM');
   });
 
   test('path placeholders are encoded', () => expect(fillPath('a/{employee.id}/b', {'employee': {'id': '1/2'}}), 'a/1%2F2/b'));
@@ -106,18 +106,18 @@ void main() {
     await tester.pumpWidget(host(FakeServer(page), {'departments.approve'}));
     await tester.pumpAndSettle();
     expect(find.text('Finance'), findsOneWidget);
-    expect(find.text('অপেক্ষমাণ'), findsOneWidget);
-    expect(find.text('নতুন বিভাগ'), findsNothing);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('New Category'), findsNothing);
     await tester.tap(find.text('Finance'));
     await tester.pumpAndSettle();
-    expect(find.text('অনুমোদন'), findsOneWidget);
-    expect(find.text('মুছুন'), findsNothing);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
   });
 
   testWidgets('read-only visitors see no write actions', (tester) async {
     await tester.pumpWidget(host(FakeServer(page), {'departments.approve', 'departments.create'}, readOnly: true));
     await tester.pumpAndSettle();
-    expect(find.text('নতুন বিভাগ'), findsNothing);
+    expect(find.text('New Category'), findsNothing);
   });
 
   testWidgets('an action needs confirmation and posts once', (tester) async {
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Finance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('অনুমোদন'));
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(server.requests.where((r) => r.method == 'POST'), isEmpty);
     await tester.tap(find.byKey(const Key('confirm-action')));
@@ -137,18 +137,18 @@ void main() {
   testWidgets('form checks required input, shows server errors and reuses the retry key', (tester) async {
     final server = FakeServer((r) => r.method == 'GET'
         ? page(r)
-        : (422, {'error': {'code': 'validation_error', 'message': 'Invalid', 'details': {'errors': {'name': ['নামটি আগে থেকেই আছে']}}}}));
+        : (422, {'error': {'code': 'validation_error', 'message': 'Invalid', 'details': {'errors': {'name': ['This name already exists']}}}}));
     await tester.pumpWidget(host(server, {'departments.create'}));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('নতুন বিভাগ'));
+    await tester.tap(find.text('New Category'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('submit-form')));
     await tester.pumpAndSettle();
-    expect(find.text('নাম দিন'), findsOneWidget);
+    expect(find.text('Name is required'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), 'HR');
     await tester.tap(find.byKey(const Key('submit-form')));
     await tester.pumpAndSettle();
-    expect(find.text('নামটি আগে থেকেই আছে'), findsWidgets);
+    expect(find.text('This name already exists'), findsWidgets);
     await tester.tap(find.byKey(const Key('submit-form')));
     await tester.pumpAndSettle();
     final posts = server.requests.where((r) => r.method == 'POST').toList();

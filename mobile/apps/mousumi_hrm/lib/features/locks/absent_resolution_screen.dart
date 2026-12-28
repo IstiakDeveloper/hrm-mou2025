@@ -15,9 +15,9 @@ class AbsentResolutionScreen extends StatefulWidget {
 
 class _AbsentResolutionScreenState extends State<AbsentResolutionScreen> {
   static const _fields = [
-    FieldSpec('check_in', 'আসার সময়', kind: FieldKind.time, required: true, visibleWhen: _present),
-    FieldSpec('check_out', 'যাওয়ার সময়', kind: FieldKind.time, required: true, visibleWhen: _present),
-    FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline),
+    FieldSpec('check_in', 'Time In', kind: FieldKind.time, required: true, visibleWhen: _present),
+    FieldSpec('check_out', 'Time Out', kind: FieldKind.time, required: true, visibleWhen: _present),
+    FieldSpec('notes', 'Remarks', kind: FieldKind.multiline),
   ];
 
   static bool _present(Record values) => values['resolution_type'] == 'present';
@@ -82,7 +82,7 @@ class _AbsentResolutionScreenState extends State<AbsentResolutionScreen> {
   Widget build(BuildContext context) {
     final days = _days;
     return Scaffold(
-      appBar: AppBar(title: const Text('অনুপস্থিতির ব্যাখ্যা'), actions: [TextButton(onPressed: ServiceLocator.session.logout, child: const Text('লগ আউট'))]),
+      appBar: AppBar(title: const Text('Absence Explanation'), actions: [TextButton(onPressed: ServiceLocator.session.logout, child: const Text('Log Out'))]),
       body: _error != null
           ? AppErrorPanel(message: errorText(_error!), onRetry: _load)
           : days == null || days.isEmpty
@@ -95,13 +95,13 @@ class _AbsentResolutionScreenState extends State<AbsentResolutionScreen> {
                       SoftCard(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(date(days.first['absent_date']), style: Theme.of(context).textTheme.titleLarge),
-                          const Text('এই দিনের হাজিরা নেই। কারণ জানালে অ্যাপ খুলে যাবে।'),
-                          if (days.length > 1) Text('আরও ${bn(days.length - 1)} দিন বাকি', style: Theme.of(context).textTheme.bodySmall),
+                          const Text('No attendance on this day. Tell us the reason to unlock the app.'),
+                          if (days.length > 1) Text('${days.length - 1} more days left', style: Theme.of(context).textTheme.bodySmall),
                         ]),
                       ),
                       const SizedBox(height: 16),
                       SegmentedButton<String>(
-                        segments: const [ButtonSegment(value: 'present', label: Text('উপস্থিত ছিলাম')), ButtonSegment(value: 'absent_confirmed', label: Text('অনুপস্থিত ছিলাম'))],
+                        segments: const [ButtonSegment(value: 'present', label: Text('I was present')), ButtonSegment(value: 'absent_confirmed', label: Text('I was absent'))],
                         selected: {'${_values['resolution_type']}'},
                         onSelectionChanged: (value) => setState(() => _values['resolution_type'] = value.first),
                       ),
@@ -109,13 +109,13 @@ class _AbsentResolutionScreenState extends State<AbsentResolutionScreen> {
                       for (final field in _fields)
                         if (field.visibleWhen?.call(_values) ?? true)
                           Padding(padding: const EdgeInsets.only(bottom: 14), child: FieldInput(field: field, values: _values, props: const {}, onChanged: (value) => setState(() => _values[field.name] = value))),
-                      PrimaryButton(label: 'জমা দিন', loading: _sending, onPressed: _submit),
+                      PrimaryButton(label: 'Submit', loading: _sending, onPressed: _submit),
                       const SizedBox(height: 20),
-                      const Text('ওই দিন ছুটিতে বা মুভমেন্টে ছিলেন?'),
+                      const Text('Were you on leave or movement that day?'),
                       const SizedBox(height: 8),
-                      OutlinedButton.icon(onPressed: () => _apply('leave-applications'), icon: const Icon(Icons.event_available_outlined), label: const Text('ছুটির আবেদন করুন')),
+                      OutlinedButton.icon(onPressed: () => _apply('leave-applications'), icon: const Icon(Icons.event_available_outlined), label: const Text('Apply for Leave')),
                       const SizedBox(height: 8),
-                      OutlinedButton.icon(onPressed: () => _apply('movements'), icon: const Icon(Icons.directions_walk), label: const Text('মুভমেন্ট যোগ করুন')),
+                      OutlinedButton.icon(onPressed: () => _apply('movements'), icon: const Icon(Icons.directions_walk), label: const Text('Add Movement')),
                     ],
                   ),
                 ),

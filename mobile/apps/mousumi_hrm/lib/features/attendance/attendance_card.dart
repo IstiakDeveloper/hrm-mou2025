@@ -46,13 +46,13 @@ class _AttendanceCardState extends State<AttendanceCard> with WidgetsBindingObse
           final theme = Theme.of(context).textTheme;
           final status = snapshot.data;
           final (title, detail, button) = switch (status) {
-            null when snapshot.hasError => ('হাজিরার তথ্য আসেনি', errorText(snapshot.error!), 'আবার দেখুন'),
-            null => ('হাজিরা দেখা হচ্ছে…', ' ', null),
-            _ when status.alreadyCheckedOut => ('আজকের হাজিরা সম্পন্ন', 'এসেছেন ${time(status.checkIn)} · গেছেন ${time(status.checkOut)}', 'বিস্তারিত'),
-            _ when status.alreadyCheckedIn => ('চেক-ইন হয়েছে', 'সময় ${time(status.checkIn)}', 'চেক-আউট করুন'),
-            _ when status.isWeekend => ('আজ সাপ্তাহিক ছুটি', 'হাজিরা দিতে হবে না', 'বিস্তারিত'),
-            _ when status.eligibleBranches.isEmpty => ('এখনো চেক-ইন হয়নি', 'শাখার GPS এলাকা সেট করা নেই', 'বিস্তারিত'),
-            _ => ('এখনো চেক-ইন হয়নি', date(status.date), 'চেক-ইন করুন'),
+            null when snapshot.hasError => ('Could not load attendance', errorText(snapshot.error!), 'Check Again'),
+            null => ('Checking attendance…', ' ', null),
+            _ when status.alreadyCheckedOut => ('Attendance Completed Today', 'In ${time(status.checkIn)} · Out ${time(status.checkOut)}', 'Details'),
+            _ when status.alreadyCheckedIn => ('Checked In', 'At ${time(status.checkIn)}', 'Check Out'),
+            _ when status.isWeekend => ('Today is a Weekend', 'No attendance needed', 'Details'),
+            _ when status.eligibleBranches.isEmpty => ('Not Checked In Yet', 'Branch GPS area is not set', 'Details'),
+            _ => ('Not Checked In Yet', date(status.date), 'Check In'),
           };
           return SoftCard(
             onTap: _open,

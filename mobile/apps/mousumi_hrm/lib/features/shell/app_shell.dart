@@ -1,7 +1,6 @@
 import 'package:app_core/app_core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
-import 'package:resource_kit/resource_kit.dart';
 
 import '../../app/inbox_counter.dart';
 import '../approvals/approvals_screen.dart';
@@ -36,7 +35,7 @@ class _AppShellState extends State<AppShell> {
     if (data.forceUpdate || data.maintenanceEnabled) {
       return Scaffold(
         body: SafeArea(
-          child: AppErrorPanel(message: data.maintenanceMessage ?? 'নতুন সংস্করণ এসেছে। অ্যাপটি আপডেট করুন।', onRetry: ServiceLocator.session.refresh),
+          child: AppErrorPanel(message: data.maintenanceMessage ?? 'A new version is available. Please update the app.', onRetry: ServiceLocator.session.refresh),
         ),
       );
     }
@@ -51,12 +50,12 @@ class _AppShellState extends State<AppShell> {
         listenable: _inbox,
         builder: (context, _) {
           final count = _inbox.approvals.length;
-          Widget badge(IconData icon) => Badge(isLabelVisible: count > 0, label: Text(bn(count > 99 ? '99+' : count)), child: Icon(icon));
+          Widget badge(IconData icon) => Badge(isLabelVisible: count > 0, label: Text('${count > 99 ? '99+' : count}'), child: Icon(icon));
           final items = [
-            (Icons.home_outlined, Icons.home, 'হোম'),
-            (Icons.task_alt_outlined, Icons.task_alt, 'অনুমোদন'),
-            (Icons.grid_view_outlined, Icons.grid_view, 'মডিউল'),
-            (Icons.person_outline, Icons.person, 'আমি'),
+            (Icons.home_outlined, Icons.home, 'Home'),
+            (Icons.task_alt_outlined, Icons.task_alt, 'Approve'),
+            (Icons.grid_view_outlined, Icons.grid_view, 'Modules'),
+            (Icons.person_outline, Icons.person, 'Me'),
           ];
           final body = SafeArea(child: IndexedStack(index: _index, children: pages));
           if (MediaQuery.sizeOf(context).width >= 720) {

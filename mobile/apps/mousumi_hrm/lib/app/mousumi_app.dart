@@ -20,8 +20,8 @@ class MousumiApp extends StatelessWidget {
         title: 'Mousumi HRM',
         debugShowCheckedModeBanner: false,
         theme: MousumiTheme.light(),
-        locale: const Locale('bn'),
-        supportedLocales: const [Locale('bn'), Locale('en')],
+        locale: const Locale('en', 'GB'),
+        supportedLocales: const [Locale('en', 'GB')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const RootGate(),
       );
@@ -71,7 +71,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     final session = ServiceLocator.session;
     return switch (session.status) {
       SessionStatus.unknown => const SplashScreen(),
-      SessionStatus.offline => Scaffold(body: SafeArea(child: AppErrorPanel(message: session.lastError ?? 'সংযোগ নেই।', onRetry: session.refresh))),
+      SessionStatus.offline => Scaffold(body: SafeArea(child: AppErrorPanel(message: session.lastError ?? 'No connection.', onRetry: session.refresh))),
       SessionStatus.guest || SessionStatus.authenticating => const LoginScreen(),
       SessionStatus.lockedFine => const PenaltyLockScreen(),
       SessionStatus.lockedAbsent => ResourceScope(gateway: ServiceLocator.api.gateway, access: currentAccess(), child: const AbsentResolutionScreen()),

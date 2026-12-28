@@ -5,20 +5,20 @@ import 'hr_shared.dart';
 
 // Transfers -----------------------------------------------------------------
 
-String _currentBranch(Record o) => 'কর্মীর বর্তমান শাখা';
+String _currentBranch(Record o) => 'Current branch of the employee';
 
 const _transferTarget = [
-  FieldSpec('to_branch_id', 'নতুন শাখা', kind: FieldKind.select, required: true, optionsFrom: 'branches', initialFrom: 'transfer.to_branch_id'),
-  FieldSpec('to_department_id', 'নতুন বিভাগ', kind: FieldKind.select, optionsFrom: 'departments', initialFrom: 'transfer.to_department_id', help: 'না বদলালে খালি রাখুন।'),
-  FieldSpec('to_designation_id', 'নতুন পদবি', kind: FieldKind.select, optionsFrom: 'designations', initialFrom: 'transfer.to_designation_id', help: 'না বদলালে খালি রাখুন।'),
-  FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'transfer.effective_date'),
-  FieldSpec('transfer_order_no', 'আদেশ নম্বর', initialFrom: 'transfer.transfer_order_no|suggestedOrderNo'),
-  FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, required: true, initialFrom: 'transfer.reason'),
+  FieldSpec('to_branch_id', 'New Branch', kind: FieldKind.select, required: true, optionsFrom: 'branches', initialFrom: 'transfer.to_branch_id'),
+  FieldSpec('to_department_id', 'New Category', kind: FieldKind.select, optionsFrom: 'departments', initialFrom: 'transfer.to_department_id', help: 'Leave blank to keep the current one.'),
+  FieldSpec('to_designation_id', 'New Designation', kind: FieldKind.select, optionsFrom: 'designations', initialFrom: 'transfer.to_designation_id', help: 'Leave blank to keep the current one.'),
+  FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'transfer.effective_date'),
+  FieldSpec('transfer_order_no', 'Order Number', initialFrom: 'transfer.transfer_order_no|suggestedOrderNo'),
+  FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true, initialFrom: 'transfer.reason'),
 ];
 
 const _transfers = ResourceSpec(
   id: 'transfers',
-  title: 'বদলি',
+  title: 'Transfers',
   path: 'transfers',
   icon: Icons.swap_horiz,
   permission: 'transfers.view',
@@ -26,62 +26,62 @@ const _transfers = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['from_branch.name', 'to_branch.name'],
   statusPath: 'status',
-  facts: [ValueSpec('effective_date', 'কার্যকর', format: ValueFormat.date), ValueSpec('transfer_order_no', 'আদেশ')],
+  facts: [ValueSpec('effective_date', 'Effective', format: ValueFormat.date), ValueSpec('transfer_order_no', 'Order')],
   filters: [
     ...requestFilters,
-    FieldSpec('department_id', 'বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
-    FieldSpec('from_branch_id', 'আগের শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('to_branch_id', 'নতুন শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('department_id', 'Department', kind: FieldKind.select, optionsFrom: 'departments'),
+    FieldSpec('from_branch_id', 'Previous Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('to_branch_id', 'New Branch', kind: FieldKind.select, optionsFrom: 'branches'),
   ],
   detailPath: 'transfers/{id}',
   detailProp: 'transfer',
   sections: [
-    SectionSpec('বদলির তথ্য', values: [
+    SectionSpec('Transfer Details', values: [
       ValueSpec('employee.pin', 'PIN', format: ValueFormat.text),
-      ValueSpec('from_branch.name', 'আগের শাখা'),
-      ValueSpec('to_branch.name', 'নতুন শাখা'),
-      ValueSpec('from_department.name', 'আগের বিভাগ'),
-      ValueSpec('to_department.name', 'নতুন বিভাগ'),
-      ValueSpec('from_designation.name', 'আগের পদবি'),
-      ValueSpec('to_designation.name', 'নতুন পদবি'),
-      ValueSpec('effective_date', 'কার্যকর তারিখ', format: ValueFormat.date),
-      ValueSpec('transfer_order_no', 'আদেশ নম্বর'),
-      ValueSpec('reason', 'কারণ'),
-      ValueSpec('approver.name', 'অনুমোদনকারী'),
+      ValueSpec('from_branch.name', 'Previous Branch'),
+      ValueSpec('to_branch.name', 'New Branch'),
+      ValueSpec('from_department.name', 'Previous Department'),
+      ValueSpec('to_department.name', 'New Category'),
+      ValueSpec('from_designation.name', 'Previous Designation'),
+      ValueSpec('to_designation.name', 'New Designation'),
+      ValueSpec('effective_date', 'Effective Date', format: ValueFormat.date),
+      ValueSpec('transfer_order_no', 'Order Number'),
+      ValueSpec('reason', 'Reason'),
+      ValueSpec('approver.name', 'Approved By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন বদলি', path: 'transfers', permission: 'transfers.create', formPath: 'transfers/create', fields: [
-    FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
+  create: ActionSpec(id: 'create', label: 'New Transfer', path: 'transfers', permission: 'transfers.create', formPath: 'transfers/create', fields: [
+    FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
     // The only choice is the branch of the chosen employee, so a wrong origin cannot be sent.
-    FieldSpec('from_branch_id', 'আগের শাখা', kind: FieldKind.select, required: true, optionsFrom: 'employees', optionValue: 'current_branch_id', optionLabel: _currentBranch, dependsOn: 'employee_id', optionParent: 'id'),
+    FieldSpec('from_branch_id', 'Previous Branch', kind: FieldKind.select, required: true, optionsFrom: 'employees', optionValue: 'current_branch_id', optionLabel: _currentBranch, dependsOn: 'employee_id', optionParent: 'id'),
     ..._transferTarget,
   ]),
   pageActions: [
-    ActionSpec(id: 'bulk', label: 'একসঙ্গে অনেক বদলি', path: 'transfers/bulk', icon: Icons.group_add_outlined, permission: 'transfers.create', formPath: 'transfers/bulk', fields: [
-      FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, required: true),
-      FieldSpec('rows', 'কর্মীদের তালিকা', kind: FieldKind.rows, required: true, columns: [
-        FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
-        FieldSpec('to_branch_id', 'নতুন শাখা', kind: FieldKind.select, required: true, optionsFrom: 'branches'),
-        FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-        FieldSpec('transfer_order_no', 'আদেশ নম্বর', help: 'খালি রাখলে নিজে থেকে বসবে।'),
-        FieldSpec('to_department_id', 'নতুন বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
-        FieldSpec('to_designation_id', 'নতুন পদবি', kind: FieldKind.select, optionsFrom: 'designations'),
+    ActionSpec(id: 'bulk', label: 'Bulk Transfer', path: 'transfers/bulk', icon: Icons.group_add_outlined, permission: 'transfers.create', formPath: 'transfers/bulk', fields: [
+      FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true),
+      FieldSpec('rows', 'Employees', kind: FieldKind.rows, required: true, columns: [
+        FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
+        FieldSpec('to_branch_id', 'New Branch', kind: FieldKind.select, required: true, optionsFrom: 'branches'),
+        FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today'),
+        FieldSpec('transfer_order_no', 'Order Number', help: 'Filled automatically if left blank.'),
+        FieldSpec('to_department_id', 'New Category', kind: FieldKind.select, optionsFrom: 'departments'),
+        FieldSpec('to_designation_id', 'New Designation', kind: FieldKind.select, optionsFrom: 'designations'),
       ]),
     ]),
   ],
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন করুন', path: 'transfers/{id}/approve', permission: 'transfers.approve', when: canApprovePending, primary: true, confirm: 'বদলিটি অনুমোদন হবে। কার্যকর তারিখ এসে গেলে কর্মীর শাখা এখনই বদলে যাবে।'),
-    ActionSpec(id: 'reject', label: 'বাতিল করুন', path: 'transfers/{id}/reject', icon: Icons.cancel_outlined, permission: 'transfers.approve', when: canApprovePending, destructive: true, primary: true, fields: [
-      FieldSpec('reason', 'বাতিলের কারণ', kind: FieldKind.multiline, required: true),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'transfers/{id}/approve', permission: 'transfers.approve', when: canApprovePending, primary: true, confirm: 'The transfer will be approved. If the effective date has arrived, the branch of the employee changes now.'),
+    ActionSpec(id: 'reject', label: 'Reject', path: 'transfers/{id}/reject', icon: Icons.cancel_outlined, permission: 'transfers.approve', when: canApprovePending, destructive: true, primary: true, fields: [
+      FieldSpec('reason', 'Rejection Reason', kind: FieldKind.multiline, required: true),
     ]),
-    ActionSpec(id: 'complete', label: 'এখনই কার্যকর করুন', path: 'transfers/{id}/complete', icon: Icons.task_alt, permission: 'transfers.edit', when: isApproved, primary: true, confirm: 'কর্মীর শাখা, বিভাগ ও পদবি এখনই বদলে যাবে।'),
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'transfers/{id}', method: 'PUT', icon: editIcon, permission: 'transfers.edit', when: _editableOpen, formPath: 'transfers/{id}/edit', fields: [
-      FieldSpec('employee_id', 'কর্মী', kind: FieldKind.hidden, initialFrom: 'transfer.employee_id'),
-      FieldSpec('from_branch_id', 'আগের শাখা', kind: FieldKind.hidden, initialFrom: 'transfer.from_branch_id'),
+    ActionSpec(id: 'complete', label: 'Complete Now', path: 'transfers/{id}/complete', icon: Icons.task_alt, permission: 'transfers.edit', when: isApproved, primary: true, confirm: 'The branch, department and designation of the employee will change now.'),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'transfers/{id}', method: 'PUT', icon: editIcon, permission: 'transfers.edit', when: _editableOpen, formPath: 'transfers/{id}/edit', fields: [
+      FieldSpec('employee_id', 'Employee', kind: FieldKind.hidden, initialFrom: 'transfer.employee_id'),
+      FieldSpec('from_branch_id', 'Previous Branch', kind: FieldKind.hidden, initialFrom: 'transfer.from_branch_id'),
       ..._transferTarget,
     ]),
-    ActionSpec(id: 'cancel', label: 'প্রত্যাহার করুন', path: 'transfers/{id}/cancel', icon: Icons.undo, permission: 'transfers.edit', when: _editableOpen, destructive: true, confirm: 'বদলিটি আর কার্যকর হবে না।'),
-    ActionSpec(id: 'delete', label: 'মুছুন', path: 'transfers/{id}', method: 'DELETE', icon: deleteIcon, permission: 'transfers.edit', when: canEditFlag, destructive: true, closes: true, confirm: 'বদলিটি মুছে যাবে। আগে কার্যকর হয়ে থাকলে কর্মী আগের শাখায় ফিরে যাবেন।'),
+    ActionSpec(id: 'cancel', label: 'Cancel', path: 'transfers/{id}/cancel', icon: Icons.undo, permission: 'transfers.edit', when: _editableOpen, destructive: true, confirm: 'The transfer will not take effect.'),
+    ActionSpec(id: 'delete', label: 'Delete', path: 'transfers/{id}', method: 'DELETE', icon: deleteIcon, permission: 'transfers.edit', when: canEditFlag, destructive: true, closes: true, confirm: 'The transfer will be deleted. If it already took effect, the employee returns to the previous branch.'),
   ],
   keywords: 'transfer posting branch change বদলি পদায়ন',
 );
@@ -90,53 +90,53 @@ bool _editableOpen(Record r) => canEditFlag(r) && isOpen(r);
 
 // Salary target shared by promotion, demotion and confirmation ---------------
 
-const _designationField = FieldSpec('to_designation_id', 'নতুন পদবি', kind: FieldKind.select, required: true, optionsFrom: 'designations', initialFrom: 'promotion.to_designation_id|demotion.to_designation_id|confirmation.to_designation_id');
+const _designationField = FieldSpec('to_designation_id', 'New Designation', kind: FieldKind.select, required: true, optionsFrom: 'designations', initialFrom: 'promotion.to_designation_id|demotion.to_designation_id|confirmation.to_designation_id');
 
-const _basicField = FieldSpec('to_basic_salary', 'নতুন মূল বেতন', kind: FieldKind.money, min: 0, initialFrom: 'promotion.to_basic_salary|demotion.to_basic_salary|confirmation.to_basic_salary', help: 'খালি রাখলে ধাপের মূল বেতন বসবে। ধাপ বদলালে এই ঘরও মিলিয়ে নিন।');
+const _basicField = FieldSpec('to_basic_salary', 'New Basic Salary', kind: FieldKind.money, min: 0, initialFrom: 'promotion.to_basic_salary|demotion.to_basic_salary|confirmation.to_basic_salary', help: 'If left blank, the basic salary of the step is used. Check this field again if you change the step.');
 
 const _salaryFields = [
-  FieldSpec('to_payscale_id', 'বেতন কাঠামো', kind: FieldKind.select, optionsFrom: 'payscales', initialFrom: 'toPayscaleId|activePayscaleId'),
-  FieldSpec('to_salary_grade_id', 'নতুন গ্রেড', kind: FieldKind.select, optionsFrom: 'payrollGrades', optionLabel: gradeLabel, dependsOn: 'to_payscale_id', optionParent: 'payscale_id', initialFrom: 'promotion.to_salary_grade_id|demotion.to_salary_grade_id'),
-  FieldSpec('to_salary_step_id', 'নতুন ধাপ', kind: FieldKind.select, optionsFrom: 'payrollSteps', optionLabel: stepLabel, dependsOn: 'to_salary_grade_id', optionParent: 'salary_grade_id', initialFrom: 'promotion.to_salary_step_id|demotion.to_salary_step_id', help: 'বেতন না বদলালে গ্রেড ও ধাপ খালি রাখুন।'),
+  FieldSpec('to_payscale_id', 'Salary Structure', kind: FieldKind.select, optionsFrom: 'payscales', initialFrom: 'toPayscaleId|activePayscaleId'),
+  FieldSpec('to_salary_grade_id', 'New Grade', kind: FieldKind.select, optionsFrom: 'payrollGrades', optionLabel: gradeLabel, dependsOn: 'to_payscale_id', optionParent: 'payscale_id', initialFrom: 'promotion.to_salary_grade_id|demotion.to_salary_grade_id'),
+  FieldSpec('to_salary_step_id', 'New Step', kind: FieldKind.select, optionsFrom: 'payrollSteps', optionLabel: stepLabel, dependsOn: 'to_salary_grade_id', optionParent: 'salary_grade_id', initialFrom: 'promotion.to_salary_step_id|demotion.to_salary_step_id', help: 'Leave grade and step blank if the salary does not change.'),
   _basicField,
 ];
 
 /// The server refuses a confirmation without a full salary assignment.
 const _requiredSalaryFields = [
-  FieldSpec('to_payscale_id', 'বেতন কাঠামো', kind: FieldKind.select, required: true, optionsFrom: 'payscales', initialFrom: 'toPayscaleId|activePayscaleId'),
-  FieldSpec('to_salary_grade_id', 'গ্রেড', kind: FieldKind.select, required: true, optionsFrom: 'payrollGrades', optionLabel: gradeLabel, dependsOn: 'to_payscale_id', optionParent: 'payscale_id', initialFrom: 'confirmation.to_salary_grade_id'),
-  FieldSpec('to_salary_step_id', 'ধাপ', kind: FieldKind.select, required: true, optionsFrom: 'payrollSteps', optionLabel: stepLabel, dependsOn: 'to_salary_grade_id', optionParent: 'salary_grade_id', initialFrom: 'confirmation.to_salary_step_id'),
+  FieldSpec('to_payscale_id', 'Salary Structure', kind: FieldKind.select, required: true, optionsFrom: 'payscales', initialFrom: 'toPayscaleId|activePayscaleId'),
+  FieldSpec('to_salary_grade_id', 'Grade', kind: FieldKind.select, required: true, optionsFrom: 'payrollGrades', optionLabel: gradeLabel, dependsOn: 'to_payscale_id', optionParent: 'payscale_id', initialFrom: 'confirmation.to_salary_grade_id'),
+  FieldSpec('to_salary_step_id', 'Step', kind: FieldKind.select, required: true, optionsFrom: 'payrollSteps', optionLabel: stepLabel, dependsOn: 'to_salary_grade_id', optionParent: 'salary_grade_id', initialFrom: 'confirmation.to_salary_step_id'),
   _basicField,
 ];
 
-const _employeeField = FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees');
+const _employeeField = FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees');
 
 const _salaryValues = [
   ValueSpec('employee.pin', 'PIN', format: ValueFormat.text),
-  ValueSpec('employee.department.name', 'বিভাগ'),
-  ValueSpec('from_designation.name', 'আগের পদবি'),
-  ValueSpec('to_designation.name', 'নতুন পদবি'),
-  ValueSpec('from_salary_grade.name', 'আগের গ্রেড'),
-  ValueSpec('to_salary_grade.name', 'নতুন গ্রেড'),
-  ValueSpec('from_salary_step.step_number', 'আগের ধাপ'),
-  ValueSpec('to_salary_step.step_number', 'নতুন ধাপ'),
-  ValueSpec('from_basic_salary', 'আগের মূল বেতন', format: ValueFormat.money),
-  ValueSpec('to_basic_salary', 'নতুন মূল বেতন', format: ValueFormat.money),
+  ValueSpec('employee.department.name', 'Department'),
+  ValueSpec('from_designation.name', 'Previous Designation'),
+  ValueSpec('to_designation.name', 'New Designation'),
+  ValueSpec('from_salary_grade.name', 'Previous Grade'),
+  ValueSpec('to_salary_grade.name', 'New Grade'),
+  ValueSpec('from_salary_step.step_number', 'Previous Step'),
+  ValueSpec('to_salary_step.step_number', 'New Step'),
+  ValueSpec('from_basic_salary', 'Previous Basic Salary', format: ValueFormat.money),
+  ValueSpec('to_basic_salary', 'New Basic Salary', format: ValueFormat.money),
 ];
 
 const _promotionFields = [
   _designationField,
   ..._salaryFields,
-  FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'promotion.effective_date'),
-  FieldSpec('promotion_order_no', 'আদেশ নম্বর', initialFrom: 'promotion.promotion_order_no|suggestedOrderNo'),
-  FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, initialFrom: 'promotion.reason'),
+  FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'promotion.effective_date'),
+  FieldSpec('promotion_order_no', 'Order Number', initialFrom: 'promotion.promotion_order_no|suggestedOrderNo'),
+  FieldSpec('reason', 'Reason', kind: FieldKind.multiline, initialFrom: 'promotion.reason'),
 ];
 
 bool _canRollback(Record r) => r['canRollback'] == true && r['status'] == 'completed';
 
 const _promotions = ResourceSpec(
   id: 'promotions',
-  title: 'পদোন্নতি',
+  title: 'Promotions',
   path: 'promotions',
   icon: Icons.trending_up,
   permission: 'promotions.view',
@@ -144,27 +144,27 @@ const _promotions = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['from_designation.name', 'to_designation.name'],
   statusPath: 'status',
-  facts: [ValueSpec('effective_date', 'কার্যকর', format: ValueFormat.date), ValueSpec('promotion_order_no', 'আদেশ')],
+  facts: [ValueSpec('effective_date', 'Effective', format: ValueFormat.date), ValueSpec('promotion_order_no', 'Order')],
   filters: requestFilters,
   detailPath: 'promotions/{id}',
   detailProp: 'promotion',
   sections: [
-    SectionSpec('পদোন্নতির তথ্য', values: [
+    SectionSpec('Promotion Details', values: [
       ..._salaryValues,
-      ValueSpec('effective_date', 'কার্যকর তারিখ', format: ValueFormat.date),
-      ValueSpec('promotion_order_no', 'আদেশ নম্বর'),
-      ValueSpec('reason', 'কারণ'),
-      ValueSpec('approver.name', 'অনুমোদনকারী'),
+      ValueSpec('effective_date', 'Effective Date', format: ValueFormat.date),
+      ValueSpec('promotion_order_no', 'Order Number'),
+      ValueSpec('reason', 'Reason'),
+      ValueSpec('approver.name', 'Approved By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন পদোন্নতি', path: 'promotions', permission: 'promotions.create', formPath: 'promotions/create', fields: [_employeeField, ..._promotionFields]),
+  create: ActionSpec(id: 'create', label: 'New Promotion', path: 'promotions', permission: 'promotions.create', formPath: 'promotions/create', fields: [_employeeField, ..._promotionFields]),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন করুন', path: 'promotions/{id}/approve', permission: 'promotions.approve', when: canApprovePending, primary: true, confirm: 'পদোন্নতিটি অনুমোদন হবে। তারিখ এসে গেলে পদবি ও বেতন এখনই বদলে যাবে।'),
-    ActionSpec(id: 'reject', label: 'বাতিল করুন', path: 'promotions/{id}/reject', icon: Icons.cancel_outlined, permission: 'promotions.approve', when: canApprovePending, destructive: true, primary: true, fields: [optionalReason]),
-    ActionSpec(id: 'complete', label: 'এখনই কার্যকর করুন', path: 'promotions/{id}/complete', icon: Icons.task_alt, permission: 'promotions.edit', when: isApproved, primary: true, confirm: 'কর্মীর পদবি ও বেতন এখনই বদলে যাবে।'),
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'promotions/{id}', method: 'PUT', icon: editIcon, permission: 'promotions.edit', when: canEditFlag, formPath: 'promotions/{id}/edit', fields: _promotionFields),
-    ActionSpec(id: 'cancel', label: 'প্রত্যাহার করুন', path: 'promotions/{id}/cancel', icon: Icons.undo, permission: 'promotions.edit', when: isOpen, destructive: true, confirm: 'পদোন্নতিটি আর কার্যকর হবে না।'),
-    ActionSpec(id: 'rollback', label: 'আগের অবস্থায় ফেরান', path: 'promotions/{id}/rollback', icon: Icons.settings_backup_restore, permission: 'promotions.edit', when: _canRollback, destructive: true, confirm: 'কর্মী আগের পদবি ও বেতনে ফিরে যাবেন।'),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'promotions/{id}/approve', permission: 'promotions.approve', when: canApprovePending, primary: true, confirm: 'The promotion will be approved. If the date has arrived, designation and salary change now.'),
+    ActionSpec(id: 'reject', label: 'Reject', path: 'promotions/{id}/reject', icon: Icons.cancel_outlined, permission: 'promotions.approve', when: canApprovePending, destructive: true, primary: true, fields: [optionalReason]),
+    ActionSpec(id: 'complete', label: 'Complete Now', path: 'promotions/{id}/complete', icon: Icons.task_alt, permission: 'promotions.edit', when: isApproved, primary: true, confirm: 'The designation and salary of the employee will change now.'),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'promotions/{id}', method: 'PUT', icon: editIcon, permission: 'promotions.edit', when: canEditFlag, formPath: 'promotions/{id}/edit', fields: _promotionFields),
+    ActionSpec(id: 'cancel', label: 'Cancel', path: 'promotions/{id}/cancel', icon: Icons.undo, permission: 'promotions.edit', when: isOpen, destructive: true, confirm: 'The promotion will not take effect.'),
+    ActionSpec(id: 'rollback', label: 'Roll Back', path: 'promotions/{id}/rollback', icon: Icons.settings_backup_restore, permission: 'promotions.edit', when: _canRollback, destructive: true, confirm: 'The employee will return to the previous designation and salary.'),
   ],
   keywords: 'promotion পদোন্নতি প্রমোশন',
 );
@@ -174,14 +174,14 @@ const _promotions = ResourceSpec(
 const _demotionFields = [
   _designationField,
   ..._salaryFields,
-  FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'demotion.effective_date'),
-  FieldSpec('demotion_order_no', 'আদেশ নম্বর', initialFrom: 'demotion.demotion_order_no|suggestedOrderNo'),
-  FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, initialFrom: 'demotion.reason'),
+  FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'demotion.effective_date'),
+  FieldSpec('demotion_order_no', 'Order Number', initialFrom: 'demotion.demotion_order_no|suggestedOrderNo'),
+  FieldSpec('reason', 'Reason', kind: FieldKind.multiline, initialFrom: 'demotion.reason'),
 ];
 
 const _demotions = ResourceSpec(
   id: 'demotions',
-  title: 'পদাবনতি',
+  title: 'Demotions',
   path: 'demotions',
   icon: Icons.trending_down,
   permission: 'demotions.view',
@@ -189,26 +189,26 @@ const _demotions = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['from_designation.name', 'to_designation.name'],
   statusPath: 'status',
-  facts: [ValueSpec('effective_date', 'কার্যকর', format: ValueFormat.date), ValueSpec('demotion_order_no', 'আদেশ')],
+  facts: [ValueSpec('effective_date', 'Effective', format: ValueFormat.date), ValueSpec('demotion_order_no', 'Order')],
   filters: requestFilters,
   detailPath: 'demotions/{id}',
   detailProp: 'demotion',
   sections: [
-    SectionSpec('পদাবনতির তথ্য', values: [
+    SectionSpec('Demotion Details', values: [
       ..._salaryValues,
-      ValueSpec('effective_date', 'কার্যকর তারিখ', format: ValueFormat.date),
-      ValueSpec('demotion_order_no', 'আদেশ নম্বর'),
-      ValueSpec('reason', 'কারণ'),
-      ValueSpec('approver.name', 'অনুমোদনকারী'),
+      ValueSpec('effective_date', 'Effective Date', format: ValueFormat.date),
+      ValueSpec('demotion_order_no', 'Order Number'),
+      ValueSpec('reason', 'Reason'),
+      ValueSpec('approver.name', 'Approved By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন পদাবনতি', path: 'demotions', permission: 'demotions.create', formPath: 'demotions/create', fields: [_employeeField, ..._demotionFields]),
+  create: ActionSpec(id: 'create', label: 'New Demotion', path: 'demotions', permission: 'demotions.create', formPath: 'demotions/create', fields: [_employeeField, ..._demotionFields]),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন করুন', path: 'demotions/{id}/approve', permission: 'demotions.approve', when: canApprovePending, primary: true, confirm: 'পদাবনতিটি অনুমোদন হবে। তারিখ এসে গেলে পদবি ও বেতন এখনই বদলে যাবে।'),
-    ActionSpec(id: 'reject', label: 'বাতিল করুন', path: 'demotions/{id}/reject', icon: Icons.cancel_outlined, permission: 'demotions.approve', when: canApprovePending, destructive: true, primary: true, fields: [optionalReason]),
-    ActionSpec(id: 'complete', label: 'এখনই কার্যকর করুন', path: 'demotions/{id}/complete', icon: Icons.task_alt, permission: 'demotions.edit', when: isApproved, primary: true, confirm: 'কর্মীর পদবি ও বেতন এখনই বদলে যাবে।'),
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'demotions/{id}', method: 'PUT', icon: editIcon, permission: 'demotions.edit', when: canEditFlag, formPath: 'demotions/{id}/edit', fields: _demotionFields),
-    ActionSpec(id: 'cancel', label: 'প্রত্যাহার করুন', path: 'demotions/{id}/cancel', icon: Icons.undo, permission: 'demotions.edit', when: isOpen, destructive: true, confirm: 'পদাবনতিটি আর কার্যকর হবে না।'),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'demotions/{id}/approve', permission: 'demotions.approve', when: canApprovePending, primary: true, confirm: 'The demotion will be approved. If the date has arrived, designation and salary change now.'),
+    ActionSpec(id: 'reject', label: 'Reject', path: 'demotions/{id}/reject', icon: Icons.cancel_outlined, permission: 'demotions.approve', when: canApprovePending, destructive: true, primary: true, fields: [optionalReason]),
+    ActionSpec(id: 'complete', label: 'Complete Now', path: 'demotions/{id}/complete', icon: Icons.task_alt, permission: 'demotions.edit', when: isApproved, primary: true, confirm: 'The designation and salary of the employee will change now.'),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'demotions/{id}', method: 'PUT', icon: editIcon, permission: 'demotions.edit', when: canEditFlag, formPath: 'demotions/{id}/edit', fields: _demotionFields),
+    ActionSpec(id: 'cancel', label: 'Cancel', path: 'demotions/{id}/cancel', icon: Icons.undo, permission: 'demotions.edit', when: isOpen, destructive: true, confirm: 'The demotion will not take effect.'),
   ],
   keywords: 'demotion পদাবনতি ডিমোশন',
 );
@@ -216,45 +216,45 @@ const _demotions = ResourceSpec(
 // Redesignations ------------------------------------------------------------
 
 const _redesignationFields = [
-  FieldSpec('to_department_id', 'নতুন বিভাগ', kind: FieldKind.select, required: true, optionsFrom: 'departments', initialFrom: 'redesignation.to_department_id'),
-  FieldSpec('to_designation_id', 'নতুন পদবি', kind: FieldKind.select, required: true, optionsFrom: 'designations', initialFrom: 'redesignation.to_designation_id'),
-  FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'redesignation.effective_date'),
-  FieldSpec('order_no', 'আদেশ নম্বর', initialFrom: 'redesignation.order_no|suggestedOrderNo'),
-  FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, initialFrom: 'redesignation.reason'),
+  FieldSpec('to_department_id', 'New Category', kind: FieldKind.select, required: true, optionsFrom: 'departments', initialFrom: 'redesignation.to_department_id'),
+  FieldSpec('to_designation_id', 'New Designation', kind: FieldKind.select, required: true, optionsFrom: 'designations', initialFrom: 'redesignation.to_designation_id'),
+  FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'redesignation.effective_date'),
+  FieldSpec('order_no', 'Order Number', initialFrom: 'redesignation.order_no|suggestedOrderNo'),
+  FieldSpec('reason', 'Reason', kind: FieldKind.multiline, initialFrom: 'redesignation.reason'),
 ];
 
 const _redesignations = ResourceSpec(
   id: 'redesignations',
-  title: 'বিভাগ ও পদবি পরিবর্তন',
+  title: 'Department & Designation Change',
   path: 'redesignations',
   icon: Icons.manage_accounts_outlined,
   permission: 'redesignations.view',
   listProp: 'redesignations',
   titlePath: personTitle,
   subtitlePaths: ['from_designation.name', 'to_designation.name'],
-  facts: [ValueSpec('effective_date', 'কার্যকর', format: ValueFormat.date), ValueSpec('order_no', 'আদেশ')],
+  facts: [ValueSpec('effective_date', 'Effective', format: ValueFormat.date), ValueSpec('order_no', 'Order')],
   filters: [
-    FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, optionsFrom: 'employees'),
-    FieldSpec('from_date', 'শুরুর তারিখ', kind: FieldKind.date),
-    FieldSpec('to_date', 'শেষ তারিখ', kind: FieldKind.date),
+    FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, optionsFrom: 'employees'),
+    FieldSpec('from_date', 'Start Date', kind: FieldKind.date),
+    FieldSpec('to_date', 'End Date', kind: FieldKind.date),
   ],
   detailPath: 'redesignations/{id}',
   detailProp: 'redesignation',
   sections: [
-    SectionSpec('পরিবর্তনের তথ্য', values: [
-      ValueSpec('from_department.name', 'আগের বিভাগ'),
-      ValueSpec('to_department.name', 'নতুন বিভাগ'),
-      ValueSpec('from_designation.name', 'আগের পদবি'),
-      ValueSpec('to_designation.name', 'নতুন পদবি'),
-      ValueSpec('effective_date', 'কার্যকর তারিখ', format: ValueFormat.date),
-      ValueSpec('order_no', 'আদেশ নম্বর'),
-      ValueSpec('reason', 'কারণ'),
-      ValueSpec('creator.name', 'তৈরি করেছেন'),
+    SectionSpec('Change Details', values: [
+      ValueSpec('from_department.name', 'Previous Department'),
+      ValueSpec('to_department.name', 'New Category'),
+      ValueSpec('from_designation.name', 'Previous Designation'),
+      ValueSpec('to_designation.name', 'New Designation'),
+      ValueSpec('effective_date', 'Effective Date', format: ValueFormat.date),
+      ValueSpec('order_no', 'Order Number'),
+      ValueSpec('reason', 'Reason'),
+      ValueSpec('creator.name', 'Created By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন পরিবর্তন', path: 'redesignations', permission: 'redesignations.create', formPath: 'redesignations/create', confirm: 'জমা দিলেই কর্মীর বিভাগ ও পদবি বদলে যাবে।', fields: [_employeeField, ..._redesignationFields]),
+  create: ActionSpec(id: 'create', label: 'New Redesignation', path: 'redesignations', permission: 'redesignations.create', formPath: 'redesignations/create', confirm: 'The department and designation of the employee will change as soon as you submit.', fields: [_employeeField, ..._redesignationFields]),
   actions: [
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'redesignations/{id}', method: 'PUT', icon: editIcon, permission: 'redesignations.edit', when: canEditFlag, formPath: 'redesignations/{id}/edit', fields: _redesignationFields),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'redesignations/{id}', method: 'PUT', icon: editIcon, permission: 'redesignations.edit', when: canEditFlag, formPath: 'redesignations/{id}/edit', fields: _redesignationFields),
   ],
   keywords: 'redesignation department designation change পদবি বিভাগ পরিবর্তন',
 );
@@ -264,14 +264,14 @@ const _redesignations = ResourceSpec(
 const _confirmationFields = [
   _designationField,
   ..._requiredSalaryFields,
-  FieldSpec('confirmation_date', 'স্থায়ীকরণের তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'confirmation.confirmation_date'),
-  FieldSpec('confirmation_order_no', 'আদেশ নম্বর', initialFrom: 'confirmation.confirmation_order_no|suggestedOrderNo'),
-  FieldSpec('reason', 'কারণ বা মন্তব্য', kind: FieldKind.multiline, initialFrom: 'confirmation.reason'),
+  FieldSpec('confirmation_date', 'Confirmation Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'confirmation.confirmation_date'),
+  FieldSpec('confirmation_order_no', 'Order Number', initialFrom: 'confirmation.confirmation_order_no|suggestedOrderNo'),
+  FieldSpec('reason', 'Reason or Remarks', kind: FieldKind.multiline, initialFrom: 'confirmation.reason'),
 ];
 
 const _confirmations = ResourceSpec(
   id: 'confirmations',
-  title: 'চাকরি স্থায়ীকরণ',
+  title: 'Confirmations',
   path: 'confirmations',
   icon: Icons.verified_user_outlined,
   permission: 'confirmations.view',
@@ -279,31 +279,31 @@ const _confirmations = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['to_designation.name'],
   statusPath: 'status',
-  facts: [ValueSpec('confirmation_date', 'স্থায়ীকরণ', format: ValueFormat.date), ValueSpec('confirmation_order_no', 'আদেশ')],
+  facts: [ValueSpec('confirmation_date', 'Confirmation', format: ValueFormat.date), ValueSpec('confirmation_order_no', 'Order')],
   filters: requestFilters,
   detailPath: 'confirmations/{id}',
   detailProp: 'confirmation',
   sections: [
-    SectionSpec('স্থায়ীকরণের তথ্য', values: [
+    SectionSpec('Confirmation Details', values: [
       ..._salaryValues,
-      ValueSpec('from_employee_type.name', 'আগের ধরন'),
-      ValueSpec('to_employee_type.name', 'নতুন ধরন'),
-      ValueSpec('confirmation_date', 'স্থায়ীকরণের তারিখ', format: ValueFormat.date),
-      ValueSpec('confirmation_order_no', 'আদেশ নম্বর'),
-      ValueSpec('reason', 'কারণ বা মন্তব্য'),
-      ValueSpec('approver.name', 'অনুমোদনকারী'),
+      ValueSpec('from_employee_type.name', 'Previous Type'),
+      ValueSpec('to_employee_type.name', 'New Type'),
+      ValueSpec('confirmation_date', 'Confirmation Date', format: ValueFormat.date),
+      ValueSpec('confirmation_order_no', 'Order Number'),
+      ValueSpec('reason', 'Reason or Remarks'),
+      ValueSpec('approver.name', 'Approved By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন স্থায়ীকরণ', path: 'confirmations', permission: 'confirmations.create', formPath: 'confirmations/create', fields: [
-    FieldSpec('employee_id', 'শিক্ষানবিশ কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
+  create: ActionSpec(id: 'create', label: 'New Confirmation', path: 'confirmations', permission: 'confirmations.create', formPath: 'confirmations/create', fields: [
+    FieldSpec('employee_id', 'Probationary Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees'),
     ..._confirmationFields,
   ]),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন করুন', path: 'confirmations/{id}/approve', permission: 'confirmations.approve', when: isPending, primary: true, confirm: 'স্থায়ীকরণটি অনুমোদন হবে।'),
-    ActionSpec(id: 'reject', label: 'বাতিল করুন', path: 'confirmations/{id}/reject', icon: Icons.cancel_outlined, permission: 'confirmations.approve', when: isPending, destructive: true, primary: true, fields: [optionalReason]),
-    ActionSpec(id: 'complete', label: 'এখনই কার্যকর করুন', path: 'confirmations/{id}/complete', icon: Icons.task_alt, permission: 'confirmations.edit', when: isApproved, primary: true, confirm: 'কর্মী এখনই স্থায়ী হবেন এবং নতুন বেতন বসবে।'),
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'confirmations/{id}', method: 'PUT', icon: editIcon, permission: 'confirmations.edit', when: canEditFlag, formPath: 'confirmations/{id}/edit', fields: _confirmationFields),
-    ActionSpec(id: 'cancel', label: 'প্রত্যাহার করুন', path: 'confirmations/{id}/cancel', icon: Icons.undo, permission: 'confirmations.edit', when: isOpen, destructive: true, confirm: 'স্থায়ীকরণটি আর কার্যকর হবে না।'),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'confirmations/{id}/approve', permission: 'confirmations.approve', when: isPending, primary: true, confirm: 'The confirmation will be approved.'),
+    ActionSpec(id: 'reject', label: 'Reject', path: 'confirmations/{id}/reject', icon: Icons.cancel_outlined, permission: 'confirmations.approve', when: isPending, destructive: true, primary: true, fields: [optionalReason]),
+    ActionSpec(id: 'complete', label: 'Complete Now', path: 'confirmations/{id}/complete', icon: Icons.task_alt, permission: 'confirmations.edit', when: isApproved, primary: true, confirm: 'The employee will be confirmed now and the new salary applied.'),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'confirmations/{id}', method: 'PUT', icon: editIcon, permission: 'confirmations.edit', when: canEditFlag, formPath: 'confirmations/{id}/edit', fields: _confirmationFields),
+    ActionSpec(id: 'cancel', label: 'Cancel', path: 'confirmations/{id}/cancel', icon: Icons.undo, permission: 'confirmations.edit', when: isOpen, destructive: true, confirm: 'The confirmation will not take effect.'),
   ],
   keywords: 'confirmation permanent probation স্থায়ীকরণ শিক্ষানবিশ',
 );
@@ -311,50 +311,50 @@ const _confirmations = ResourceSpec(
 // Separations ---------------------------------------------------------------
 
 const separationTypes = [
-  Option('Resigned', 'পদত্যাগ (Resigned)'),
-  Option('Retirement', 'অবসর (Retirement)'),
-  Option('Termination', 'চাকরির অবসান (Termination)'),
-  Option('Dismissal', 'বরখাস্ত (Dismissal)'),
-  Option('Released', 'অব্যাহতি (Released)'),
-  Option('End of Contract', 'চুক্তি শেষ (End of Contract)'),
-  Option('Project Closing', 'প্রকল্প শেষ (Project Closing)'),
-  Option('Medical Grounds/Unfit for work', 'শারীরিক অক্ষমতা (Medical Grounds)'),
-  Option('Not Joined', 'যোগদান করেননি (Not Joined)'),
-  Option('Honorary', 'সম্মানসূচক (Honorary)'),
-  Option('Death', 'মৃত্যু (Death)'),
+  Option('Resigned', 'Resigned'),
+  Option('Retirement', 'Retirement'),
+  Option('Termination', 'Termination'),
+  Option('Dismissal', 'Dismissal'),
+  Option('Released', 'Released'),
+  Option('End of Contract', 'End of Contract'),
+  Option('Project Closing', 'Project Closing'),
+  Option('Medical Grounds/Unfit for work', 'Medical Grounds'),
+  Option('Not Joined', 'Not Joined'),
+  Option('Honorary', 'Honorary'),
+  Option('Death', 'Death'),
 ];
 
 const separationCauses = [
-  Option('Personal Problem', 'ব্যক্তিগত সমস্যা'),
-  Option('Family Problem', 'পারিবারিক সমস্যা'),
-  Option('Better Opportunity', 'ভালো সুযোগ'),
-  Option('Performance Issue', 'কাজের মান'),
-  Option('Unauthorized Leave', 'অননুমোদিত অনুপস্থিতি'),
-  Option('Corruption', 'দুর্নীতি'),
-  Option('Corruption & Unauthorized Leave', 'দুর্নীতি ও অননুমোদিত অনুপস্থিতি'),
-  Option('Indiscipline/Anti-Organizational Activities', 'শৃঙ্খলাভঙ্গ বা সংস্থাবিরোধী কাজ'),
-  Option('Anti-Social Activities', 'সমাজবিরোধী কাজ'),
-  Option('Fake Documents/Certificates', 'জাল কাগজ বা সনদ'),
-  Option('Not joined after posting', 'পদায়নের পর যোগ দেননি'),
-  Option('End of Contract', 'চুক্তি শেষ'),
-  Option('Project Closing', 'প্রকল্প শেষ'),
-  Option('Retirement', 'অবসর'),
-  Option('Death', 'মৃত্যু'),
+  Option('Personal Problem', 'Personal Problem'),
+  Option('Family Problem', 'Family Problem'),
+  Option('Better Opportunity', 'Better Opportunity'),
+  Option('Performance Issue', 'Performance'),
+  Option('Unauthorized Leave', 'Unauthorized Absence'),
+  Option('Corruption', 'Corruption'),
+  Option('Corruption & Unauthorized Leave', 'Corruption & Unauthorized Absence'),
+  Option('Indiscipline/Anti-Organizational Activities', 'Misconduct or Anti-Organization Activity'),
+  Option('Anti-Social Activities', 'Anti-Social Activity'),
+  Option('Fake Documents/Certificates', 'Fake Documents or Certificates'),
+  Option('Not joined after posting', 'Did Not Join After Posting'),
+  Option('End of Contract', 'End of Contract'),
+  Option('Project Closing', 'Project Closing'),
+  Option('Retirement', 'Retirement'),
+  Option('Death', 'Death'),
 ];
 
 const _separationFields = [
-  FieldSpec('separation_date', 'চাকরি ছাড়ার তারিখ', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'separation.separation_date'),
-  FieldSpec('type_of_separation', 'ধরন', kind: FieldKind.select, required: true, options: separationTypes, initialFrom: 'separation.type_of_separation'),
-  FieldSpec('cause_of_separation', 'কারণ', kind: FieldKind.select, options: separationCauses, initialFrom: 'separation.cause_of_separation'),
-  FieldSpec('final_payment_date', 'চূড়ান্ত পাওনা পরিশোধের তারিখ', kind: FieldKind.date, initialFrom: 'separation.final_payment_date', help: 'চাকরি ছাড়ার তারিখের আগে হবে না।'),
-  FieldSpec('reason', 'বাড়তি মন্তব্য', kind: FieldKind.multiline, initialFrom: 'separation.reason'),
+  FieldSpec('separation_date', 'Separation Date', kind: FieldKind.date, required: true, initial: 'today', initialFrom: 'separation.separation_date'),
+  FieldSpec('type_of_separation', 'Type', kind: FieldKind.select, required: true, options: separationTypes, initialFrom: 'separation.type_of_separation'),
+  FieldSpec('cause_of_separation', 'Reason', kind: FieldKind.select, options: separationCauses, initialFrom: 'separation.cause_of_separation'),
+  FieldSpec('final_payment_date', 'Final Settlement Date', kind: FieldKind.date, initialFrom: 'separation.final_payment_date', help: 'Cannot be before the separation date.'),
+  FieldSpec('reason', 'Additional Remarks', kind: FieldKind.multiline, initialFrom: 'separation.reason'),
 ];
 
 bool _separationEditable(Record r) => canEditFlag(r) && r['status'] != 'rejected' && r['status'] != 'cancelled';
 
 const _separations = ResourceSpec(
   id: 'separations',
-  title: 'চাকরি অবসান',
+  title: 'Separations',
   path: 'separations',
   icon: Icons.logout,
   permission: 'separations.view',
@@ -362,32 +362,32 @@ const _separations = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['type_of_separation', 'employee.designation.name'],
   statusPath: 'status',
-  facts: [ValueSpec('separation_date', 'তারিখ', format: ValueFormat.date)],
+  facts: [ValueSpec('separation_date', 'Date', format: ValueFormat.date)],
   filters: requestFilters,
   detailPath: 'separations/{id}',
   detailProp: 'separation',
   sections: [
-    SectionSpec('অবসানের তথ্য', values: [
+    SectionSpec('Separation Details', values: [
       ValueSpec('employee.pin', 'PIN', format: ValueFormat.text),
-      ValueSpec('employee.department.name', 'বিভাগ'),
-      ValueSpec('employee.designation.name', 'পদবি'),
-      ValueSpec('separation_date', 'চাকরি ছাড়ার তারিখ', format: ValueFormat.date),
-      ValueSpec('type_of_separation', 'ধরন'),
-      ValueSpec('cause_of_separation', 'কারণ'),
-      ValueSpec('final_payment_date', 'চূড়ান্ত পাওনার তারিখ', format: ValueFormat.date),
-      ValueSpec('final_payment.status', 'চূড়ান্ত পাওনা', format: ValueFormat.status),
-      ValueSpec('reason', 'বাড়তি মন্তব্য'),
-      ValueSpec('approver.name', 'অনুমোদনকারী'),
+      ValueSpec('employee.department.name', 'Department'),
+      ValueSpec('employee.designation.name', 'Designation'),
+      ValueSpec('separation_date', 'Separation Date', format: ValueFormat.date),
+      ValueSpec('type_of_separation', 'Type'),
+      ValueSpec('cause_of_separation', 'Reason'),
+      ValueSpec('final_payment_date', 'Final Settlement Date', format: ValueFormat.date),
+      ValueSpec('final_payment.status', 'Final Settlement', format: ValueFormat.status),
+      ValueSpec('reason', 'Additional Remarks'),
+      ValueSpec('approver.name', 'Approved By'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন অবসান', path: 'separations', permission: 'separations.create', formPath: 'separations/create', confirm: 'তারিখ এসে গেলে জমা দিলেই কর্মী নিষ্ক্রিয় হয়ে যাবেন।', fields: [_employeeField, ..._separationFields]),
+  create: ActionSpec(id: 'create', label: 'New Separation', path: 'separations', permission: 'separations.create', formPath: 'separations/create', confirm: 'If the date has arrived, the employee becomes inactive as soon as you submit.', fields: [_employeeField, ..._separationFields]),
   actions: [
-    ActionSpec(id: 'approve', label: 'অনুমোদন করুন', path: 'separations/{id}/approve', permission: 'separations.approve', when: isPending, primary: true, confirm: 'অবসানটি অনুমোদন হবে।'),
-    ActionSpec(id: 'reject', label: 'বাতিল করুন', path: 'separations/{id}/reject', icon: Icons.cancel_outlined, permission: 'separations.approve', when: isPending, destructive: true, primary: true, fields: [optionalReason]),
-    ActionSpec(id: 'complete', label: 'এখনই কার্যকর করুন', path: 'separations/{id}/complete', icon: Icons.task_alt, permission: 'separations.edit', when: isApproved, primary: true, confirm: 'কর্মী এখনই নিষ্ক্রিয় হয়ে যাবেন।'),
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'separations/{id}', method: 'PUT', icon: editIcon, permission: 'separations.edit', when: _separationEditable, formPath: 'separations/{id}/edit', fields: _separationFields),
-    ActionSpec(id: 'cancel', label: 'প্রত্যাহার করুন', path: 'separations/{id}/cancel', icon: Icons.undo, permission: 'separations.edit', when: isOpen, destructive: true, confirm: 'অবসানটি আর কার্যকর হবে না।'),
-    ActionSpec(id: 'delete', label: 'মুছুন', path: 'separations/{id}', method: 'DELETE', icon: deleteIcon, permission: 'separations.view', when: canDeleteFlag, destructive: true, closes: true, confirm: 'অবসানটি মুছে যাবে। কার্যকর হয়ে থাকলে কর্মী আবার সক্রিয় হবেন।'),
+    ActionSpec(id: 'approve', label: 'Approve', path: 'separations/{id}/approve', permission: 'separations.approve', when: isPending, primary: true, confirm: 'The separation will be approved.'),
+    ActionSpec(id: 'reject', label: 'Reject', path: 'separations/{id}/reject', icon: Icons.cancel_outlined, permission: 'separations.approve', when: isPending, destructive: true, primary: true, fields: [optionalReason]),
+    ActionSpec(id: 'complete', label: 'Complete Now', path: 'separations/{id}/complete', icon: Icons.task_alt, permission: 'separations.edit', when: isApproved, primary: true, confirm: 'The employee will become inactive now.'),
+    ActionSpec(id: 'edit', label: 'Edit', path: 'separations/{id}', method: 'PUT', icon: editIcon, permission: 'separations.edit', when: _separationEditable, formPath: 'separations/{id}/edit', fields: _separationFields),
+    ActionSpec(id: 'cancel', label: 'Cancel', path: 'separations/{id}/cancel', icon: Icons.undo, permission: 'separations.edit', when: isOpen, destructive: true, confirm: 'The separation will not take effect.'),
+    ActionSpec(id: 'delete', label: 'Delete', path: 'separations/{id}', method: 'DELETE', icon: deleteIcon, permission: 'separations.view', when: canDeleteFlag, destructive: true, closes: true, confirm: 'The separation will be deleted. If it already took effect, the employee becomes active again.'),
   ],
   keywords: 'separation termination retirement dropout অবসান অব্যাহতি অবসর',
 );
@@ -398,13 +398,13 @@ const _separations = ResourceSpec(
 /// receive every candidate; the server checks each person again for the real date on save.
 const _incrementPeople = 'salary-increments/create?searched=1&increment_date=2099-12-31&effective_date=2099-12-31';
 
-String _incrementPerson(Record o) => '${o['name']} · ${o['employee_code']} · ধাপ ${bn(o['current_step'] ?? '—')}';
+String _incrementPerson(Record o) => '${o['name']} · ${o['employee_code']} · Step ${o['current_step'] ?? '—'}';
 String _heldPerson(Record o) => '${o['name']} · ${o['employee_code']}';
 bool _canRollbackOrder(Record r) => r['canRollback'] == true && const {'scheduled', 'pending', 'approved', 'applied'}.contains(r['status']);
 
 const _increments = ResourceSpec(
   id: 'salary-increments',
-  title: 'বেতন বৃদ্ধি',
+  title: 'Salary Increments',
   path: 'salary-increments',
   icon: Icons.payments_outlined,
   permission: 'salary-increments.view',
@@ -413,64 +413,64 @@ const _increments = ResourceSpec(
   subtitlePaths: ['branch.name', 'notes'],
   statusPath: 'status',
   amountPath: 'increment_total',
-  facts: [ValueSpec('effective_date', 'কার্যকর', format: ValueFormat.date), ValueSpec('grant_count', 'বৃদ্ধি (জন)'), ValueSpec('stop_count', 'স্থগিত (জন)')],
+  facts: [ValueSpec('effective_date', 'Effective', format: ValueFormat.date), ValueSpec('grant_count', 'Increments (count)'), ValueSpec('stop_count', 'Stopped (count)')],
   filters: [
-    FieldSpec('status', 'অবস্থা', kind: FieldKind.select, options: [Option('scheduled', 'নির্ধারিত'), Option('applied', 'কার্যকর হয়েছে'), Option('rolled_back', 'ফেরানো হয়েছে'), Option('cancelled', 'প্রত্যাহার')]),
+    FieldSpec('status', 'Status', kind: FieldKind.select, options: [Option('scheduled', 'Scheduled'), Option('applied', 'Applied'), Option('rolled_back', 'Rolled Back'), Option('cancelled', 'Cancelled')]),
   ],
   detailPath: 'salary-increments/{id}',
   detailProp: 'order',
   sections: [
-    SectionSpec('আদেশের তথ্য', values: [
-      ValueSpec('increment_date', 'আদেশের তারিখ', format: ValueFormat.date),
-      ValueSpec('effective_date', 'কার্যকর তারিখ', format: ValueFormat.date),
-      ValueSpec('arrear_months', 'বকেয়া মাস'),
-      ValueSpec('arrear_total', 'মোট বকেয়া', format: ValueFormat.money),
-      ValueSpec('grant_count', 'বৃদ্ধি (জন)'),
-      ValueSpec('stop_count', 'স্থগিত (জন)'),
-      ValueSpec('notes', 'মন্তব্য'),
-      ValueSpec('created_by', 'তৈরি করেছেন'),
-      ValueSpec('applied_at', 'কার্যকর হয়েছে', format: ValueFormat.date),
-      ValueSpec('rolled_back_by', 'ফিরিয়েছেন'),
+    SectionSpec('Order Details', values: [
+      ValueSpec('increment_date', 'Order Date', format: ValueFormat.date),
+      ValueSpec('effective_date', 'Effective Date', format: ValueFormat.date),
+      ValueSpec('arrear_months', 'Arrear Months'),
+      ValueSpec('arrear_total', 'Total Arrear', format: ValueFormat.money),
+      ValueSpec('grant_count', 'Increments (count)'),
+      ValueSpec('stop_count', 'Stopped (count)'),
+      ValueSpec('notes', 'Remarks'),
+      ValueSpec('created_by', 'Created By'),
+      ValueSpec('applied_at', 'Applied', format: ValueFormat.date),
+      ValueSpec('rolled_back_by', 'Rolled Back By'),
     ]),
-    SectionSpec('কর্মী', listPath: 'lines', itemTitle: 'name', itemValues: [
-      ValueSpec('employee_code', 'কর্মী নম্বর'),
-      ValueSpec('branch', 'শাখা'),
-      ValueSpec('grade', 'গ্রেড'),
-      ValueSpec('from_step', 'আগের ধাপ'),
-      ValueSpec('to_step', 'নতুন ধাপ'),
-      ValueSpec('from_basic', 'আগের মূল বেতন', format: ValueFormat.money),
-      ValueSpec('to_basic', 'নতুন মূল বেতন', format: ValueFormat.money),
-      ValueSpec('increment_amount', 'বৃদ্ধি', format: ValueFormat.money),
-      ValueSpec('arrear_amount', 'বকেয়া', format: ValueFormat.money),
-      ValueSpec('status', 'অবস্থা', format: ValueFormat.status),
-      ValueSpec('skip_reason', 'বাদ পড়ার কারণ'),
+    SectionSpec('Employees', listPath: 'lines', itemTitle: 'name', itemValues: [
+      ValueSpec('employee_code', 'Employee ID'),
+      ValueSpec('branch', 'Branch'),
+      ValueSpec('grade', 'Grade'),
+      ValueSpec('from_step', 'Previous Step'),
+      ValueSpec('to_step', 'New Step'),
+      ValueSpec('from_basic', 'Previous Basic Salary', format: ValueFormat.money),
+      ValueSpec('to_basic', 'New Basic Salary', format: ValueFormat.money),
+      ValueSpec('increment_amount', 'Increment', format: ValueFormat.money),
+      ValueSpec('arrear_amount', 'Arrear', format: ValueFormat.money),
+      ValueSpec('status', 'Status', format: ValueFormat.status),
+      ValueSpec('skip_reason', 'Skip Reason'),
     ]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন বেতন বৃদ্ধি', path: 'salary-increments', permission: 'salary-increments.create', formPath: _incrementPeople, confirm: 'কার্যকর তারিখ এসে গেলে জমা দিলেই বেতন বদলে যাবে।', fields: [
-    FieldSpec('order_no', 'আদেশ নম্বর', required: true, initialFrom: 'filters.order_no'),
-    FieldSpec('increment_date', 'আদেশের তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-    FieldSpec('effective_date', 'কার্যকর তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-    FieldSpec('arrear_months', 'বকেয়া মাস', kind: FieldKind.number, required: true, min: 0, max: 24, initial: 0),
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches', help: 'আদেশটি নির্দিষ্ট শাখার হলে বাছুন।'),
-    FieldSpec('program_id', 'কর্মসূচি', kind: FieldKind.select, optionsFrom: 'programs'),
-    FieldSpec('project_id', 'প্রকল্প', kind: FieldKind.select, optionsFrom: 'projects'),
-    FieldSpec('employee_type_id', 'কর্মীর ধরন', kind: FieldKind.select, optionsFrom: 'employeeTypes'),
-    FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline),
-    FieldSpec('lines', 'কর্মীদের তালিকা', kind: FieldKind.rows, required: true, columns: [
-      FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'eligible', optionValue: 'employee_id', optionLabel: _incrementPerson),
-      FieldSpec('action', 'সিদ্ধান্ত', kind: FieldKind.select, required: true, initial: 'grant', options: [Option('grant', 'বৃদ্ধি দিন'), Option('stop', 'স্থগিত রাখুন')]),
-      FieldSpec('steps', 'কয় ধাপ', kind: FieldKind.number, required: true, min: 0, max: 30, initial: 1),
+  create: ActionSpec(id: 'create', label: 'New Salary Increment', path: 'salary-increments', permission: 'salary-increments.create', formPath: _incrementPeople, confirm: 'If the effective date has arrived, salaries change as soon as you submit.', fields: [
+    FieldSpec('order_no', 'Order Number', required: true, initialFrom: 'filters.order_no'),
+    FieldSpec('increment_date', 'Order Date', kind: FieldKind.date, required: true, initial: 'today'),
+    FieldSpec('effective_date', 'Effective Date', kind: FieldKind.date, required: true, initial: 'today'),
+    FieldSpec('arrear_months', 'Arrear Months', kind: FieldKind.number, required: true, min: 0, max: 24, initial: 0),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches', help: 'Select a branch if the order is for one branch only.'),
+    FieldSpec('program_id', 'Program', kind: FieldKind.select, optionsFrom: 'programs'),
+    FieldSpec('project_id', 'Project', kind: FieldKind.select, optionsFrom: 'projects'),
+    FieldSpec('employee_type_id', 'Employee Type', kind: FieldKind.select, optionsFrom: 'employeeTypes'),
+    FieldSpec('notes', 'Remarks', kind: FieldKind.multiline),
+    FieldSpec('lines', 'Employees', kind: FieldKind.rows, required: true, columns: [
+      FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'eligible', optionValue: 'employee_id', optionLabel: _incrementPerson),
+      FieldSpec('action', 'Decision', kind: FieldKind.select, required: true, initial: 'grant', options: [Option('grant', 'Grant Increment'), Option('stop', 'Stop Increment')]),
+      FieldSpec('steps', 'Number of Steps', kind: FieldKind.number, required: true, min: 0, max: 30, initial: 1),
     ]),
   ]),
   pageActions: [
-    ActionSpec(id: 'release', label: 'স্থগিত বৃদ্ধি আবার চালু করুন', path: 'salary-increments/employees/{employee}/release-stop', icon: Icons.lock_open_outlined, permission: 'salary-increments.edit', formPath: _incrementPeople, fields: [
+    ActionSpec(id: 'release', label: 'Release Stopped Increment', path: 'salary-increments/employees/{employee}/release-stop', icon: Icons.lock_open_outlined, permission: 'salary-increments.edit', formPath: _incrementPeople, fields: [
       // Narrows the list to people the server marks as releasable.
       FieldSpec('can_release', '', kind: FieldKind.hidden, initial: true),
-      FieldSpec('employee', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'held', optionValue: 'employee_id', optionLabel: _heldPerson, dependsOn: 'can_release', optionParent: 'can_release'),
+      FieldSpec('employee', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'held', optionValue: 'employee_id', optionLabel: _heldPerson, dependsOn: 'can_release', optionParent: 'can_release'),
     ]),
   ],
   actions: [
-    ActionSpec(id: 'rollback', label: 'আদেশ ফিরিয়ে নিন', path: 'salary-increments/{id}/rollback', icon: Icons.settings_backup_restore, permission: 'salary-increments.view', when: _canRollbackOrder, destructive: true, confirm: 'আদেশটি ফিরিয়ে নেওয়া হবে। বেতন বদলে গিয়ে থাকলে আগের বেতন ফিরে আসবে।'),
+    ActionSpec(id: 'rollback', label: 'Roll Back Order', path: 'salary-increments/{id}/rollback', icon: Icons.settings_backup_restore, permission: 'salary-increments.view', when: _canRollbackOrder, destructive: true, confirm: 'The order will be rolled back. If salaries already changed, the previous salaries are restored.'),
   ],
   keywords: 'salary increment step বেতন বৃদ্ধি ইনক্রিমেন্ট',
 );
@@ -479,7 +479,7 @@ const _increments = ResourceSpec(
 
 const _disciplinary = ResourceSpec(
   id: 'disciplinary-actions',
-  title: 'শৃঙ্খলামূলক ব্যবস্থা',
+  title: 'Disciplinary Actions',
   path: 'disciplinary-actions',
   icon: Icons.gavel_outlined,
   permission: 'employees.edit',
@@ -487,26 +487,26 @@ const _disciplinary = ResourceSpec(
   titlePath: personTitle,
   subtitlePaths: ['action_type', 'employee.branch.name'],
   facts: [
-    ValueSpec('action_date', 'তারিখ', format: ValueFormat.date),
+    ValueSpec('action_date', 'Date', format: ValueFormat.date),
     ValueSpec('employee.pin', 'PIN', format: ValueFormat.text),
-    ValueSpec('employee.designation.name', 'পদবি'),
-    ValueSpec('details', 'বিবরণ'),
-    ValueSpec('creator.name', 'লিখেছেন'),
+    ValueSpec('employee.designation.name', 'Designation'),
+    ValueSpec('details', 'Description'),
+    ValueSpec('creator.name', 'Recorded By'),
   ],
   filters: [
-    FieldSpec('action_type', 'ব্যবস্থার ধরন', kind: FieldKind.select, optionsFrom: 'actionTypes', optionValue: 'value'),
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('date_from', 'শুরুর তারিখ', kind: FieldKind.date),
-    FieldSpec('date_to', 'শেষ তারিখ', kind: FieldKind.date),
+    FieldSpec('action_type', 'Action Type', kind: FieldKind.select, optionsFrom: 'actionTypes', optionValue: 'value'),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('date_from', 'Start Date', kind: FieldKind.date),
+    FieldSpec('date_to', 'End Date', kind: FieldKind.date),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন ব্যবস্থা', path: 'disciplinary-actions', permission: 'employees.edit', formPath: 'disciplinary-actions/create', fields: [
+  create: ActionSpec(id: 'create', label: 'New Action', path: 'disciplinary-actions', permission: 'employees.edit', formPath: 'disciplinary-actions/create', fields: [
     _employeeField,
-    FieldSpec('action_type', 'ব্যবস্থার ধরন', kind: FieldKind.select, required: true, optionsFrom: 'actionTypes', optionValue: 'value', initial: 'Warning'),
-    FieldSpec('action_date', 'তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-    FieldSpec('details', 'বিবরণ', kind: FieldKind.multiline),
+    FieldSpec('action_type', 'Action Type', kind: FieldKind.select, required: true, optionsFrom: 'actionTypes', optionValue: 'value', initial: 'Warning'),
+    FieldSpec('action_date', 'Date', kind: FieldKind.date, required: true, initial: 'today'),
+    FieldSpec('details', 'Description', kind: FieldKind.multiline),
   ]),
   actions: [
-    ActionSpec(id: 'delete', label: 'মুছুন', path: 'disciplinary-actions/{id}', method: 'DELETE', icon: deleteIcon, permission: 'employees.edit', destructive: true, closes: true, confirm: 'রেকর্ডটি মুছে ফেলা হবে।'),
+    ActionSpec(id: 'delete', label: 'Delete', path: 'disciplinary-actions/{id}', method: 'DELETE', icon: deleteIcon, permission: 'employees.edit', destructive: true, closes: true, confirm: 'The record will be deleted.'),
   ],
   keywords: 'disciplinary warning show cause fine শৃঙ্খলা সতর্কীকরণ কারণ দর্শানো জরিমানা',
 );

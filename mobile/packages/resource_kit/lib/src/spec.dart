@@ -248,4 +248,4 @@ String fillPath(String template, Record record) => template.replaceAllMapped(Reg
   );
 }
 
-String errorText(Object error) => banglaMessage(mapDioError(error).message);
+String errorText(Object error) => readableMessage(mapDioError(error).message);

@@ -188,7 +188,7 @@ class ResignationApplicationController extends Controller
         $validated = $request->validate($rules, $messages);
 
         if ((int) $validated['employee_id'] !== (int) $user->employee_id && ! $this->mayFileForOthers($user)) {
-            return back()->with('error', 'আপনি শুধু নিজের অব্যাহতির আবেদন করতে পারবেন।');
+            return back()->with('error', 'You can only submit your own resignation application.');
         }
 
         $employee = Employee::with(['branch.regionalOffice.zone', 'department', 'designation'])->findOrFail($validated['employee_id']);

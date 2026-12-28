@@ -111,19 +111,19 @@ void main() {
   testWidgets('a branch without a GPS area is not shown as completed', (tester) async {
     server.answer = (r) => (200, r.path.contains('status') ? status(open: false, branches: []) : {'data': <Object>[]});
     await open(tester, AttendanceScreen(locate: () async => LocationReading(position: fix(10))));
-    expect(find.textContaining('GPS এলাকা সেট করা হয়নি'), findsOneWidget);
-    expect(find.textContaining('সম্পন্ন'), findsNothing);
+    expect(find.textContaining('GPS area of your branch is not set'), findsOneWidget);
+    expect(find.textContaining('Completed'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('outside the branch is explained in Bangla', (tester) async {
+  testWidgets('outside the branch is explained', (tester) async {
     server.answer = (r) => r.path.contains('check-in')
         ? (422, {'error': {'code': 'http_error', 'message': 'Outside allowed branch area.'}})
         : (200, r.path.contains('status') ? status() : {'data': <Object>[]});
     await open(tester, AttendanceScreen(locate: () async => LocationReading(position: fix(10))));
     await tester.tap(find.byKey(const Key('check-in')));
     await settle(tester);
-    expect(find.textContaining('এলাকার বাইরে'), findsOneWidget);
+    expect(find.textContaining('outside the allowed branch area'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -156,22 +156,22 @@ void main() {
       return (200, {'type': 'page', 'props': {'activePenalties': [for (final f in fines) {...f, if (paid) 'status': 'pending_verification'}], 'totalPayableAmount': 70, 'merchantNumbers': {'bkash': '01700000000'}}});
     };
     await open(tester, const PenaltyLockScreen());
-    expect(find.text('তারিখ: ২৭ ডিসেম্বর ২০২৬'), findsOneWidget);
-    expect(find.text('তারিখ: ২৪ ডিসেম্বর ২০২৬'), findsOneWidget);
-    expect(find.text('৳৭০'), findsOneWidget);
+    expect(find.text('Date: 27 December 2026'), findsOneWidget);
+    expect(find.text('Date: 24 December 2026'), findsOneWidget);
+    expect(find.text('৳70'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('sender')), '০১৭১২৩৪৫৬৭৮');
     await tester.tap(find.byKey(const Key('submit-penalty')));
     await settle(tester);
     expect(posts().single.data['penalty_ids'], [7, 8]);
     expect(posts().single.data['sender_number'], '01712345678');
-    expect(find.textContaining('যাচাই চলছে'), findsOneWidget);
+    expect(find.textContaining('under verification'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the absent day to explain is named', (tester) async {
     server.answer = (r) => (200, {'type': 'page', 'props': {'penalties': [{'id': 7, 'absent_date': '2026-12-27', 'total_fine': 30}]}});
     await open(tester, const AbsentResolutionScreen());
-    expect(find.text('২৭ ডিসেম্বর ২০২৬'), findsOneWidget);
+    expect(find.text('27 December 2026'), findsOneWidget);
   });
 
   test('a fine created while the app is open moves to the fine screen', () async {

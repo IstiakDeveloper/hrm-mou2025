@@ -86,7 +86,7 @@ class _RecordScreenState extends State<RecordScreen> {
               actions: [
                 if (secondary.isNotEmpty)
                   PopupMenuButton<ActionSpec>(
-                    tooltip: 'আরও কাজ',
+                    tooltip: 'More Actions',
                     onSelected: _run,
                     itemBuilder: (_) => [
                       for (final action in secondary)
@@ -131,7 +131,7 @@ class _RecordScreenState extends State<RecordScreen> {
       : FilledButton.icon(onPressed: () => _run(action), icon: Icon(action.icon), label: Text(action.label));
 
   Iterable<Widget> _sections(Record view) sync* {
-    final sections = widget.spec.sections.isNotEmpty ? widget.spec.sections : [if (widget.spec.facts.isNotEmpty) SectionSpec('বিস্তারিত', values: widget.spec.facts)];
+    final sections = widget.spec.sections.isNotEmpty ? widget.spec.sections : [if (widget.spec.facts.isNotEmpty) SectionSpec('Details', values: widget.spec.facts)];
     for (final section in sections) {
       if (section.listPath == null) {
         yield DetailCard(title: section.title, rows: [for (final value in section.values) (value.label, formatValue(readFirst(view, value.path), value.format))]);

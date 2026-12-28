@@ -91,7 +91,7 @@ class _FormScreenState extends State<FormScreen> {
       final result = await widget.scope.gateway.send(action.method, path, body: body, idempotencyKey: _attemptKey);
       widget.scope.onChanged?.call();
       if (!mounted) return;
-      showMessage(context, result.warning ?? result.message ?? 'সংরক্ষণ হয়েছে।', error: result.warning != null);
+      showMessage(context, result.warning ?? result.message ?? 'Saved successfully.', error: result.warning != null);
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -101,7 +101,7 @@ class _FormScreenState extends State<FormScreen> {
             if (fields is Map)
               for (final entry in fields.entries) '${entry.key}': entry.value is List ? '${(entry.value as List).first}' : '${entry.value}',
           });
-      showMessage(context, banglaMessage(failure.message), error: true);
+      showMessage(context, readableMessage(failure.message), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -112,11 +112,11 @@ class _FormScreenState extends State<FormScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('ফর্ম ছেড়ে যাবেন?'),
-        content: const Text('লেখা তথ্য সংরক্ষণ হয়নি।'),
+        title: const Text('Leave this form?'),
+        content: const Text('Your changes are not saved.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('ফর্মে থাকুন')),
-          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('ছেড়ে যান')),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Stay')),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Leave')),
         ],
       ),
     );
@@ -136,7 +136,7 @@ class _FormScreenState extends State<FormScreen> {
         appBar: AppBar(title: Text(action.label)),
         bottomNavigationBar: _loading || _loadError != null
             ? null
-            : ActionBarSurface(children: [PrimaryButton(key: const Key('submit-form'), label: action.download ? 'দেখুন' : 'জমা দিন', loading: _saving, onPressed: _submit)]),
+            : ActionBarSurface(children: [PrimaryButton(key: const Key('submit-form'), label: action.download ? 'View' : 'Submit', loading: _saving, onPressed: _submit)]),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null
@@ -221,7 +221,7 @@ class FieldInput extends StatelessWidget {
 
   InputDecoration _decoration({Widget? suffix}) => InputDecoration(labelText: _label, helperText: field.help, helperMaxLines: 3, errorText: _serverError, errorMaxLines: 3, suffixIcon: suffix);
 
-  String? _requiredCheck(Object? value) => field.required && (value == null || '$value'.trim().isEmpty || (value is List && value.isEmpty)) ? '${field.label} দিন' : null;
+  String? _requiredCheck(Object? value) => field.required && (value == null || '$value'.trim().isEmpty || (value is List && value.isEmpty)) ? '${field.label} is required' : null;
 
   @override
   Widget build(BuildContext context) => switch (field.kind) {
@@ -249,9 +249,9 @@ class FieldInput extends StatelessWidget {
         final missing = _requiredCheck(value);
         if (missing != null || !numeric || value == null || value.trim().isEmpty) return missing;
         final number = num.tryParse(latinDigits(value).replaceAll(',', ''));
-        if (number == null) return 'সঠিক সংখ্যা দিন';
-        if (field.min != null && number < field.min!) return 'কমপক্ষে ${bn(field.min)} দিন';
-        if (field.max != null && number > field.max!) return 'সর্বোচ্চ ${bn(field.max)} দেওয়া যাবে';
+        if (number == null) return 'Enter a valid number';
+        if (field.min != null && number < field.min!) return 'Enter at least ${field.min}';
+        if (field.max != null && number > field.max!) return 'Maximum allowed is ${field.max}';
         return null;
       },
     );
@@ -297,7 +297,7 @@ class FieldInput extends StatelessWidget {
         child: InputDecorator(
           isEmpty: labels.isEmpty,
           decoration: _decoration(suffix: const Icon(Icons.expand_more)).copyWith(errorText: _serverError ?? state.errorText),
-          child: labels.isEmpty ? null : Text(labels.length > 3 ? '${bn(labels.length)}টি নির্বাচিত' : labels.join(', ')),
+          child: labels.isEmpty ? null : Text(labels.length > 3 ? '${labels.length} selected' : labels.join(', ')),
         ),
       ),
     );
@@ -309,7 +309,7 @@ class FieldInput extends StatelessWidget {
         : switch (field.kind) {
             FieldKind.time => time(_value),
             FieldKind.datetime => '${date(_value)}, ${time(_value)}',
-            FieldKind.month => '${monthName(int.parse('$_value'.split('-')[1]))} ${bn('$_value'.split('-').first)}',
+            FieldKind.month => '${monthName(int.parse('$_value'.split('-')[1]))} ${'$_value'.split('-').first}',
             _ => date(_value),
           };
     return FormField<Object?>(
@@ -323,7 +323,7 @@ class FieldInput extends StatelessWidget {
           isEmpty: text == null,
           decoration: _decoration(
             suffix: text != null && !field.required
-                ? IconButton(tooltip: 'মুছুন', icon: const Icon(Icons.close), onPressed: () => onChanged(null))
+                ? IconButton(tooltip: 'Delete', icon: const Icon(Icons.close), onPressed: () => onChanged(null))
                 : Icon(field.kind == FieldKind.time ? Icons.schedule : Icons.calendar_today_outlined),
           ).copyWith(errorText: _serverError ?? state.errorText),
           child: text == null ? null : Text(text),
@@ -363,8 +363,8 @@ class FieldInput extends StatelessWidget {
           children: [
             for (final file in files) Text(file.name),
             Wrap(children: [
-              TextButton.icon(onPressed: _pickFile, icon: const Icon(Icons.attach_file), label: Text(files.isEmpty ? 'ফাইল বাছুন' : 'বদলান')),
-              if (files.isNotEmpty) TextButton(onPressed: () => onChanged(null), child: const Text('সরান')),
+              TextButton.icon(onPressed: _pickFile, icon: const Icon(Icons.attach_file), label: Text(files.isEmpty ? 'Choose File' : 'Change')),
+              if (files.isNotEmpty) TextButton(onPressed: () => onChanged(null), child: const Text('Remove')),
             ]),
           ],
         ),
@@ -393,8 +393,8 @@ class FieldInput extends StatelessWidget {
               child: Column(
                 children: [
                   Row(children: [
-                    Expanded(child: Text('${bn(index + 1)} নম্বর')),
-                    IconButton(tooltip: 'সরান', onPressed: () => onChanged([...rows]..removeAt(index)), icon: const Icon(Icons.delete_outline, color: MousumiColors.error)),
+                    Expanded(child: Text('Item ${index + 1}')),
+                    IconButton(tooltip: 'Remove', onPressed: () => onChanged([...rows]..removeAt(index)), icon: const Icon(Icons.delete_outline, color: MousumiColors.error)),
                   ]),
                   for (final column in field.columns)
                     if (column.kind != FieldKind.hidden)
@@ -421,7 +421,7 @@ class FieldInput extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: () => onChanged([...rows, {for (final column in field.columns) column.name: initialValue(column, const {})}]), icon: const Icon(Icons.add), label: const Text('আরেকটি যোগ করুন')),
+        OutlinedButton.icon(onPressed: () => onChanged([...rows, {for (final column in field.columns) column.name: initialValue(column, const {})}]), icon: const Icon(Icons.add), label: const Text('Add Another')),
       ],
     );
   }
@@ -463,23 +463,23 @@ class _OptionSheetState extends State<OptionSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(children: [
                   Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
-                  if (widget.clearable && !widget.multiple && widget.selected.isNotEmpty) TextButton(onPressed: () => Navigator.pop(context, const _Cleared()), child: const Text('মুছুন')),
+                  if (widget.clearable && !widget.multiple && widget.selected.isNotEmpty) TextButton(onPressed: () => Navigator.pop(context, const _Cleared()), child: const Text('Delete')),
                   if (widget.multiple)
                     FilledButton(
                       style: FilledButton.styleFrom(minimumSize: const Size(72, 44)),
                       onPressed: () => Navigator.pop(context, <Object>[for (final option in widget.options) if (_selected.contains('${option.value}')) option.value]),
-                      child: const Text('ঠিক আছে'),
+                      child: const Text('OK'),
                     ),
                 ]),
               ),
               if (widget.options.length > 7)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  child: TextField(decoration: const InputDecoration(hintText: 'খুঁজুন', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value)),
+                  child: TextField(decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value)),
                 ),
               Expanded(
                 child: visible.isEmpty
-                    ? const AppEmptyState(title: 'কিছু পাওয়া যায়নি')
+                    ? const AppEmptyState(title: 'Nothing found')
                     : ListView.builder(
                         itemCount: visible.length,
                         itemBuilder: (context, index) {
@@ -526,11 +526,11 @@ class _FilterSheetState extends State<FilterSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('ফিল্টার', style: Theme.of(context).textTheme.titleLarge),
+              Text('Filter', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 14),
               for (final field in widget.fields) Padding(padding: const EdgeInsets.only(bottom: 12), child: FieldInput(field: field, values: _values, props: widget.props, onChanged: (value) => setState(() => _values[field.name] = value))),
-              FilledButton(onPressed: () => Navigator.pop(context, _values), child: const Text('দেখুন')),
-              TextButton(onPressed: () => Navigator.pop(context, <String, dynamic>{}), child: const Text('সব মুছুন')),
+              FilledButton(onPressed: () => Navigator.pop(context, _values), child: const Text('View')),
+              TextButton(onPressed: () => Navigator.pop(context, <String, dynamic>{}), child: const Text('Clear All')),
             ],
           ),
         ),

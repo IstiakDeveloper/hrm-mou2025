@@ -55,7 +55,7 @@ class ApiException implements Exception {
 
     return ApiException(
       code: 'http_error',
-      message: status != null && status >= 500 ? 'সার্ভারে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।' : 'কাজটি সম্পন্ন হয়নি${status != null ? ' ($status)' : ''}।',
+      message: status != null && status >= 500 ? 'Server error. Please try again shortly.' : 'Request failed${status != null ? ' ($status)' : ''}।',
       statusCode: status,
     );
   }
@@ -64,20 +64,20 @@ class ApiException implements Exception {
   String toString() => 'ApiException($code, $statusCode): $message';
 }
 
-/// The website sends these in English; the app is in Bangla.
-String banglaMessage(String message) {
+/// Clearer wording for messages the website sends during attendance and login.
+String readableMessage(String message) {
   const known = {
-    'Outside allowed branch area.': 'আপনি শাখার নির্ধারিত এলাকার বাইরে আছেন। শাখায় গিয়ে আবার চেষ্টা করুন।',
-    'Location signal is too unreliable. Please try again near a window or open area.': 'GPS খুব দুর্বল। জানালার পাশে বা খোলা জায়গায় গিয়ে আবার চেষ্টা করুন।',
-    'No geofence-enabled branch is assigned to your account.': 'আপনার শাখার GPS এলাকা সেট করা হয়নি। এইচআর বা আইটি বিভাগকে জানান।',
-    'No geofence-enabled branch is available for your account.': 'আপনার শাখার GPS এলাকা সেট করা হয়নি। এইচআর বা আইটি বিভাগকে জানান।',
-    'You need to check in first.': 'আগে চেক-ইন করুন।',
-    'You do not have permission to perform this action.': 'এই কাজের অনুমতি আপনার নেই।',
-    'These credentials do not match our records.': 'ইউজারনেম বা পাসওয়ার্ড ঠিক নয়।',
-    'Visitor accounts have read-only access and cannot create, edit, or delete data.': 'এই অ্যাকাউন্ট দিয়ে শুধু দেখা যায়, পরিবর্তন করা যায় না।',
+    'Outside allowed branch area.': 'You are outside the allowed branch area. Go to the branch and try again.',
+    'Location signal is too unreliable. Please try again near a window or open area.': 'GPS signal is too weak. Try again near a window or in an open area.',
+    'No geofence-enabled branch is assigned to your account.': 'The GPS area of your branch is not set. Please inform HR or IT.',
+    'No geofence-enabled branch is available for your account.': 'The GPS area of your branch is not set. Please inform HR or IT.',
+    'You need to check in first.': 'Please check in first.',
+    'You do not have permission to perform this action.': 'You do not have permission for this action.',
+    'These credentials do not match our records.': 'Incorrect username or password.',
+    'Visitor accounts have read-only access and cannot create, edit, or delete data.': 'This account is read-only and cannot make changes.',
   };
   if (message.startsWith('You are outside the allowed area')) return known['Outside allowed branch area.']!;
   final device = RegExp(r'^This device is already used for attendance today by (.+?)\. Only').firstMatch(message);
-  if (device != null) return 'এই ফোন দিয়ে আজ ${device.group(1)}-এর হাজিরা হয়েছে। এক ফোনে দিনে একজনই হাজিরা দিতে পারেন।';
+  if (device != null) return 'This phone was already used for attendance today by ${device.group(1)}. Only one employee can use a phone per day.';
   return known[message] ?? message;
 }

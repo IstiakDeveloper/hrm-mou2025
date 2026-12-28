@@ -80,7 +80,7 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('জরিমানা'), actions: [TextButton(onPressed: ServiceLocator.session.logout, child: const Text('লগ আউট'))]),
+        appBar: AppBar(title: const Text('Fine'), actions: [TextButton(onPressed: ServiceLocator.session.logout, child: const Text('Log Out'))]),
         body: _error != null
             ? AppErrorPanel(message: errorText(_error!), onRetry: _load)
             : _page == null
@@ -95,8 +95,8 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
                         for (final row in _penalties) Padding(padding: const EdgeInsets.only(bottom: 10), child: PenaltyCard(row)),
                         const SizedBox(height: 6),
                         if (_due.isEmpty) ...[
-                          const NoticeBanner(message: 'পরিশোধের তথ্য জমা হয়েছে, যাচাই চলছে। যাচাই হলে অ্যাপ নিজেই খুলে যাবে।'),
-                          PrimaryButton(label: 'এখনই দেখুন', onPressed: _load),
+                          const NoticeBanner(message: 'Payment details submitted and under verification. The app will unlock automatically once verified.'),
+                          PrimaryButton(label: 'Check Now', onPressed: _load),
                         ] else
                           _payment(),
                       ],
@@ -110,9 +110,9 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('মোট জরিমানা · ${bn(_penalties.length)}টি', style: theme.bodyMedium),
+          Text('Total Penalty · ${_penalties.length} item(s)', style: theme.bodyMedium),
           Text(money(_page!['totalPayableAmount']), style: theme.displaySmall?.copyWith(color: MousumiColors.error)),
-          const Text('পরিশোধ যাচাই হলে অ্যাপ আবার খুলবে।'),
+          const Text('The app will unlock once the payment is verified.'),
         ],
       ),
     );
@@ -126,7 +126,7 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegmentedButton<String>(
-            segments: const [ButtonSegment(value: 'bkash', label: Text('বিকাশ')), ButtonSegment(value: 'nagad', label: Text('নগদ'))],
+            segments: const [ButtonSegment(value: 'bkash', label: Text('bKash')), ButtonSegment(value: 'nagad', label: Text('Cash'))],
             selected: {_method},
             onSelectionChanged: (value) => setState(() => _method = value.first),
           ),
@@ -134,12 +134,12 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
           if (merchant != null)
             SoftCard(
               child: Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('এই নম্বরে টাকা পাঠান'), Text('$merchant', style: Theme.of(context).textTheme.titleLarge)])),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Send money to this number'), Text('$merchant', style: Theme.of(context).textTheme.titleLarge)])),
                 IconButton(
-                  tooltip: 'নম্বর কপি করুন',
+                  tooltip: 'Copy number',
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: '$merchant'));
-                    showMessage(context, 'নম্বর কপি হয়েছে');
+                    showMessage(context, 'Number copied');
                   },
                   icon: const Icon(Icons.copy),
                 ),
@@ -150,13 +150,13 @@ class _PenaltyLockScreenState extends State<PenaltyLockScreen> {
             key: const Key('sender'),
             controller: _sender,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'যে নম্বর থেকে পাঠিয়েছেন *'),
-            validator: (value) => RegExp(r'^01[3-9]\d{8}$').hasMatch(latinDigits(value ?? '')) ? null : '১১ সংখ্যার সঠিক মোবাইল নম্বর দিন',
+            decoration: const InputDecoration(labelText: 'Number You Sent From *'),
+            validator: (value) => RegExp(r'^01[3-9]\d{8}$').hasMatch(latinDigits(value ?? '')) ? null : 'Enter a valid 11-digit mobile number',
           ),
           const SizedBox(height: 14),
-          TextFormField(controller: _transaction, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'ট্রানজেকশন ID')),
+          TextFormField(controller: _transaction, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Transaction ID')),
           const SizedBox(height: 18),
-          PrimaryButton(key: const Key('submit-penalty'), label: 'তথ্য জমা দিন', loading: _sending, onPressed: _submit),
+          PrimaryButton(key: const Key('submit-penalty'), label: 'Submit Details', loading: _sending, onPressed: _submit),
         ],
       ),
     );
@@ -181,15 +181,15 @@ class PenaltyCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              Text(absent ? 'অনুপস্থিতি' : 'মুভমেন্ট সময়মতো শেষ হয়নি', style: theme.titleSmall),
+              Text(absent ? 'Absence' : 'Movement not closed on time', style: theme.titleSmall),
               StatusChip(label: statusLabel(row['status']), tone: statusTone(row['status'])),
             ],
           ),
           const SizedBox(height: 4),
-          Text('তারিখ: ${formatValue(absent ? row['absent_date'] : started, ValueFormat.date)}', style: theme.bodyMedium),
+          Text('Date: ${formatValue(absent ? row['absent_date'] : started, ValueFormat.date)}', style: theme.bodyMedium),
           if (!absent && readPath(row, 'movement.purpose') != null) Text('${readPath(row, 'movement.purpose')}', style: theme.bodySmall),
-          Text('${bn(row['overdue_days'] ?? 1)} দিন × ${money(row['fine_per_day'])} = ${money(row['total_fine'])}', style: theme.titleSmall?.copyWith(color: MousumiColors.error)),
-          if (row['status'] == 'rejected' && row['admin_remarks'] != null) Text('অফিসের মন্তব্য: ${row['admin_remarks']}', style: theme.bodySmall),
+          Text('${row['overdue_days'] ?? 1} day(s) × ${money(row['fine_per_day'])} = ${money(row['total_fine'])}', style: theme.titleSmall?.copyWith(color: MousumiColors.error)),
+          if (row['status'] == 'rejected' && row['admin_remarks'] != null) Text('Office remarks: ${row['admin_remarks']}', style: theme.bodySmall),
         ],
       ),
     );

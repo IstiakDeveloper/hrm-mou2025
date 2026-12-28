@@ -41,7 +41,7 @@ class SessionController extends ChangeNotifier {
       final failure = mapDioError(error);
       if (failure.statusCode == 401) {
         await _forget();
-        return _set(SessionStatus.guest, error: 'আপনার সেশন শেষ হয়েছে। আবার লগইন করুন।');
+        return _set(SessionStatus.guest, error: 'Your session has expired. Please log in again.');
       }
       if (bootstrap == null) _set(SessionStatus.offline, error: failure.message);
     } finally {
@@ -61,7 +61,7 @@ class SessionController extends ChangeNotifier {
       _accept(result.bootstrap);
       return true;
     } catch (error) {
-      _set(SessionStatus.guest, error: banglaMessage(mapDioError(error).message));
+      _set(SessionStatus.guest, error: readableMessage(mapDioError(error).message));
       return false;
     }
   }

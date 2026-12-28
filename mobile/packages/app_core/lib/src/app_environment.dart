@@ -13,7 +13,7 @@ class AppEnvironment {
   static AppEnvironment fromDartDefine() => resolve(
         flavorName: const String.fromEnvironment('FLAVOR', defaultValue: 'development'),
         apiUrl: const String.fromEnvironment('API_BASE_URL'),
-        appVersion: const String.fromEnvironment('APP_VERSION', defaultValue: '2.0.1'),
+        appVersion: const String.fromEnvironment('APP_VERSION', defaultValue: '2.0.2'),
       );
 
   static AppEnvironment resolve({required String flavorName, required String apiUrl, required String appVersion}) {

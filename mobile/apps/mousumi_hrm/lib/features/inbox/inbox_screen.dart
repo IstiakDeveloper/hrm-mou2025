@@ -10,7 +10,7 @@ class InboxScreen extends StatelessWidget {
   Widget build(BuildContext context) => DefaultTabController(
         length: 2,
         child: Scaffold(
-          appBar: AppBar(title: const Text('নোটিশ ও বার্তা'), bottom: const TabBar(tabs: [Tab(text: 'নোটিশ'), Tab(text: 'বার্তা')])),
+          appBar: AppBar(title: const Text('Notices & Notifications'), bottom: const TabBar(tabs: [Tab(text: 'Notice'), Tab(text: 'Message')])),
           body: TabBarView(children: [
             _Messages(load: ServiceLocator.api.notices, readAll: () => ServiceLocator.api.raw.post<void>('inbox/notices/read-all'), notice: true),
             _Messages(load: ServiceLocator.api.notifications, readAll: ServiceLocator.api.markAllNotificationsRead),
@@ -83,8 +83,8 @@ class _MessagesState extends State<_Messages> with AutomaticKeepAliveClientMixin
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (rows.isEmpty) const AppEmptyState(title: 'এখন কিছু নেই', icon: Icons.notifications_none),
-              if (unread) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _readAll, child: const Text('সব পড়া হয়েছে'))),
+              if (rows.isEmpty) const AppEmptyState(title: 'Nothing here yet', icon: Icons.notifications_none),
+              if (unread) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _readAll, child: const Text('Mark All as Read'))),
               for (final row in rows)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -100,7 +100,7 @@ class _MessagesState extends State<_Messages> with AutomaticKeepAliveClientMixin
                           if (row['created_at'] != null) Text(date(row['created_at']), style: Theme.of(context).textTheme.bodySmall),
                         ]),
                       ),
-                      if (row['read'] != true) const StatusChip(label: 'নতুন', tone: StatusTone.info),
+                      if (row['read'] != true) const StatusChip(label: 'New', tone: StatusTone.info),
                     ]),
                   ),
                 ),

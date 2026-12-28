@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import 'mousumi_colors.dart';
 
 abstract final class MousumiTypography {
-  static const family = 'Noto Sans Bengali';
+  static const family = 'Roboto';
+
+  /// For Bangla names and notes typed by users.
+  static const fallback = ['Noto Sans Bengali'];
 
   static TextTheme textTheme({required bool banglaPreferred}) {
     final base = const TextStyle(
       fontFamily: family,
-      height: 1.55,
+      fontFamilyFallback: fallback,
+      height: 1.4,
     );
 
     return TextTheme(

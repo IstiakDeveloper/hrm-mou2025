@@ -21,6 +21,7 @@ abstract final class MousumiTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: MousumiTypography.family,
+      fontFamilyFallback: MousumiTypography.fallback,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: MousumiColors.canvas,
       textTheme: textTheme,

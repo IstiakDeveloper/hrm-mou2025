@@ -26,7 +26,7 @@ class _DeviceUnlockGateState extends State<DeviceUnlockGate> {
     var ok = !await ServiceLocator.sessionStore.biometricEnabled();
     if (!ok) {
       try {
-        ok = await LocalAuthentication().authenticate(localizedReason: 'অ্যাপ খুলতে আপনার পরিচয় নিশ্চিত করুন');
+        ok = await LocalAuthentication().authenticate(localizedReason: 'Confirm your identity to open the app');
       } on Exception {
         ok = false;
       }
@@ -42,11 +42,11 @@ class _DeviceUnlockGateState extends State<DeviceUnlockGate> {
             body: SafeArea(
               child: AppEmptyState(
                 icon: Icons.lock_outline,
-                title: 'অ্যাপ লক করা আছে',
-                message: 'আঙুলের ছাপ বা ফোনের লক দিয়ে খুলুন।',
+                title: 'App Locked',
+                message: 'Unlock with your fingerprint or phone lock.',
                 action: Column(children: [
-                  FilledButton(onPressed: _check, child: const Text('আনলক করুন')),
-                  TextButton(onPressed: ServiceLocator.session.logout, child: const Text('লগ আউট')),
+                  FilledButton(onPressed: _check, child: const Text('Unlock')),
+                  TextButton(onPressed: ServiceLocator.session.logout, child: const Text('Log Out')),
                 ]),
               ),
             ),

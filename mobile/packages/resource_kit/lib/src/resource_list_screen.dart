@@ -137,13 +137,13 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
         actions: [
           if (spec.filters.isNotEmpty)
             IconButton(
-              tooltip: 'ফিল্টার',
+              tooltip: 'Filter',
               onPressed: _openFilters,
-              icon: Badge(isLabelVisible: active > 0, label: Text(bn(active)), child: const Icon(Icons.tune)),
+              icon: Badge(isLabelVisible: active > 0, label: Text('$active'), child: const Icon(Icons.tune)),
             ),
           if (pageActions.isNotEmpty)
             PopupMenuButton<ActionSpec>(
-              tooltip: 'আরও কাজ',
+              tooltip: 'More Actions',
               onSelected: _run,
               itemBuilder: (_) => [
                 for (final action in pageActions) PopupMenuItem(value: action, child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(action.icon), title: Text(action.label))),
@@ -162,7 +162,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
               child: TextField(
                 controller: _search,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(hintText: 'খুঁজুন', prefixIcon: Icon(Icons.search)),
+                decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search)),
                 onChanged: (_) {
                   _debounce?.cancel();
                   _debounce = Timer(const Duration(milliseconds: 450), _load);
@@ -188,7 +188,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
           ? ListView(
               children: [
                 const SizedBox(height: 48),
-                AppEmptyState(icon: spec.icon, title: 'কোনো তথ্য নেই', message: _search.text.isEmpty ? 'নতুন তথ্য যোগ হলে এখানে দেখা যাবে।' : 'অন্য শব্দ দিয়ে খুঁজে দেখুন।'),
+                AppEmptyState(icon: spec.icon, title: 'No Data Found', message: _search.text.isEmpty ? 'New records will appear here.' : 'Try a different search.'),
               ],
             )
           : ListView.separated(
@@ -226,7 +226,7 @@ class _Header extends StatelessWidget {
                 children: [for (final item in spec.summary) MetricTile(label: item.label, value: formatValue(readFirst(props, item.path), item.format))],
               ),
             ),
-          Text('মোট ${bn(total)}টি', style: Theme.of(context).textTheme.bodySmall),
+          Text('Total $total', style: Theme.of(context).textTheme.bodySmall),
         ],
       );
 }

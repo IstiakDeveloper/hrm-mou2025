@@ -55,11 +55,11 @@ bool _mayImport(Access a) => a.canWrite(_create) || a.canWrite(_edit);
 // ---------------------------------------------------------------- option labels
 
 String _employeeLabel(Record r) => '${r['pin'] ?? ''} — ${r['name_en'] ?? r['name_bn'] ?? ''}';
-String _pfEmployeeLabel(Record r) => '${r['label']} · ব্যালেন্স ${money(r['pf_balance'])}';
-String _pfEntryLabel(Record r) => '${r['transaction_type_label']} · ${bn(r['payroll_period'] ?? r['transaction_date'] ?? '')} · নিজ ${money(r['employee_contribution'])} · প্রতিষ্ঠান ${money(r['employer_contribution'])}';
+String _pfEmployeeLabel(Record r) => '${r['label']} · Balance ${money(r['pf_balance'])}';
+String _pfEntryLabel(Record r) => '${r['transaction_type_label']} · ${r['payroll_period'] ?? r['transaction_date'] ?? ''} · Own ${money(r['employee_contribution'])} · Organization ${money(r['employer_contribution'])}';
 
 String _fundEntryLabel(Record r) {
-  final type = switch (r['type']) { 'deposit' => 'জমা', 'refund' => 'ফেরত', 'interest' => 'সুদ', _ => '${r['type']}' };
+  final type = switch (r['type']) { 'deposit' => 'Deposit', 'refund' => 'Refund', 'interest' => 'Interest', _ => '${r['type']}' };
   final amounts = [
     for (final key in const ['principal_credit', 'principal_debit', 'interest_credit', 'interest_debit'])
       if (_number(r[key]) != 0) money(r[key]),
@@ -70,23 +70,23 @@ String _fundEntryLabel(Record r) {
 // ---------------------------------------------------------------- own ledgers
 
 const _pfTransactionFacts = [
-  ValueSpec('payroll_period', 'বেতনের মাস'),
-  ValueSpec('employee_contribution', 'নিজ অংশ', format: _money),
-  ValueSpec('employer_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
-  ValueSpec('debit_amount', 'উত্তোলন', format: _money),
-  ValueSpec('balance_after', 'এরপর ব্যালেন্স', format: _money),
-  ValueSpec('reference_no', 'রেফারেন্স'),
-  ValueSpec('notes', 'মন্তব্য'),
+  ValueSpec('payroll_period', 'Salary Month'),
+  ValueSpec('employee_contribution', 'Own Share', format: _money),
+  ValueSpec('employer_contribution', 'Organization Share', format: _money),
+  ValueSpec('debit_amount', 'Withdrawal', format: _money),
+  ValueSpec('balance_after', 'Balance After', format: _money),
+  ValueSpec('reference_no', 'Reference'),
+  ValueSpec('notes', 'Remarks'),
 ];
 
 const _dateRange = [
-  FieldSpec('from', 'শুরুর তারিখ', kind: FieldKind.date),
-  FieldSpec('to', 'শেষের তারিখ', kind: FieldKind.date),
+  FieldSpec('from', 'Start Date', kind: FieldKind.date),
+  FieldSpec('to', 'End Date', kind: FieldKind.date),
 ];
 
 const myPf = ResourceSpec(
   id: 'my-pf',
-  title: 'আমার PF',
+  title: 'My PF',
   path: 'employee/staff-fund/pf-ledger',
   icon: Icons.savings_outlined,
   listProp: 'transactions',
@@ -97,57 +97,57 @@ const myPf = ResourceSpec(
   facts: _pfTransactionFacts,
   filters: _dateRange,
   summary: [
-    ValueSpec('employee.pf_balance', 'মোট ব্যালেন্স', format: _money),
-    ValueSpec('employee.own_contribution', 'নিজ অংশ', format: _money),
-    ValueSpec('employee.org_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
+    ValueSpec('employee.pf_balance', 'Total Balance', format: _money),
+    ValueSpec('employee.own_contribution', 'Own Share', format: _money),
+    ValueSpec('employee.org_contribution', 'Organization Share', format: _money),
   ],
   keywords: 'my pf provident fund ledger statement balance আমার পিএফ ভবিষ্য তহবিল ব্যালেন্স',
 );
 
 const _gratuityRecordFacts = [
-  ValueSpec('service_end_date', 'চাকরি শেষের তারিখ'),
-  ValueSpec('completed_years', 'পূর্ণ বছর'),
-  ValueSpec('basic_multiplier', 'মূল বেতনের গুণ'),
-  ValueSpec('payment_date', 'পরিশোধের তারিখ'),
-  ValueSpec('payment_reference', 'রেফারেন্স'),
+  ValueSpec('service_end_date', 'Service End Date'),
+  ValueSpec('completed_years', 'Completed Years'),
+  ValueSpec('basic_multiplier', 'Times of Basic Salary'),
+  ValueSpec('payment_date', 'Payment Date'),
+  ValueSpec('payment_reference', 'Reference'),
 ];
 
 const myGratuity = ResourceSpec(
   id: 'my-gratuity',
-  title: 'আমার গ্র্যাচুইটি',
+  title: 'My Gratuity',
   path: 'employee/staff-fund/gratuity',
   icon: Icons.card_giftcard_outlined,
   listProp: 'tiers',
   titlePath: 'min_years',
   searchParam: null,
   facts: [
-    ValueSpec('min_years', 'কমপক্ষে চাকরির বছর'),
-    ValueSpec('basic_multiplier', 'প্রতি বছরে মূল বেতনের গুণ'),
+    ValueSpec('min_years', 'Minimum Service Years'),
+    ValueSpec('basic_multiplier', 'Times of Basic per Year'),
   ],
   summary: [
-    ValueSpec('calculation.gratuity_amount', 'আজকের হিসাবে পাওনা', format: _money),
-    ValueSpec('calculation.completed_years', 'পূর্ণ বছর'),
-    ValueSpec('calculation.basic_salary', 'মূল বেতন', format: _money),
-    ValueSpec('calculation.eligible', 'পাওয়ার যোগ্য', format: ValueFormat.yesNo),
-    ValueSpec('has_paid', 'পরিশোধ হয়েছে', format: ValueFormat.yesNo),
+    ValueSpec('calculation.gratuity_amount', 'Payable as of Today', format: _money),
+    ValueSpec('calculation.completed_years', 'Completed Years'),
+    ValueSpec('calculation.basic_salary', 'Basic Salary', format: _money),
+    ValueSpec('calculation.eligible', 'Eligible', format: ValueFormat.yesNo),
+    ValueSpec('has_paid', 'Paid', format: ValueFormat.yesNo),
   ],
-  filters: [FieldSpec('as_of', 'কোন তারিখ পর্যন্ত হিসাব', kind: FieldKind.date)],
+  filters: [FieldSpec('as_of', 'Calculate Up To', kind: FieldKind.date)],
   keywords: 'my gratuity entitlement আমার গ্র্যাচুইটি পাওনা',
 );
 
 const _fundTransactionFacts = [
-  ValueSpec('transaction_date', 'তারিখ', format: ValueFormat.date),
-  ValueSpec('principal_credit', 'আসল জমা', format: _money),
-  ValueSpec('principal_debit', 'আসল ফেরত', format: _money),
-  ValueSpec('interest_credit', 'সুদ জমা', format: _money),
-  ValueSpec('interest_debit', 'সুদ ফেরত', format: _money),
-  ValueSpec('reference_no', 'রসিদ / ভাউচার'),
-  ValueSpec('notes', 'মন্তব্য'),
+  ValueSpec('transaction_date', 'Date', format: ValueFormat.date),
+  ValueSpec('principal_credit', 'Principal Deposited', format: _money),
+  ValueSpec('principal_debit', 'Principal Refunded', format: _money),
+  ValueSpec('interest_credit', 'Interest Added', format: _money),
+  ValueSpec('interest_debit', 'Interest Refunded', format: _money),
+  ValueSpec('reference_no', 'Receipt / Voucher'),
+  ValueSpec('notes', 'Remarks'),
 ];
 
 const mySecurityFund = ResourceSpec(
   id: 'my-security-fund',
-  title: 'আমার সিকিউরিটি ফান্ড',
+  title: 'My Security Fund',
   path: 'employee/staff-fund/security-fund',
   icon: Icons.shield_outlined,
   listProp: 'transactions',
@@ -156,82 +156,82 @@ const mySecurityFund = ResourceSpec(
   searchParam: null,
   facts: _fundTransactionFacts,
   summary: [
-    ValueSpec('snapshot.principal', 'আসল জমা', format: _money),
-    ValueSpec('snapshot.interest', 'সুদ', format: _money),
-    ValueSpec('snapshot.total', 'মোট পাওনা', format: _money),
+    ValueSpec('snapshot.principal', 'Principal Deposited', format: _money),
+    ValueSpec('snapshot.interest', 'Interest', format: _money),
+    ValueSpec('snapshot.total', 'Total Receivable', format: _money),
   ],
-  filters: [FieldSpec('as_of', 'কোন তারিখ পর্যন্ত হিসাব', kind: FieldKind.date)],
+  filters: [FieldSpec('as_of', 'Calculate Up To', kind: FieldKind.date)],
   keywords: 'my security fund deposit interest আমার সিকিউরিটি ফান্ড জামানত সুদ',
 );
 
 // ---------------------------------------------------------------- PF
 
 const _months = [
-  Option(1, 'জানুয়ারি'),
-  Option(2, 'ফেব্রুয়ারি'),
-  Option(3, 'মার্চ'),
-  Option(4, 'এপ্রিল'),
-  Option(5, 'মে'),
-  Option(6, 'জুন'),
-  Option(7, 'জুলাই'),
-  Option(8, 'আগস্ট'),
-  Option(9, 'সেপ্টেম্বর'),
-  Option(10, 'অক্টোবর'),
-  Option(11, 'নভেম্বর'),
-  Option(12, 'ডিসেম্বর'),
+  Option(1, 'January'),
+  Option(2, 'February'),
+  Option(3, 'March'),
+  Option(4, 'April'),
+  Option(5, 'May'),
+  Option(6, 'June'),
+  Option(7, 'July'),
+  Option(8, 'August'),
+  Option(9, 'September'),
+  Option(10, 'October'),
+  Option(11, 'November'),
+  Option(12, 'December'),
 ];
 
-const _employeeHidden = FieldSpec('employee_id', 'কর্মী', kind: FieldKind.hidden, required: true, initialFrom: 'id');
-const _ownShare = FieldSpec('employee_amount', 'নিজ অংশ', kind: FieldKind.money, required: true, min: 0);
-const _orgShare = FieldSpec('employer_amount', 'প্রতিষ্ঠানের অংশ', kind: FieldKind.money, required: true, min: 0);
-const _year = FieldSpec('year', 'বছর', kind: FieldKind.number, required: true, min: 2000, max: 2100);
-const _month = FieldSpec('month', 'মাস', kind: FieldKind.select, required: true, options: _months);
-const _reference = FieldSpec('reference_no', 'রেফারেন্স');
-const _reason = FieldSpec('notes', 'কারণ / মন্তব্য', kind: FieldKind.multiline, required: true);
-const _notes = FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline);
+const _employeeHidden = FieldSpec('employee_id', 'Employee', kind: FieldKind.hidden, required: true, initialFrom: 'id');
+const _ownShare = FieldSpec('employee_amount', 'Own Share', kind: FieldKind.money, required: true, min: 0);
+const _orgShare = FieldSpec('employer_amount', 'Organization Share', kind: FieldKind.money, required: true, min: 0);
+const _year = FieldSpec('year', 'Year', kind: FieldKind.number, required: true, min: 2000, max: 2100);
+const _month = FieldSpec('month', 'Month', kind: FieldKind.select, required: true, options: _months);
+const _reference = FieldSpec('reference_no', 'Reference');
+const _reason = FieldSpec('notes', 'Reason / Remarks', kind: FieldKind.multiline, required: true);
+const _notes = FieldSpec('notes', 'Remarks', kind: FieldKind.multiline);
 
 const _pfOpening = ActionSpec(
   id: 'opening',
-  label: 'শুরুর ব্যালেন্স লিখুন',
+  label: 'Add Opening Balance',
   path: 'provident-fund/opening-balance',
   icon: Icons.flag_outlined,
   permission: _edit,
   when: _noOpening,
-  fields: [_employeeHidden, _ownShare, _orgShare, FieldSpec('transaction_date', 'তারিখ', kind: FieldKind.date, required: true, initial: 'today'), _reference, _notes],
-  confirm: 'সিস্টেম চালুর আগের PF জমা এই কর্মীর ব্যালেন্সে যোগ হবে। একজনের জন্য একবারই লেখা যায়।',
+  fields: [_employeeHidden, _ownShare, _orgShare, FieldSpec('transaction_date', 'Date', kind: FieldKind.date, required: true, initial: 'today'), _reference, _notes],
+  confirm: 'PF saved before the system started will be added to the balance. This can be done once per employee.',
 );
 
 const _pfManual = ActionSpec(
   id: 'manual',
-  label: 'হাতে PF জমা লিখুন',
+  label: 'Add Manual PF Deposit',
   path: 'provident-fund/manual',
   icon: Icons.add_card_outlined,
   permission: _edit,
   primary: true,
   fields: [_employeeHidden, _ownShare, _orgShare, _year, _month, _reference, _reason],
-  confirm: 'বেতনের বাইরে এই PF জমা কর্মীর ব্যালেন্সে যোগ হবে।',
+  confirm: 'This PF deposit outside payroll will be added to the balance of the employee.',
 );
 
 const _pfWithdraw = ActionSpec(
   id: 'withdraw',
-  label: 'PF পরিশোধ লিখুন',
+  label: 'Record PF Payment',
   path: 'provident-fund/withdrawals',
   icon: Icons.payments_outlined,
   permission: _edit,
   when: _hasPf,
   fields: [
     _employeeHidden,
-    FieldSpec('amount', 'পরিশোধের পরিমাণ', kind: FieldKind.money, required: true, min: 1, initialFrom: 'pf_balance', help: 'বর্তমান ব্যালেন্সের বেশি দেওয়া যাবে না।'),
-    FieldSpec('transaction_date', 'তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
+    FieldSpec('amount', 'Payment Amount', kind: FieldKind.money, required: true, min: 1, initialFrom: 'pf_balance', help: 'Cannot exceed the current balance.'),
+    FieldSpec('transaction_date', 'Date', kind: FieldKind.date, required: true, initial: 'today'),
     _reference,
     _reason,
   ],
-  confirm: 'কর্মীকে PF-এর টাকা দেওয়া হয়েছে বলে লেখা হবে এবং তাঁর ব্যালেন্স কমে যাবে।',
+  confirm: 'The PF amount will be recorded as paid to the employee and the balance reduced.',
 );
 
 const _pfTransfer = ActionSpec(
   id: 'transfer',
-  label: 'পুরো PF অন্য কর্মীর নামে সরান',
+  label: 'Transfer Full PF to Another Employee',
   path: 'provident-fund/transfer',
   icon: Icons.swap_horiz,
   permission: _edit,
@@ -240,17 +240,17 @@ const _pfTransfer = ActionSpec(
   // The only page that lists every active employee for a picker.
   formPath: 'loan-transfer/create',
   fields: [
-    FieldSpec('from_employee_id', 'যাঁর কাছ থেকে', kind: FieldKind.hidden, required: true, initialFrom: 'id'),
-    FieldSpec('to_employee_id', 'যাঁর নামে যাবে', kind: FieldKind.employee, required: true, optionsFrom: 'employees', optionLabel: _employeeLabel, help: 'এই কর্মীর PF লেজার খালি থাকতে হবে।'),
-    FieldSpec('reason', 'কেন সরানো হচ্ছে', kind: FieldKind.multiline, required: true),
-    FieldSpec('password', 'আপনার পাসওয়ার্ড', kind: FieldKind.password, required: true),
+    FieldSpec('from_employee_id', 'From Employee', kind: FieldKind.hidden, required: true, initialFrom: 'id'),
+    FieldSpec('to_employee_id', 'To Employee', kind: FieldKind.employee, required: true, optionsFrom: 'employees', optionLabel: _employeeLabel, help: 'The PF ledger of this employee must be empty.'),
+    FieldSpec('reason', 'Reason for Transfer', kind: FieldKind.multiline, required: true),
+    FieldSpec('password', 'Your Password', kind: FieldKind.password, required: true),
   ],
-  confirm: 'এই কর্মীর PF-এর সব লেনদেন ও পুরো ব্যালেন্স অন্য কর্মীর নামে চলে যাবে। বেতনের কাগজ বদলাবে না।',
+  confirm: 'All PF transactions and the full balance of this employee will move to the other employee. Payslips will not change.',
 );
 
 const _pfEditManual = ActionSpec(
   id: 'edit-manual',
-  label: 'হাতে লেখা জমা সংশোধন',
+  label: 'Edit Manual Deposit',
   path: 'provident-fund/transactions/{transaction}',
   method: 'PUT',
   icon: Icons.edit_note,
@@ -258,7 +258,7 @@ const _pfEditManual = ActionSpec(
   when: _hasManualPf,
   fields: [
     FieldSpec('_type', '', kind: FieldKind.hidden, initial: 'manual'),
-    FieldSpec('transaction', 'কোন জমা', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _pfEntryLabel, dependsOn: '_type', optionParent: 'transaction_type'),
+    FieldSpec('transaction', 'Deposit', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _pfEntryLabel, dependsOn: '_type', optionParent: 'transaction_type'),
     _ownShare,
     _orgShare,
     _year,
@@ -266,12 +266,12 @@ const _pfEditManual = ActionSpec(
     _reference,
     _reason,
   ],
-  confirm: 'বেছে নেওয়া জমার আগের তথ্য বদলে যাবে এবং PF ব্যালেন্স আবার হিসাব হবে।',
+  confirm: 'The selected deposit will be changed and the PF balance recalculated.',
 );
 
 const _pfDeleteEntry = ActionSpec(
   id: 'delete-entry',
-  label: 'PF জমা মুছুন',
+  label: 'Delete PF Deposit',
   path: 'provident-fund/transactions/{transaction}',
   method: 'DELETE',
   icon: Icons.delete_outline,
@@ -280,27 +280,27 @@ const _pfDeleteEntry = ActionSpec(
   when: _hasCorrectablePf,
   fields: [
     FieldSpec('_correctable', '', kind: FieldKind.hidden, initial: true),
-    FieldSpec('transaction', 'কোন জমা', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _pfEntryLabel, dependsOn: '_correctable', optionParent: 'can_correct'),
+    FieldSpec('transaction', 'Deposit', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _pfEntryLabel, dependsOn: '_correctable', optionParent: 'can_correct'),
   ],
-  confirm: 'বেছে নেওয়া জমাটি স্থায়ীভাবে মুছে যাবে এবং PF ব্যালেন্স কমে আবার হিসাব হবে।',
+  confirm: 'The selected deposit will be permanently deleted and the PF balance recalculated.',
 );
 
 const _pfSections = [
-  SectionSpec('ব্যালেন্স', values: [
-    ValueSpec('pf_balance', 'মোট ব্যালেন্স', format: _money),
-    ValueSpec('own_contribution', 'নিজ অংশ', format: _money),
-    ValueSpec('org_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
-    ValueSpec('totals.credits', 'মোট জমা', format: _money),
-    ValueSpec('totals.debits', 'মোট উত্তোলন', format: _money),
-    ValueSpec('branch', 'শাখা'),
-    ValueSpec('department', 'বিভাগ'),
+  SectionSpec('Balance', values: [
+    ValueSpec('pf_balance', 'Total Balance', format: _money),
+    ValueSpec('own_contribution', 'Own Share', format: _money),
+    ValueSpec('org_contribution', 'Organization Share', format: _money),
+    ValueSpec('totals.credits', 'Total Deposit', format: _money),
+    ValueSpec('totals.debits', 'Total Withdrawal', format: _money),
+    ValueSpec('branch', 'Branch'),
+    ValueSpec('department', 'Department'),
   ]),
-  SectionSpec('PF লেজার', listPath: 'transactions', itemTitle: 'transaction_type_label', itemValues: [ValueSpec('transaction_date', 'তারিখ'), ..._pfTransactionFacts]),
+  SectionSpec('PF Ledger', listPath: 'transactions', itemTitle: 'transaction_type_label', itemValues: [ValueSpec('transaction_date', 'Date'), ..._pfTransactionFacts]),
 ];
 
 const pfRegister = ResourceSpec(
   id: 'pf-register',
-  title: 'PF রেজিস্টার',
+  title: 'PF Register',
   path: 'provident-fund',
   icon: Icons.menu_book_outlined,
   permission: _view,
@@ -310,14 +310,14 @@ const pfRegister = ResourceSpec(
   statusPath: 'status',
   amountPath: 'pf_balance',
   facts: [
-    ValueSpec('own_contribution', 'নিজ অংশ', format: _money),
-    ValueSpec('org_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
-    ValueSpec('has_opening', 'শুরুর ব্যালেন্স আছে', format: ValueFormat.yesNo),
+    ValueSpec('own_contribution', 'Own Share', format: _money),
+    ValueSpec('org_contribution', 'Organization Share', format: _money),
+    ValueSpec('has_opening', 'Has Opening Balance', format: ValueFormat.yesNo),
   ],
   filters: [
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('department_id', 'বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
-    FieldSpec('enrolled_only', 'শুধু PF চালু আছে যাঁদের', kind: FieldKind.toggle),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('department_id', 'Department', kind: FieldKind.select, optionsFrom: 'departments'),
+    FieldSpec('enrolled_only', 'PF enabled only', kind: FieldKind.toggle),
   ],
   detailPath: 'provident-fund/{id}/ledger',
   detailProp: 'employee',
@@ -327,7 +327,7 @@ const pfRegister = ResourceSpec(
     _pfOpening,
     ActionSpec(
       id: 'edit-opening',
-      label: 'শুরুর ব্যালেন্স সংশোধন',
+      label: 'Edit Opening Balance',
       path: 'provident-fund/transactions/{opening_transaction.id}',
       method: 'PUT',
       icon: Icons.edit_outlined,
@@ -335,13 +335,13 @@ const pfRegister = ResourceSpec(
       when: _hasOpening,
       fields: [
         _employeeHidden,
-        FieldSpec('employee_amount', 'নিজ অংশ', kind: FieldKind.money, required: true, min: 0, initialFrom: 'opening_transaction.employee_amount'),
-        FieldSpec('employer_amount', 'প্রতিষ্ঠানের অংশ', kind: FieldKind.money, required: true, min: 0, initialFrom: 'opening_transaction.employer_amount'),
-        FieldSpec('transaction_date', 'তারিখ', kind: FieldKind.date, required: true, initialFrom: 'opening_transaction.transaction_date'),
-        FieldSpec('reference_no', 'রেফারেন্স', initialFrom: 'opening_transaction.reference_no'),
-        FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline, initialFrom: 'opening_transaction.notes'),
+        FieldSpec('employee_amount', 'Own Share', kind: FieldKind.money, required: true, min: 0, initialFrom: 'opening_transaction.employee_amount'),
+        FieldSpec('employer_amount', 'Organization Share', kind: FieldKind.money, required: true, min: 0, initialFrom: 'opening_transaction.employer_amount'),
+        FieldSpec('transaction_date', 'Date', kind: FieldKind.date, required: true, initialFrom: 'opening_transaction.transaction_date'),
+        FieldSpec('reference_no', 'Reference', initialFrom: 'opening_transaction.reference_no'),
+        FieldSpec('notes', 'Remarks', kind: FieldKind.multiline, initialFrom: 'opening_transaction.notes'),
       ],
-      confirm: 'শুরুর ব্যালেন্স বদলে যাবে এবং PF ব্যালেন্স আবার হিসাব হবে।',
+      confirm: 'The opening balance will be changed and the PF balance recalculated.',
     ),
     _pfWithdraw,
     _pfEditManual,
@@ -354,7 +354,7 @@ const pfRegister = ResourceSpec(
 /// The register lists only employees with a balance, so a first entry starts from employee search.
 const pfEntry = ResourceSpec(
   id: 'pf-entry',
-  title: 'PF এন্ট্রি (কর্মী খুঁজে)',
+  title: 'PF Entry (find employee)',
   path: 'employees/lookup',
   icon: Icons.person_search_outlined,
   permission: _edit,
@@ -362,10 +362,10 @@ const pfEntry = ResourceSpec(
   listProp: 'items',
   query: {'for_pf': 1, 'limit': 50},
   searchParam: 'q',
-  titlePath: 'name_bn|name_en',
+  titlePath: 'name_en|name_bn',
   subtitlePaths: ['pin', 'name_en'],
   statusPath: 'status',
-  facts: [ValueSpec('pin', 'PIN'), ValueSpec('pf_balance', 'PF ব্যালেন্স', format: _money)],
+  facts: [ValueSpec('pin', 'PIN'), ValueSpec('pf_balance', 'PF Balance', format: _money)],
   detailPath: 'provident-fund/{id}/ledger',
   detailProp: 'employee',
   sections: _pfSections,
@@ -375,7 +375,7 @@ const pfEntry = ResourceSpec(
 
 const pfWithdrawals = ResourceSpec(
   id: 'pf-withdrawals',
-  title: 'PF পরিশোধ',
+  title: 'PF Payments',
   path: 'provident-fund/withdrawals',
   icon: Icons.payments_outlined,
   permission: _view,
@@ -384,31 +384,31 @@ const pfWithdrawals = ResourceSpec(
   subtitlePaths: ['transaction_date', 'reference_no'],
   amountPath: 'debit_amount',
   facts: [
-    ValueSpec('own_amount', 'নিজ অংশ', format: _money),
-    ValueSpec('org_amount', 'প্রতিষ্ঠানের অংশ', format: _money),
-    ValueSpec('notes', 'মন্তব্য'),
+    ValueSpec('own_amount', 'Own Share', format: _money),
+    ValueSpec('org_amount', 'Organization Share', format: _money),
+    ValueSpec('notes', 'Remarks'),
   ],
   create: ActionSpec(
     id: 'create',
-    label: 'PF পরিশোধ',
+    label: 'PF Payment',
     path: 'provident-fund/withdrawals',
     permission: _edit,
     formPath: 'provident-fund/withdrawals',
     fields: [
-      FieldSpec('employee_id', 'কর্মী', kind: FieldKind.employee, required: true, optionsFrom: 'pfEmployees', optionLabel: _pfEmployeeLabel),
-      FieldSpec('amount', 'পরিশোধের পরিমাণ', kind: FieldKind.money, required: true, min: 1, help: 'বর্তমান ব্যালেন্সের বেশি দেওয়া যাবে না।'),
-      FieldSpec('transaction_date', 'তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
+      FieldSpec('employee_id', 'Employee', kind: FieldKind.employee, required: true, optionsFrom: 'pfEmployees', optionLabel: _pfEmployeeLabel),
+      FieldSpec('amount', 'Payment Amount', kind: FieldKind.money, required: true, min: 1, help: 'Cannot exceed the current balance.'),
+      FieldSpec('transaction_date', 'Date', kind: FieldKind.date, required: true, initial: 'today'),
       _reference,
       _reason,
     ],
-    confirm: 'কর্মীকে PF-এর টাকা দেওয়া হয়েছে বলে লেখা হবে এবং তাঁর ব্যালেন্স কমে যাবে।',
+    confirm: 'The PF amount will be recorded as paid to the employee and the balance reduced.',
   ),
   keywords: 'pf withdrawal payment পিএফ পরিশোধ উত্তোলন',
 );
 
 const pfTransfers = ResourceSpec(
   id: 'pf-transfers',
-  title: 'PF হস্তান্তরের ইতিহাস',
+  title: 'PF Transfer History',
   path: 'provident-fund/transfer',
   icon: Icons.swap_horiz,
   permission: _view,
@@ -417,21 +417,21 @@ const pfTransfers = ResourceSpec(
   amountPath: 'amount',
   searchParam: null,
   facts: [
-    ValueSpec('from_label', 'যাঁর কাছ থেকে'),
-    ValueSpec('to_label', 'যাঁর কাছে'),
-    ValueSpec('own_amount', 'নিজ অংশ', format: _money),
-    ValueSpec('org_amount', 'প্রতিষ্ঠানের অংশ', format: _money),
-    ValueSpec('transaction_count', 'লেনদেনের সংখ্যা'),
-    ValueSpec('reason', 'কারণ'),
-    ValueSpec('created_by', 'যিনি করেছেন'),
-    ValueSpec('created_at', 'সময়'),
+    ValueSpec('from_label', 'From Employee'),
+    ValueSpec('to_label', 'To Employee'),
+    ValueSpec('own_amount', 'Own Share', format: _money),
+    ValueSpec('org_amount', 'Organization Share', format: _money),
+    ValueSpec('transaction_count', 'Transactions'),
+    ValueSpec('reason', 'Reason'),
+    ValueSpec('created_by', 'Done By'),
+    ValueSpec('created_at', 'Time'),
   ],
   keywords: 'pf transfer history পিএফ হস্তান্তর',
 );
 
 const pfInterestPreview = ResourceSpec(
   id: 'pf-interest-preview',
-  title: 'PF সুদ হিসাব ও পোস্ট',
+  title: 'PF Interest Calculation & Posting',
   path: 'provident-fund/interest',
   icon: Icons.calculate_outlined,
   permission: _edit,
@@ -440,48 +440,48 @@ const pfInterestPreview = ResourceSpec(
   amountPath: 'interest_total',
   searchParam: null,
   facts: [
-    ValueSpec('pf_balance', 'PF ব্যালেন্স', format: _money),
-    ValueSpec('own_amount', 'নিজ অংশে', format: _money),
-    ValueSpec('org_amount', 'প্রতিষ্ঠানের অংশে', format: _money),
+    ValueSpec('pf_balance', 'PF Balance', format: _money),
+    ValueSpec('own_amount', 'To Own Share', format: _money),
+    ValueSpec('org_amount', 'To Organization Share', format: _money),
   ],
   summary: [
-    ValueSpec('preview.year_label', 'অর্থবছর'),
-    ValueSpec('preview.total_interest', 'মোট সুদ', format: _money),
-    ValueSpec('preview.employee_count', 'কর্মী'),
-    ValueSpec('preview.fund_total_before', 'এখন ফান্ডে', format: _money),
-    ValueSpec('preview.expected_fund_total_after', 'সুদের পর ফান্ডে', format: _money),
-    ValueSpec('preview.already_posted', 'আগেই পোস্ট হয়েছে', format: ValueFormat.yesNo),
+    ValueSpec('preview.year_label', 'Financial Year'),
+    ValueSpec('preview.total_interest', 'Total Interest', format: _money),
+    ValueSpec('preview.employee_count', 'Employees'),
+    ValueSpec('preview.fund_total_before', 'Current Fund', format: _money),
+    ValueSpec('preview.expected_fund_total_after', 'Fund After Interest', format: _money),
+    ValueSpec('preview.already_posted', 'Already Posted', format: ValueFormat.yesNo),
   ],
   create: ActionSpec(
     id: 'preview',
-    label: 'সুদ হিসাব করুন',
+    label: 'Calculate Interest',
     path: 'provident-fund/interest/preview',
     icon: Icons.calculate_outlined,
     permission: _edit,
     formPath: 'provident-fund/interest',
     fields: [
-      FieldSpec('year', 'অর্থবছর', kind: FieldKind.select, required: true, optionsFrom: 'fiscalYears', optionValue: 'value', initialFrom: 'formDefaults.year'),
-      FieldSpec('total_interest', 'মোট সুদ', kind: FieldKind.money, required: true, min: 1, initialFrom: 'preview.total_interest', help: 'পূর্ণ টাকায় লিখুন।'),
-      FieldSpec('transaction_date', 'পোস্টের তারিখ', kind: FieldKind.date, required: true, initialFrom: 'formDefaults.transaction_date'),
-      FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline, initialFrom: 'preview.notes'),
+      FieldSpec('year', 'Financial Year', kind: FieldKind.select, required: true, optionsFrom: 'fiscalYears', optionValue: 'value', initialFrom: 'formDefaults.year'),
+      FieldSpec('total_interest', 'Total Interest', kind: FieldKind.money, required: true, min: 1, initialFrom: 'preview.total_interest', help: 'Enter a whole taka amount.'),
+      FieldSpec('transaction_date', 'Posting Date', kind: FieldKind.date, required: true, initialFrom: 'formDefaults.transaction_date'),
+      FieldSpec('notes', 'Remarks', kind: FieldKind.multiline, initialFrom: 'preview.notes'),
     ],
-    confirm: 'এখানে শুধু হিসাব দেখা যাবে, কারও ব্যালেন্সে টাকা যোগ হবে না।',
+    confirm: 'This only shows the calculation. No balance will change.',
   ),
   pageActions: [
     ActionSpec(
       id: 'post',
-      label: 'সুদ পোস্ট করুন',
+      label: 'Post Interest',
       path: 'provident-fund/interest',
       icon: Icons.publish_outlined,
       permission: _edit,
       when: _interestReady,
       fields: [
-        FieldSpec('year', 'অর্থবছর', required: true, initialFrom: 'preview.year_label'),
-        FieldSpec('total_interest', 'মোট সুদ', kind: FieldKind.money, required: true, min: 1, initialFrom: 'preview.total_interest'),
-        FieldSpec('transaction_date', 'পোস্টের তারিখ', kind: FieldKind.date, required: true, initialFrom: 'preview.transaction_date'),
-        FieldSpec('notes', 'মন্তব্য', kind: FieldKind.multiline, initialFrom: 'preview.notes'),
+        FieldSpec('year', 'Financial Year', required: true, initialFrom: 'preview.year_label'),
+        FieldSpec('total_interest', 'Total Interest', kind: FieldKind.money, required: true, min: 1, initialFrom: 'preview.total_interest'),
+        FieldSpec('transaction_date', 'Posting Date', kind: FieldKind.date, required: true, initialFrom: 'preview.transaction_date'),
+        FieldSpec('notes', 'Remarks', kind: FieldKind.multiline, initialFrom: 'preview.notes'),
       ],
-      confirm: 'হিসাব করা সুদ সব কর্মীর PF ব্যালেন্সে যোগ হবে, অর্ধেক নিজ অংশে ও অর্ধেক প্রতিষ্ঠানের অংশে।',
+      confirm: 'The calculated interest will be added to every PF balance, half to the own share and half to the organization share.',
     ),
   ],
   keywords: 'pf interest preview post পিএফ সুদ হিসাব পোস্ট',
@@ -489,7 +489,7 @@ const pfInterestPreview = ResourceSpec(
 
 const pfInterestRuns = ResourceSpec(
   id: 'pf-interest-runs',
-  title: 'পোস্ট করা PF সুদ',
+  title: 'Posted PF Interest',
   path: 'provident-fund/interest',
   icon: Icons.percent,
   permission: _view,
@@ -498,36 +498,36 @@ const pfInterestRuns = ResourceSpec(
   amountPath: 'total_interest',
   searchParam: null,
   facts: [
-    ValueSpec('employee_count', 'কর্মী'),
-    ValueSpec('total_pf_balance', 'তখনকার মোট PF', format: _money),
-    ValueSpec('transaction_date', 'তারিখ'),
-    ValueSpec('created_by', 'যিনি করেছেন'),
-    ValueSpec('created_at', 'সময়'),
-    ValueSpec('notes', 'মন্তব্য'),
+    ValueSpec('employee_count', 'Employees'),
+    ValueSpec('total_pf_balance', 'Total PF at That Time', format: _money),
+    ValueSpec('transaction_date', 'Date'),
+    ValueSpec('created_by', 'Done By'),
+    ValueSpec('created_at', 'Time'),
+    ValueSpec('notes', 'Remarks'),
   ],
   actions: [
     ActionSpec(
       id: 'rollback',
-      label: 'সুদ রোলব্যাক করুন',
+      label: 'Roll Back Interest',
       path: 'provident-fund/interest/{id}/rollback',
       icon: Icons.settings_backup_restore,
       permission: _edit,
       destructive: true,
-      confirm: 'এই অর্থবছরে যোগ করা সুদ সব কর্মীর PF ব্যালেন্স থেকে বাদ যাবে।',
+      confirm: 'The interest added for this financial year will be removed from every PF balance.',
     ),
   ],
   keywords: 'pf interest posted rollback পিএফ সুদ রোলব্যাক',
 );
 
 const _summaryFilters = [
-  FieldSpec('year', 'বছর', kind: FieldKind.number),
-  FieldSpec('month', 'মাস', kind: FieldKind.select, options: _months),
-  FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
+  FieldSpec('year', 'Year', kind: FieldKind.number),
+  FieldSpec('month', 'Month', kind: FieldKind.select, options: _months),
+  FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
 ];
 
 const pfSummary = ResourceSpec(
   id: 'pf-summary',
-  title: 'PF ব্যালেন্সের সারসংক্ষেপ',
+  title: 'PF Balance Summary',
   path: 'provident-fund/summary',
   icon: Icons.summarize_outlined,
   permission: _view,
@@ -537,17 +537,17 @@ const pfSummary = ResourceSpec(
   statusPath: 'status',
   amountPath: 'pf_balance',
   searchParam: null,
-  facts: [ValueSpec('pf_enrolled', 'PF চালু আছে', format: ValueFormat.yesNo)],
+  facts: [ValueSpec('pf_enrolled', 'PF Enabled', format: ValueFormat.yesNo)],
   filters: [
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('department_id', 'বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('department_id', 'Department', kind: FieldKind.select, optionsFrom: 'departments'),
   ],
   keywords: 'pf summary balance পিএফ সারসংক্ষেপ ব্যালেন্স',
 );
 
 const pfMonthly = ResourceSpec(
   id: 'pf-monthly',
-  title: 'মাসের PF জমা',
+  title: 'Monthly PF Deposits',
   path: 'provident-fund/summary',
   icon: Icons.calendar_month_outlined,
   permission: _view,
@@ -556,15 +556,15 @@ const pfMonthly = ResourceSpec(
   amountPath: 'credits',
   searchParam: null,
   facts: [
-    ValueSpec('count', 'কতটি জমা'),
-    ValueSpec('employee_contribution', 'নিজ অংশ', format: _money),
-    ValueSpec('employer_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
+    ValueSpec('count', 'Deposits'),
+    ValueSpec('employee_contribution', 'Own Share', format: _money),
+    ValueSpec('employer_contribution', 'Organization Share', format: _money),
   ],
   summary: [
-    ValueSpec('monthly.grand.employee_contribution', 'নিজ অংশ', format: _money),
-    ValueSpec('monthly.grand.employer_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
-    ValueSpec('monthly.grand.credits', 'মোট জমা', format: _money),
-    ValueSpec('monthly.grand.debits', 'মোট উত্তোলন', format: _money),
+    ValueSpec('monthly.grand.employee_contribution', 'Own Share', format: _money),
+    ValueSpec('monthly.grand.employer_contribution', 'Organization Share', format: _money),
+    ValueSpec('monthly.grand.credits', 'Total Deposit', format: _money),
+    ValueSpec('monthly.grand.debits', 'Total Withdrawal', format: _money),
   ],
   filters: _summaryFilters,
   keywords: 'pf monthly contribution মাসিক পিএফ জমা',
@@ -574,7 +574,7 @@ const pfMonthly = ResourceSpec(
 
 const gratuityList = ResourceSpec(
   id: 'gratuity',
-  title: 'গ্র্যাচুইটি পাওনা',
+  title: 'Gratuity Payable',
   path: 'gratuity',
   icon: Icons.card_giftcard_outlined,
   permission: _view,
@@ -584,62 +584,62 @@ const gratuityList = ResourceSpec(
   statusPath: 'payment_state',
   amountPath: 'gratuity_amount',
   facts: [
-    ValueSpec('eligible', 'পাওয়ার যোগ্য', format: ValueFormat.yesNo),
-    ValueSpec('completed_years', 'পূর্ণ বছর'),
-    ValueSpec('basic_salary', 'মূল বেতন', format: _money),
-    ValueSpec('basic_multiplier', 'মূল বেতনের গুণ'),
-    ValueSpec('service_end_date', 'হিসাবের তারিখ'),
+    ValueSpec('eligible', 'Eligible', format: ValueFormat.yesNo),
+    ValueSpec('completed_years', 'Completed Years'),
+    ValueSpec('basic_salary', 'Basic Salary', format: _money),
+    ValueSpec('basic_multiplier', 'Times of Basic Salary'),
+    ValueSpec('service_end_date', 'Calculation Date'),
   ],
   filters: [
-    FieldSpec('as_of', 'কোন তারিখ পর্যন্ত হিসাব', kind: FieldKind.date),
-    FieldSpec('eligibility', 'যোগ্যতা', kind: FieldKind.select, options: [Option('all', 'সব'), Option('eligible', 'যোগ্য'), Option('not_eligible', 'যোগ্য নয়')]),
-    FieldSpec('payment_status', 'পরিশোধের অবস্থা', kind: FieldKind.select, options: [Option('all', 'সব'), Option('unpaid', 'অপরিশোধিত'), Option('pending', 'অপেক্ষমাণ'), Option('paid', 'পরিশোধিত')]),
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('department_id', 'বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
+    FieldSpec('as_of', 'Calculate Up To', kind: FieldKind.date),
+    FieldSpec('eligibility', 'Eligibility', kind: FieldKind.select, options: [Option('all', 'All'), Option('eligible', 'Eligible'), Option('not_eligible', 'Not Eligible')]),
+    FieldSpec('payment_status', 'Payment Status', kind: FieldKind.select, options: [Option('all', 'All'), Option('unpaid', 'Unpaid'), Option('pending', 'Pending'), Option('paid', 'Paid')]),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('department_id', 'Department', kind: FieldKind.select, optionsFrom: 'departments'),
   ],
   detailPath: 'gratuity/{id}',
   detailProp: 'employee',
   sections: [
-    SectionSpec('হিসাব', values: [
-      ValueSpec('calculation.gratuity_amount', 'গ্র্যাচুইটির পরিমাণ', format: _money),
-      ValueSpec('calculation.eligible', 'পাওয়ার যোগ্য', format: ValueFormat.yesNo),
-      ValueSpec('calculation.completed_years', 'পূর্ণ বছর'),
-      ValueSpec('calculation.basic_salary', 'মূল বেতন', format: _money),
-      ValueSpec('calculation.basic_multiplier', 'মূল বেতনের গুণ'),
-      ValueSpec('calculation.service_start', 'চাকরি শুরু'),
-      ValueSpec('calculation.service_end', 'চাকরি শেষ'),
-      ValueSpec('has_paid', 'এই মেয়াদে পরিশোধ হয়েছে', format: ValueFormat.yesNo),
+    SectionSpec('Calculation', values: [
+      ValueSpec('calculation.gratuity_amount', 'Gratuity Amount', format: _money),
+      ValueSpec('calculation.eligible', 'Eligible', format: ValueFormat.yesNo),
+      ValueSpec('calculation.completed_years', 'Completed Years'),
+      ValueSpec('calculation.basic_salary', 'Basic Salary', format: _money),
+      ValueSpec('calculation.basic_multiplier', 'Times of Basic Salary'),
+      ValueSpec('calculation.service_start', 'Service Start'),
+      ValueSpec('calculation.service_end', 'Service End'),
+      ValueSpec('has_paid', 'Paid for This Period', format: ValueFormat.yesNo),
     ]),
-    SectionSpec('কর্মী', values: [
-      ValueSpec('branch', 'শাখা'),
-      ValueSpec('department', 'বিভাগ'),
-      ValueSpec('joining_date', 'যোগদান'),
-      ValueSpec('confirmation_date', 'স্থায়ীকরণ'),
-      ValueSpec('employment_status', 'চাকরির অবস্থা', format: ValueFormat.status),
+    SectionSpec('Employee', values: [
+      ValueSpec('branch', 'Branch'),
+      ValueSpec('department', 'Department'),
+      ValueSpec('joining_date', 'Joining'),
+      ValueSpec('confirmation_date', 'Confirmation'),
+      ValueSpec('employment_status', 'Employment Status', format: ValueFormat.status),
     ]),
-    SectionSpec('পরিশোধের রেকর্ড', listPath: 'payments', itemTitle: 'payment_date', itemValues: [
-      ValueSpec('gratuity_amount', 'পরিমাণ', format: _money),
+    SectionSpec('Payment Records', listPath: 'payments', itemTitle: 'payment_date', itemValues: [
+      ValueSpec('gratuity_amount', 'Quantity', format: _money),
       ..._gratuityRecordFacts,
-      ValueSpec('status', 'অবস্থা', format: ValueFormat.status),
-      ValueSpec('notes', 'মন্তব্য'),
+      ValueSpec('status', 'Status', format: ValueFormat.status),
+      ValueSpec('notes', 'Remarks'),
     ]),
   ],
   actions: [
     ActionSpec(
       id: 'pay',
-      label: 'গ্র্যাচুইটি পরিশোধ লিখুন',
+      label: 'Record Gratuity Payment',
       path: 'gratuity/{id}/payments',
       icon: Icons.payments_outlined,
       permission: _edit,
       primary: true,
       when: _gratuityDue,
       fields: [
-        FieldSpec('as_of', 'চাকরি শেষের তারিখ', kind: FieldKind.date, required: true, initialFrom: 'filters.as_of'),
-        FieldSpec('payment_date', 'পরিশোধের তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-        FieldSpec('payment_reference', 'রেফারেন্স / ভাউচার'),
+        FieldSpec('as_of', 'Service End Date', kind: FieldKind.date, required: true, initialFrom: 'filters.as_of'),
+        FieldSpec('payment_date', 'Payment Date', kind: FieldKind.date, required: true, initial: 'today'),
+        FieldSpec('payment_reference', 'Reference / Voucher'),
         _reason,
       ],
-      confirm: 'কর্মীকে গ্র্যাচুইটির টাকা দেওয়া হয়েছে বলে লেখা হবে এবং তালিকায় পরিশোধিত দেখাবে।',
+      confirm: 'The gratuity will be recorded as paid to the employee and shown as paid in the list.',
     ),
   ],
   keywords: 'gratuity entitlement eligible গ্র্যাচুইটি পাওনা',
@@ -647,7 +647,7 @@ const gratuityList = ResourceSpec(
 
 const gratuityPayments = ResourceSpec(
   id: 'gratuity-payments',
-  title: 'গ্র্যাচুইটি পরিশোধ',
+  title: 'Gratuity Payments',
   path: 'gratuity/payments',
   icon: Icons.receipt_long_outlined,
   permission: _view,
@@ -658,14 +658,14 @@ const gratuityPayments = ResourceSpec(
   searchParam: null,
   facts: _gratuityRecordFacts,
   filters: [
-    FieldSpec('status', 'অবস্থা', kind: FieldKind.select, options: [Option('calculated', 'হিসাব হয়েছে'), Option('approved', 'অনুমোদিত'), Option('paid', 'পরিশোধিত'), Option('cancelled', 'বাতিল')]),
+    FieldSpec('status', 'Status', kind: FieldKind.select, options: [Option('calculated', 'Calculated'), Option('approved', 'Approved'), Option('paid', 'Paid'), Option('cancelled', 'Cancelled')]),
   ],
   keywords: 'gratuity payment records গ্র্যাচুইটি পরিশোধ',
 );
 
 const gratuityRules = ResourceSpec(
   id: 'gratuity-rules',
-  title: 'গ্র্যাচুইটির নিয়ম',
+  title: 'Gratuity Rules',
   path: 'gratuity/rules',
   icon: Icons.rule_outlined,
   permission: _view,
@@ -673,8 +673,8 @@ const gratuityRules = ResourceSpec(
   titlePath: 'min_years',
   searchParam: null,
   facts: [
-    ValueSpec('min_years', 'কমপক্ষে চাকরির বছর'),
-    ValueSpec('basic_multiplier', 'প্রতি বছরে মূল বেতনের গুণ'),
+    ValueSpec('min_years', 'Minimum Service Years'),
+    ValueSpec('basic_multiplier', 'Times of Basic per Year'),
   ],
   keywords: 'gratuity rules tiers গ্র্যাচুইটি নিয়ম',
 );
@@ -682,30 +682,30 @@ const gratuityRules = ResourceSpec(
 // ---------------------------------------------------------------- security fund
 
 const _depositFields = [
-  FieldSpec('amount', 'জমার পরিমাণ', kind: FieldKind.money, required: true, min: 0.01, max: 99999999.99),
-  FieldSpec('transaction_date', 'জমার তারিখ', kind: FieldKind.date, required: true, initial: 'today', help: 'আজকের পরের তারিখ দেওয়া যাবে না।'),
-  FieldSpec('reference_no', 'রসিদ / ভাউচার নম্বর', help: 'খালি রাখলে নিজে থেকে তৈরি হবে।'),
+  FieldSpec('amount', 'Deposit Amount', kind: FieldKind.money, required: true, min: 0.01, max: 99999999.99),
+  FieldSpec('transaction_date', 'Deposit Date', kind: FieldKind.date, required: true, initial: 'today', help: 'Future dates are not allowed.'),
+  FieldSpec('reference_no', 'Receipt / Voucher Number', help: 'Created automatically if left blank.'),
   _notes,
 ];
 
 const _fundAccountFacts = [
-  ValueSpec('principal', 'আসল জমা', format: _money),
-  ValueSpec('interest', 'মোট সুদ', format: _money),
-  ValueSpec('unposted_interest', 'পোস্ট বাকি সুদ', format: _money),
-  ValueSpec('opened_on', 'শুরু'),
-  ValueSpec('review_required', 'যাচাই দরকার'),
+  ValueSpec('principal', 'Principal Deposited', format: _money),
+  ValueSpec('interest', 'Total Interest', format: _money),
+  ValueSpec('unposted_interest', 'Unposted Interest', format: _money),
+  ValueSpec('opened_on', 'Start'),
+  ValueSpec('review_required', 'Needs Review'),
 ];
 
 const _fundSummary = [
-  ValueSpec('summary.principal', 'মোট আসল', format: _money),
-  ValueSpec('summary.posted_interest', 'পোস্ট করা সুদ', format: _money),
-  ValueSpec('summary.unposted_interest', 'পোস্ট বাকি সুদ', format: _money),
-  ValueSpec('summary.total', 'সর্বমোট', format: _money),
+  ValueSpec('summary.principal', 'Total Principal', format: _money),
+  ValueSpec('summary.posted_interest', 'Posted Interest', format: _money),
+  ValueSpec('summary.unposted_interest', 'Unposted Interest', format: _money),
+  ValueSpec('summary.total', 'Grand Total', format: _money),
 ];
 
 const securityFund = ResourceSpec(
   id: 'security-fund',
-  title: 'সিকিউরিটি ফান্ড',
+  title: 'Security Fund',
   path: 'security-fund',
   icon: Icons.shield_outlined,
   permission: _view,
@@ -717,30 +717,30 @@ const securityFund = ResourceSpec(
   facts: _fundAccountFacts,
   summary: _fundSummary,
   filters: [
-    FieldSpec('as_of', 'কোন তারিখ পর্যন্ত হিসাব', kind: FieldKind.date),
-    FieldSpec('status', 'অ্যাকাউন্ট', kind: FieldKind.select, options: [Option('open', 'চালু'), Option('closed', 'বন্ধ')]),
-    FieldSpec('employee_status', 'কর্মীর অবস্থা', kind: FieldKind.select, options: [Option('active', 'সক্রিয়'), Option('inactive', 'নিষ্ক্রিয়')]),
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
-    FieldSpec('department_id', 'বিভাগ', kind: FieldKind.select, optionsFrom: 'departments'),
+    FieldSpec('as_of', 'Calculate Up To', kind: FieldKind.date),
+    FieldSpec('status', 'Account', kind: FieldKind.select, options: [Option('open', 'Open'), Option('closed', 'Closed')]),
+    FieldSpec('employee_status', 'Employee Status', kind: FieldKind.select, options: [Option('active', 'Active'), Option('inactive', 'Inactive')]),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('department_id', 'Department', kind: FieldKind.select, optionsFrom: 'departments'),
   ],
   detailPath: 'security-fund/{id}/ledger',
   detailProp: 'account',
   sections: [
-    SectionSpec('ব্যালেন্স', values: [
-      ValueSpec('snapshot.principal', 'আসল জমা', format: _money),
-      ValueSpec('snapshot.posted_interest', 'পোস্ট করা সুদ', format: _money),
-      ValueSpec('snapshot.unposted_interest', 'পোস্ট বাকি সুদ', format: _money),
-      ValueSpec('snapshot.total', 'সর্বমোট', format: _money),
-      ValueSpec('snapshot.eligible_principal', 'সুদ পাচ্ছে এমন আসল', format: _money),
-      ValueSpec('snapshot.pending_principal', 'এক বছর হয়নি এমন আসল', format: _money),
-      ValueSpec('snapshot.interest_as_of', 'যে তারিখ পর্যন্ত সুদ'),
+    SectionSpec('Balance', values: [
+      ValueSpec('snapshot.principal', 'Principal Deposited', format: _money),
+      ValueSpec('snapshot.posted_interest', 'Posted Interest', format: _money),
+      ValueSpec('snapshot.unposted_interest', 'Unposted Interest', format: _money),
+      ValueSpec('snapshot.total', 'Grand Total', format: _money),
+      ValueSpec('snapshot.eligible_principal', 'Interest-Earning Principal', format: _money),
+      ValueSpec('snapshot.pending_principal', 'Principal Under One Year', format: _money),
+      ValueSpec('snapshot.interest_as_of', 'Interest Up To'),
     ]),
-    SectionSpec('লেনদেন', listPath: 'transactions', itemTitle: 'type', itemValues: _fundTransactionFacts),
+    SectionSpec('Transactions', listPath: 'transactions', itemTitle: 'type', itemValues: _fundTransactionFacts),
   ],
   actions: [
     ActionSpec(
       id: 'deposit',
-      label: 'জমা নিন',
+      label: 'Receive Deposit',
       path: 'security-fund/{id}/deposits',
       icon: Icons.add_card_outlined,
       permission: _edit,
@@ -748,28 +748,28 @@ const securityFund = ResourceSpec(
       when: _fundOpen,
       fields: _depositFields,
       fixed: _requestKey,
-      confirm: 'এই টাকা কর্মীর সিকিউরিটি ফান্ডের আসলে যোগ হবে।',
+      confirm: 'The amount will be added to the security fund principal of the employee.',
     ),
     ActionSpec(
       id: 'refund',
-      label: 'টাকা ফেরত দিন',
+      label: 'Refund',
       path: 'security-fund/{id}/refunds',
       icon: Icons.payments_outlined,
       permission: _edit,
       when: _fundOpen,
       fields: [
-        FieldSpec('principal', 'আসল ফেরত', kind: FieldKind.money, required: true, min: 0, max: 99999999.99, initial: 0),
-        FieldSpec('interest', 'সুদ ফেরত', kind: FieldKind.money, required: true, min: 0, max: 99999999.99, initial: 0),
-        FieldSpec('transaction_date', 'ফেরতের তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
-        FieldSpec('reference_no', 'রসিদ / ভাউচার নম্বর', help: 'খালি রাখলে নিজে থেকে তৈরি হবে।'),
+        FieldSpec('principal', 'Principal Refunded', kind: FieldKind.money, required: true, min: 0, max: 99999999.99, initial: 0),
+        FieldSpec('interest', 'Interest Refunded', kind: FieldKind.money, required: true, min: 0, max: 99999999.99, initial: 0),
+        FieldSpec('transaction_date', 'Return Date', kind: FieldKind.date, required: true, initial: 'today'),
+        FieldSpec('reference_no', 'Receipt / Voucher Number', help: 'Created automatically if left blank.'),
         _notes,
       ],
       fixed: _requestKey,
-      confirm: 'কর্মীকে টাকা ফেরত দেওয়া হয়েছে বলে লেখা হবে। ফেরত দেওয়া আসলে আর সুদ হবে না।',
+      confirm: 'The amount will be recorded as refunded to the employee. Refunded principal earns no more interest.',
     ),
     ActionSpec(
       id: 'reverse',
-      label: 'লেনদেন উল্টে দিন',
+      label: 'Reverse Transaction',
       path: 'security-fund/{id}/transactions/{transaction}/reverse',
       icon: Icons.undo,
       permission: _edit,
@@ -778,10 +778,10 @@ const securityFund = ResourceSpec(
       fields: [
         // Empty parent keeps reversal lines out of the list.
         FieldSpec('_original', '', kind: FieldKind.hidden),
-        FieldSpec('transaction', 'কোন লেনদেন', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _fundEntryLabel, dependsOn: '_original', optionParent: 'reversal_of_id'),
-        FieldSpec('reason', 'কারণ', kind: FieldKind.multiline, required: true, help: 'কমপক্ষে ৫ অক্ষর লিখুন।'),
+        FieldSpec('transaction', 'Transaction', kind: FieldKind.select, required: true, optionsFrom: 'transactions', optionLabel: _fundEntryLabel, dependsOn: '_original', optionParent: 'reversal_of_id'),
+        FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true, help: 'Enter at least 5 characters.'),
       ],
-      confirm: 'মূল লেনদেন থেকে যাবে, তার বিপরীতে একটি উল্টো লেনদেন যোগ হয়ে ব্যালেন্স ঠিক হবে।',
+      confirm: 'The original transaction stays, and an opposite transaction is added to correct the balance.',
     ),
   ],
   keywords: 'security fund deposit refund ledger সিকিউরিটি ফান্ড জামানত জমা ফেরত',
@@ -789,25 +789,25 @@ const securityFund = ResourceSpec(
 
 const securityFundNew = ResourceSpec(
   id: 'security-fund-new',
-  title: 'নতুন সিকিউরিটি অ্যাকাউন্ট',
+  title: 'New Security Account',
   path: 'security-fund/employees/lookup',
   icon: Icons.person_add_alt,
   permission: _create,
   listProp: 'items',
   titlePath: 'name',
   subtitlePaths: ['pin', 'designation', 'branch'],
-  facts: [ValueSpec('pin', 'PIN'), ValueSpec('designation', 'পদবি'), ValueSpec('branch', 'শাখা')],
+  facts: [ValueSpec('pin', 'PIN'), ValueSpec('designation', 'Designation'), ValueSpec('branch', 'Branch')],
   actions: [
     ActionSpec(
       id: 'create',
-      label: 'অ্যাকাউন্ট খুলে জমা নিন',
+      label: 'Open Account & Receive Deposit',
       path: 'security-fund',
       icon: Icons.add_card_outlined,
       permission: _create,
       primary: true,
       fields: [_employeeHidden, ..._depositFields],
       fixed: _requestKey,
-      confirm: 'এই কর্মীর নামে সিকিউরিটি ফান্ড অ্যাকাউন্ট খোলা হবে এবং প্রথম জমা লেখা হবে।',
+      confirm: 'A security fund account will be opened for this employee and the first deposit recorded.',
     ),
   ],
   keywords: 'security fund new account open সিকিউরিটি ফান্ড নতুন অ্যাকাউন্ট',
@@ -815,7 +815,7 @@ const securityFundNew = ResourceSpec(
 
 const securityFundInterest = ResourceSpec(
   id: 'security-fund-interest',
-  title: 'সিকিউরিটি ফান্ডের সুদ',
+  title: 'Security Fund Interest',
   path: 'security-fund/interest',
   icon: Icons.percent,
   permission: _view,
@@ -825,17 +825,17 @@ const securityFundInterest = ResourceSpec(
   amountPath: 'unposted_interest',
   searchParam: null,
   facts: [
-    ValueSpec('principal', 'আসল জমা', format: _money),
-    ValueSpec('posted_interest', 'পোস্ট করা সুদ', format: _money),
-    ValueSpec('interest_as_of', 'যে তারিখ পর্যন্ত সুদ'),
-    ValueSpec('review_required', 'যাচাই দরকার'),
+    ValueSpec('principal', 'Principal Deposited', format: _money),
+    ValueSpec('posted_interest', 'Posted Interest', format: _money),
+    ValueSpec('interest_as_of', 'Interest Up To'),
+    ValueSpec('review_required', 'Needs Review'),
   ],
-  summary: [ValueSpec('cutoffDate', 'হিসাবের তারিখ'), ..._fundSummary],
-  filters: [FieldSpec('cutoff_date', 'কোন তারিখ পর্যন্ত সুদ', kind: FieldKind.date)],
+  summary: [ValueSpec('cutoffDate', 'Calculation Date'), ..._fundSummary],
+  filters: [FieldSpec('cutoff_date', 'Interest Up To Date', kind: FieldKind.date)],
   pageActions: [
     ActionSpec(
       id: 'post',
-      label: 'সুদ পোস্ট করুন',
+      label: 'Post Interest',
       path: 'security-fund/interest',
       icon: Icons.publish_outlined,
       permission: _edit,
@@ -845,7 +845,7 @@ const securityFundInterest = ResourceSpec(
         FieldSpec('cutoff_date', '', kind: FieldKind.hidden, initialFrom: 'cutoffDate'),
       ],
       fixed: _requestKey,
-      confirm: 'তালিকায় দেখানো পোস্ট বাকি সুদ সব চালু অ্যাকাউন্টে যোগ হবে। যেগুলোর যাচাই দরকার, সেগুলো বাদ থাকবে।',
+      confirm: 'The unposted interest shown will be added to all open accounts. Accounts that need review are skipped.',
     ),
   ],
   keywords: 'security fund interest post সিকিউরিটি ফান্ড সুদ পোস্ট',
@@ -853,7 +853,7 @@ const securityFundInterest = ResourceSpec(
 
 const securityFundImport = ResourceSpec(
   id: 'security-fund-import',
-  title: 'Excel থেকে সিকিউরিটি জমা',
+  title: 'Security Deposits from Excel',
   path: 'security-fund/import',
   icon: Icons.upload_file_outlined,
   permission: _view,
@@ -864,26 +864,26 @@ const securityFundImport = ResourceSpec(
   statusPath: 'status',
   amountPath: 'amount',
   searchParam: null,
-  facts: [ValueSpec('message', 'ফলাফল')],
+  facts: [ValueSpec('message', 'Result')],
   summary: [
-    ValueSpec('result.imported', 'যোগ হয়েছে'),
-    ValueSpec('result.skipped', 'বাদ পড়েছে'),
-    ValueSpec('result.failed', 'সমস্যা হয়েছে'),
+    ValueSpec('result.imported', 'Imported'),
+    ValueSpec('result.skipped', 'Skipped'),
+    ValueSpec('result.failed', 'Failed'),
   ],
   filters: [
-    FieldSpec('status', 'ফলাফল', kind: FieldKind.select, options: [Option('all', 'সব'), Option('imported', 'যোগ হয়েছে'), Option('skipped', 'বাদ পড়েছে'), Option('failed', 'সমস্যা হয়েছে')]),
+    FieldSpec('status', 'Result', kind: FieldKind.select, options: [Option('all', 'All'), Option('imported', 'Imported'), Option('skipped', 'Skipped'), Option('failed', 'Failed')]),
   ],
   create: ActionSpec(
     id: 'upload',
-    label: 'ফাইল আপলোড',
+    label: 'Upload File',
     path: 'security-fund/import',
     icon: Icons.upload_file_outlined,
-    fields: [FieldSpec('file', 'Excel ফাইল (.xlsx)', kind: FieldKind.file, required: true, help: 'সর্বোচ্চ ১০ MB ও ২,০০০ সারি। আগে নমুনা ফাইল নামিয়ে নিন।')],
-    confirm: 'ফাইলের প্রতিটি সঠিক সারি সঙ্গে সঙ্গে কর্মীর সিকিউরিটি ফান্ডে জমা হবে। একই তারিখ ও টাকার জমা দুবার হবে না।',
+    fields: [FieldSpec('file', 'Excel File (.xlsx)', kind: FieldKind.file, required: true, help: 'Maximum 10 MB and 2,000 rows. Download the sample file first.')],
+    confirm: 'Every valid row will be deposited to the security fund right away. The same date and amount is not added twice.',
   ),
   pageActions: [
-    ActionSpec(id: 'template', label: 'নমুনা ফাইল নামান', path: 'security-fund/import/template', method: 'GET', icon: Icons.download_outlined, download: true),
-    ActionSpec(id: 'failures', label: 'সমস্যার সারিগুলো নামান', path: 'security-fund/import/{result.id}/failures', method: 'GET', icon: Icons.error_outline, download: true, when: _importFailed),
+    ActionSpec(id: 'template', label: 'Download Sample File', path: 'security-fund/import/template', method: 'GET', icon: Icons.download_outlined, download: true),
+    ActionSpec(id: 'failures', label: 'Download Failed Rows', path: 'security-fund/import/{result.id}/failures', method: 'GET', icon: Icons.error_outline, download: true, when: _importFailed),
   ],
   keywords: 'security fund excel import upload সিকিউরিটি ফান্ড এক্সেল আপলোড',
 );
@@ -892,81 +892,81 @@ const securityFundImport = ResourceSpec(
 
 const finalPayments = ResourceSpec(
   id: 'final-payments',
-  title: 'চূড়ান্ত পাওনা',
+  title: 'Final Settlements',
   path: 'final-payments',
   icon: Icons.handshake_outlined,
   permission: _view,
   listProp: 'records',
-  titlePath: 'employee.name_bn|employee.name_en',
+  titlePath: 'employee.name_en|employee.name_bn',
   subtitlePaths: ['employee.pin', 'employee.designation.name'],
   statusPath: 'status',
   amountPath: 'net_payable',
   facts: [
-    ValueSpec('separation.separation_date', 'চাকরি শেষ', format: ValueFormat.date),
+    ValueSpec('separation.separation_date', 'Service End', format: ValueFormat.date),
     ValueSpec('pf_balance', 'PF', format: _money),
-    ValueSpec('gratuity_amount', 'গ্র্যাচুইটি', format: _money),
-    ValueSpec('loan_outstanding', 'ঋণ বাকি', format: _money),
-    ValueSpec('payment_date', 'পরিশোধের তারিখ', format: ValueFormat.date),
+    ValueSpec('gratuity_amount', 'Gratuity', format: _money),
+    ValueSpec('loan_outstanding', 'Loan Due', format: _money),
+    ValueSpec('payment_date', 'Payment Date', format: ValueFormat.date),
   ],
   filters: [
-    FieldSpec('status', 'অবস্থা', kind: FieldKind.select, options: [Option('all', 'সব'), Option('pending', 'অপেক্ষমাণ'), Option('paid', 'পরিশোধিত')]),
-    FieldSpec('branch_id', 'শাখা', kind: FieldKind.select, optionsFrom: 'branches'),
+    FieldSpec('status', 'Status', kind: FieldKind.select, options: [Option('all', 'All'), Option('pending', 'Pending'), Option('paid', 'Paid')]),
+    FieldSpec('branch_id', 'Branch', kind: FieldKind.select, optionsFrom: 'branches'),
   ],
   detailPath: 'final-payments/{id}',
   detailProp: 'finalPayment',
   sections: [
-    SectionSpec('পাওনা', values: [
-      ValueSpec('breakdown.components.pf_refund', 'PF ফেরত', format: _money),
-      ValueSpec('breakdown.components.gratuity_payable', 'গ্র্যাচুইটি', format: _money),
-      ValueSpec('security_principal', 'সিকিউরিটি ফান্ডের আসল', format: _money),
-      ValueSpec('security_interest', 'সিকিউরিটি ফান্ডের সুদ', format: _money),
-      ValueSpec('breakdown.components.loan_recovery', 'ঋণ বাবদ কাটা', format: _money),
-      ValueSpec('net_payable', 'হাতে পাবেন', format: _money),
+    SectionSpec('Receivable', values: [
+      ValueSpec('breakdown.components.pf_refund', 'PF Refund', format: _money),
+      ValueSpec('breakdown.components.gratuity_payable', 'Gratuity', format: _money),
+      ValueSpec('security_principal', 'Security Fund Principal', format: _money),
+      ValueSpec('security_interest', 'Security Fund Interest', format: _money),
+      ValueSpec('breakdown.components.loan_recovery', 'Deducted for Loan', format: _money),
+      ValueSpec('net_payable', 'Net Amount to Receive', format: _money),
     ]),
-    SectionSpec('কর্মী ও চাকরি শেষ', values: [
+    SectionSpec('Employee & Separation', values: [
       ValueSpec('employee.pin', 'PIN'),
-      ValueSpec('employee.designation.name', 'পদবি'),
-      ValueSpec('employee.department.name', 'বিভাগ'),
-      ValueSpec('employee.branch.name', 'শাখা'),
-      ValueSpec('separation.separation_date', 'চাকরি শেষের তারিখ', format: ValueFormat.date),
-      ValueSpec('separation.reason', 'কারণ'),
-      ValueSpec('breakdown.gratuity.completed_years', 'পূর্ণ বছর'),
+      ValueSpec('employee.designation.name', 'Designation'),
+      ValueSpec('employee.department.name', 'Department'),
+      ValueSpec('employee.branch.name', 'Branch'),
+      ValueSpec('separation.separation_date', 'Service End Date', format: ValueFormat.date),
+      ValueSpec('separation.reason', 'Reason'),
+      ValueSpec('breakdown.gratuity.completed_years', 'Completed Years'),
     ]),
-    SectionSpec('পরিশোধ', values: [
-      ValueSpec('payment_date', 'পরিশোধের তারিখ', format: ValueFormat.date),
-      ValueSpec('payer.name', 'যিনি পরিশোধ করেছেন'),
-      ValueSpec('notes', 'মন্তব্য'),
+    SectionSpec('Payment', values: [
+      ValueSpec('payment_date', 'Payment Date', format: ValueFormat.date),
+      ValueSpec('payer.name', 'Paid By'),
+      ValueSpec('notes', 'Remarks'),
     ]),
-    SectionSpec('ঋণ থেকে কাটা', listPath: 'breakdown.loans', itemTitle: 'loan_number', itemValues: [ValueSpec('outstanding_balance|outstanding', 'বাকি', format: _money)]),
-    SectionSpec('যেসব হিসাব মেটানো হয়েছে', listPath: 'settlementDetails.items', itemTitle: 'label'),
+    SectionSpec('Deducted for Loan', listPath: 'breakdown.loans', itemTitle: 'loan_number', itemValues: [ValueSpec('outstanding_balance|outstanding', 'Pending', format: _money)]),
+    SectionSpec('Settled Accounts', listPath: 'settlementDetails.items', itemTitle: 'label'),
   ],
   actions: [
     ActionSpec(
       id: 'mark-paid',
-      label: 'পরিশোধ হয়েছে লিখুন',
+      label: 'Mark as Paid',
       path: 'final-payments/{id}/mark-paid',
       icon: Icons.payments_outlined,
       permission: _edit,
       primary: true,
       when: _finalPending,
       fields: [
-        FieldSpec('payment_date', 'পরিশোধের তারিখ', kind: FieldKind.date, required: true, initial: 'today'),
+        FieldSpec('payment_date', 'Payment Date', kind: FieldKind.date, required: true, initial: 'today'),
         _notes,
       ],
-      confirm: 'PF, গ্র্যাচুইটি ও সিকিউরিটি ফান্ডের হিসাব মিটে যাবে, ঋণের বাকি কেটে নেওয়া হবে এবং চূড়ান্ত পাওনা পরিশোধিত হবে। এরপর আর বদলানো যাবে না।',
+      confirm: 'PF, gratuity and security fund will be settled, loan dues deducted and the final settlement marked as paid. It cannot be changed afterwards.',
     ),
     ActionSpec(
       id: 'refresh',
-      label: 'আবার হিসাব করুন',
+      label: 'Recalculate',
       path: 'final-payments/{id}/refresh',
       icon: Icons.refresh,
       permission: _edit,
       when: _finalPending,
-      confirm: 'সর্বশেষ PF, গ্র্যাচুইটি, সিকিউরিটি ফান্ড ও ঋণ ধরে পাওনা আবার হিসাব হবে।',
+      confirm: 'The payable amount will be recalculated from the latest PF, gratuity, security fund and loan data.',
     ),
     ActionSpec(
       id: 'statement',
-      label: 'হিসাব বিবরণী দেখুন',
+      label: 'View Statement',
       path: 'employee-financial-statement/print?employee_id={employee_id}',
       method: 'GET',
       icon: Icons.print_outlined,
@@ -979,27 +979,27 @@ const finalPayments = ResourceSpec(
 
 const finalPaymentNew = ResourceSpec(
   id: 'final-payment-new',
-  title: 'চূড়ান্ত পাওনা তৈরি',
+  title: 'Create Final Settlement',
   path: 'final-payments/employees/lookup',
   icon: Icons.person_search_outlined,
   permission: _edit,
   listProp: 'items',
   query: {'limit': 50},
   searchParam: 'q',
-  titlePath: 'name_bn|name_en',
+  titlePath: 'name_en|name_bn',
   subtitlePaths: ['pin', 'name_en'],
   statusPath: 'status',
-  facts: [ValueSpec('pin', 'PIN'), ValueSpec('separation_date', 'চাকরি শেষের তারিখ', format: ValueFormat.date)],
+  facts: [ValueSpec('pin', 'PIN'), ValueSpec('separation_date', 'Service End Date', format: ValueFormat.date)],
   actions: [
     ActionSpec(
       id: 'generate',
-      label: 'চূড়ান্ত পাওনা তৈরি করুন',
+      label: 'Create Final Settlement',
       path: 'final-payments/generate',
       icon: Icons.calculate_outlined,
       permission: _edit,
       primary: true,
       fields: [_employeeHidden],
-      confirm: 'এই কর্মীর PF, গ্র্যাচুইটি, সিকিউরিটি ফান্ড ও ঋণ মিলিয়ে চূড়ান্ত পাওনার হিসাব তৈরি হবে। এখনই কোনো টাকা পরিশোধ হবে না।',
+      confirm: 'A final settlement will be calculated from the PF, gratuity, security fund and loans of this employee. No money is paid yet.',
     ),
   ],
   keywords: 'generate final payment inactive employee চূড়ান্ত পাওনা তৈরি সাবেক কর্মী',
@@ -1007,60 +1007,60 @@ const finalPaymentNew = ResourceSpec(
 
 const financialStatement = ResourceSpec(
   id: 'financial-statement',
-  title: 'কর্মীর আর্থিক বিবরণী',
+  title: 'Employee Financial Statement',
   path: 'employee-financial-statement/lookup',
   icon: Icons.request_quote_outlined,
   permission: _view,
   listProp: 'items',
   query: {'limit': 100},
   searchParam: 'q',
-  titlePath: 'name_bn|name_en',
+  titlePath: 'name_en|name_bn',
   subtitlePaths: ['pin', 'designation', 'branch'],
   statusPath: 'status',
-  facts: [ValueSpec('department', 'বিভাগ'), ValueSpec('joining_date', 'যোগদান')],
+  facts: [ValueSpec('department', 'Department'), ValueSpec('joining_date', 'Joining')],
   detailPath: 'employee-financial-statement?employee_id={id}',
   detailProp: 'statement',
   sections: [
-    SectionSpec('মোট হিসাব', values: [
-      ValueSpec('summary.gross_entitlement', 'মোট পাওনা', format: _money),
-      ValueSpec('summary.total_deductions', 'মোট কাটা', format: _money),
-      ValueSpec('summary.net_payable', 'নিট পাওনা', format: _money),
+    SectionSpec('Total Accounts', values: [
+      ValueSpec('summary.gross_entitlement', 'Total Receivable', format: _money),
+      ValueSpec('summary.total_deductions', 'Total Deduction', format: _money),
+      ValueSpec('summary.net_payable', 'Net Payable', format: _money),
     ]),
     SectionSpec('PF', values: [
-      ValueSpec('pf.balance', 'ব্যালেন্স', format: _money),
-      ValueSpec('pf.own_contribution', 'নিজ অংশ', format: _money),
-      ValueSpec('pf.org_contribution', 'প্রতিষ্ঠানের অংশ', format: _money),
+      ValueSpec('pf.balance', 'Balance', format: _money),
+      ValueSpec('pf.own_contribution', 'Own Share', format: _money),
+      ValueSpec('pf.org_contribution', 'Organization Share', format: _money),
     ]),
-    SectionSpec('গ্র্যাচুইটি', values: [
-      ValueSpec('gratuity.amount', 'পরিমাণ', format: _money),
-      ValueSpec('gratuity.eligible', 'পাওয়ার যোগ্য', format: ValueFormat.yesNo),
-      ValueSpec('gratuity.completed_years', 'পূর্ণ বছর'),
-      ValueSpec('gratuity.already_paid', 'আগেই পরিশোধ হয়েছে', format: ValueFormat.yesNo),
+    SectionSpec('Gratuity', values: [
+      ValueSpec('gratuity.amount', 'Quantity', format: _money),
+      ValueSpec('gratuity.eligible', 'Eligible', format: ValueFormat.yesNo),
+      ValueSpec('gratuity.completed_years', 'Completed Years'),
+      ValueSpec('gratuity.already_paid', 'Already Paid', format: ValueFormat.yesNo),
     ]),
-    SectionSpec('সিকিউরিটি ফান্ড', values: [
-      ValueSpec('security_fund.principal', 'আসল জমা', format: _money),
-      ValueSpec('security_fund.interest', 'সুদ', format: _money),
-      ValueSpec('security_fund.total', 'মোট', format: _money),
+    SectionSpec('Security Fund', values: [
+      ValueSpec('security_fund.principal', 'Principal Deposited', format: _money),
+      ValueSpec('security_fund.interest', 'Interest', format: _money),
+      ValueSpec('security_fund.total', 'Total', format: _money),
     ]),
-    SectionSpec('চাকরি', values: [
-      ValueSpec('employee.joining_date', 'যোগদান'),
-      ValueSpec('employee.confirmation_date', 'স্থায়ীকরণ'),
-      ValueSpec('employee.separation_date', 'চাকরি শেষ'),
-      ValueSpec('employee.basic_salary', 'মূল বেতন', format: _money),
-      ValueSpec('employee.gross_salary', 'মোট বেতন', format: _money),
-      ValueSpec('existing_record.status', 'চূড়ান্ত পাওনার অবস্থা', format: ValueFormat.status),
+    SectionSpec('Job', values: [
+      ValueSpec('employee.joining_date', 'Joining'),
+      ValueSpec('employee.confirmation_date', 'Confirmation'),
+      ValueSpec('employee.separation_date', 'Service End'),
+      ValueSpec('employee.basic_salary', 'Basic Salary', format: _money),
+      ValueSpec('employee.gross_salary', 'Total Salary', format: _money),
+      ValueSpec('existing_record.status', 'Final Settlement Status', format: ValueFormat.status),
     ]),
-    SectionSpec('চালু ঋণ', listPath: 'loans.items', itemTitle: 'loan_number', itemValues: [
-      ValueSpec('type_label', 'ধরন'),
-      ValueSpec('principal_amount', 'ঋণের পরিমাণ', format: _money),
-      ValueSpec('paid_amount', 'পরিশোধ', format: _money),
-      ValueSpec('outstanding_balance', 'বাকি', format: _money),
+    SectionSpec('Active Loans', listPath: 'loans.items', itemTitle: 'loan_number', itemValues: [
+      ValueSpec('type_label', 'Type'),
+      ValueSpec('principal_amount', 'Loan Amount', format: _money),
+      ValueSpec('paid_amount', 'Payment', format: _money),
+      ValueSpec('outstanding_balance', 'Pending', format: _money),
     ]),
   ],
   actions: [
     ActionSpec(
       id: 'print',
-      label: 'বিবরণী প্রিন্ট করুন',
+      label: 'Print Statement',
       path: 'employee-financial-statement/print?employee_id={id}',
       method: 'GET',
       icon: Icons.print_outlined,

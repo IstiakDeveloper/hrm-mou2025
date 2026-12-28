@@ -47,9 +47,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   Future<void> _toggleLock(bool value) async {
     try {
-      if (!await LocalAuthentication().authenticate(localizedReason: 'অ্যাপ লক বদলাতে পরিচয় নিশ্চিত করুন')) return;
+      if (!await LocalAuthentication().authenticate(localizedReason: 'Confirm your identity to change the app lock')) return;
     } on Exception {
-      if (mounted) showMessage(context, 'পরিচয় নিশ্চিত করা যায়নি।', error: true);
+      if (mounted) showMessage(context, 'Could not confirm your identity.', error: true);
       return;
     }
     await ServiceLocator.sessionStore.setBiometric(value);
@@ -65,7 +65,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       for (final field in [_current, _next, _again]) {
         field.clear();
       }
-      if (mounted) showMessage(context, 'পাসওয়ার্ড বদলানো হয়েছে।');
+      if (mounted) showMessage(context, 'Password changed successfully.');
     } catch (error) {
       if (mounted) showMessage(context, errorText(error), error: true);
     } finally {
@@ -80,7 +80,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('পাসওয়ার্ড ও নিরাপত্তা')),
+        appBar: AppBar(title: const Text('Password & Security')),
         body: Form(
           key: _form,
           child: ListView(
@@ -89,21 +89,21 @@ class _SecurityScreenState extends State<SecurityScreen> {
               SoftCard(
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('অ্যাপ লক'),
-                  subtitle: Text(_lockAvailable ? 'অ্যাপ খুলতে আঙুলের ছাপ বা ফোনের লক লাগবে' : 'আগে ফোনে স্ক্রিন লক চালু করুন'),
+                  title: const Text('App Lock'),
+                  subtitle: Text(_lockAvailable ? 'Fingerprint or phone lock will be needed to open the app' : 'Set up a screen lock on your phone first'),
                   value: _lock,
                   onChanged: _lockAvailable ? _toggleLock : null,
                 ),
               ),
               const SizedBox(height: 22),
-              Text('পাসওয়ার্ড বদল', style: Theme.of(context).textTheme.titleMedium),
+              Text('Change Password', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              _password(_current, 'বর্তমান পাসওয়ার্ড', (value) => value.isEmpty ? 'বর্তমান পাসওয়ার্ড দিন' : null),
-              _password(_next, 'নতুন পাসওয়ার্ড', (value) => value.length < 4 ? 'কমপক্ষে ৪ অক্ষর দিন' : null),
-              _password(_again, 'নতুন পাসওয়ার্ড আবার', (value) => value != _next.text ? 'দুটি পাসওয়ার্ড মেলেনি' : null),
-              PrimaryButton(label: 'পাসওয়ার্ড বদলান', loading: _saving, onPressed: _save),
+              _password(_current, 'Current Password', (value) => value.isEmpty ? 'Enter current password' : null),
+              _password(_next, 'New Password', (value) => value.length < 4 ? 'Enter at least 4 characters' : null),
+              _password(_again, 'Confirm New Password', (value) => value != _next.text ? 'Passwords do not match' : null),
+              PrimaryButton(label: 'Change Password', loading: _saving, onPressed: _save),
               const SizedBox(height: 22),
-              OutlinedButton(onPressed: () => ServiceLocator.session.logout(everywhere: true), child: const Text('সব ফোন থেকে লগ আউট')),
+              OutlinedButton(onPressed: () => ServiceLocator.session.logout(everywhere: true), child: const Text('Log Out from All Phones')),
             ],
           ),
         ),

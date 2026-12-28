@@ -58,7 +58,7 @@ class MousumiApiClient {
                 type: DioExceptionType.unknown,
                 error: ApiException(
                   code: 'client_error',
-                  message: 'অ্যাপ সেটআপে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+                  message: 'App setup failed. Please try again.',
                   retryable: true,
                 ),
               ),
@@ -86,7 +86,7 @@ class MousumiApiClient {
               type: error.type,
               error: ApiException(
                 code: 'network_error',
-                message: 'নেটওয়ার্কে সমস্যা হয়েছে। পরে আবার চেষ্টা করুন।',
+                message: 'Network problem. Please try again later.',
                 retryable: true,
               ),
             ),
@@ -552,7 +552,7 @@ ApiException mapDioError(Object error) {
           error.type == DioExceptionType.sendTimeout)) {
     return ApiException(
       code: 'timeout',
-      message: 'সার্ভার থেকে উত্তর আসতে দেরি হচ্ছে। আবার চেষ্টা করুন।',
+      message: 'The server is taking too long to respond. Please try again.',
       retryable: true,
     );
   }
@@ -560,13 +560,13 @@ ApiException mapDioError(Object error) {
   if (text.contains('TimeoutException')) {
     return ApiException(
       code: 'timeout',
-      message: 'সার্ভার থেকে উত্তর আসতে দেরি হচ্ছে। আবার চেষ্টা করুন।',
+      message: 'The server is taking too long to respond. Please try again.',
       retryable: true,
     );
   }
   return ApiException(
     code: 'unknown',
-    message: 'অপ্রত্যাশিত সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+    message: 'Something went wrong. Please try again.',
     retryable: true,
   );
 }

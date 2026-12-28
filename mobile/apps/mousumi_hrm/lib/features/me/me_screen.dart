@@ -11,7 +11,7 @@ class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
 
   Future<void> _logout(BuildContext context) async {
-    final agreed = await confirmAction(context, const ActionSpec(id: 'logout', label: 'লগ আউট', path: '', icon: Icons.logout, confirm: 'এই ফোন থেকে বের হয়ে যাবেন?'), const {});
+    final agreed = await confirmAction(context, const ActionSpec(id: 'logout', label: 'Log Out', path: '', icon: Icons.logout, confirm: 'Log out from this phone?'), const {});
     if (agreed) await ServiceLocator.session.logout();
   }
 
@@ -23,7 +23,7 @@ class MeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
       children: [
-        Text('আমি', style: theme.headlineMedium),
+        Text('Me', style: theme.headlineMedium),
         const SizedBox(height: 14),
         SoftCard(
           child: Row(children: [
@@ -34,24 +34,24 @@ class MeScreen extends StatelessWidget {
                 Text(data.user.name, style: theme.titleLarge),
                 if (data.employee?.designation != null) Text(data.employee!.designation!, style: theme.bodyMedium),
                 Text(data.user.roleNames.join(', '), style: theme.bodySmall),
-                if (data.employee?.pin != null) Text('PIN ${bn(data.employee!.pin)}', style: theme.bodySmall),
+                if (data.employee?.pin != null) Text('PIN ${data.employee!.pin}', style: theme.bodySmall),
               ]),
             ),
           ]),
         ),
         const SizedBox(height: 16),
-        if (data.employee != null) _Item(icon: Icons.badge_outlined, title: 'আমার প্রোফাইল ও স্বাক্ষর', onTap: () => open(const ProfileScreen())),
-        _Item(icon: Icons.notifications_outlined, title: 'নোটিশ ও বার্তা', onTap: () => open(const InboxScreen())),
-        if (!data.isBranchAccount) _Item(icon: Icons.shield_outlined, title: 'পাসওয়ার্ড ও নিরাপত্তা', onTap: () => open(const SecurityScreen())),
+        if (data.employee != null) _Item(icon: Icons.badge_outlined, title: 'My Profile & Signature', onTap: () => open(const ProfileScreen())),
+        _Item(icon: Icons.notifications_outlined, title: 'Notices & Notifications', onTap: () => open(const InboxScreen())),
+        if (!data.isBranchAccount) _Item(icon: Icons.shield_outlined, title: 'Password & Security', onTap: () => open(const SecurityScreen())),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: MousumiColors.error, side: const BorderSide(color: MousumiColors.error)),
           onPressed: () => _logout(context),
           icon: const Icon(Icons.logout),
-          label: const Text('লগ আউট'),
+          label: const Text('Log Out'),
         ),
         const SizedBox(height: 18),
-        Text('সংস্করণ ${bn(ServiceLocator.env.appVersion)}', textAlign: TextAlign.center, style: theme.bodySmall),
+        Text('Version ${ServiceLocator.env.appVersion}', textAlign: TextAlign.center, style: theme.bodySmall),
       ],
     );
   }
