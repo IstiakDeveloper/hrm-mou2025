@@ -4,17 +4,17 @@ publish_to: "none"
 version: 0.1.0
 
 environment:
-  sdk: ^3.5.4
+  sdk: ^3.8.0
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_secure_storage: ^9.2.2
-  shared_preferences: ^2.3.2
+  flutter_secure_storage: any
+  shared_preferences: any
   api_client:
     path: ../api_client
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: any

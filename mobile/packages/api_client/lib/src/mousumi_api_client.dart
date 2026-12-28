@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import 'api_config.dart';
 import 'api_exception.dart';
+import 'gateway_client.dart';
 import 'models/attendance_models.dart';
 import 'models/bootstrap_data.dart';
 import 'models/leave_models.dart';
@@ -97,6 +98,15 @@ class MousumiApiClient {
   final TokenReader _tokenReader;
 
   Dio get raw => _dio;
+
+  /// Website actions for every module.
+  late final GatewayClient gateway = GatewayClient(_dio);
+
+  /// Every approval waiting on this user, across all workflows.
+  Future<List<Map<String, dynamic>>> approvals() async {
+    final response = await _dio.get<Map<String, dynamic>>('approvals');
+    return [for (final row in response.data?['data'] as List? ?? const []) Map<String, dynamic>.from(row as Map)];
+  }
 
   Future<LoginResult> loginStaff({
     required String login,
@@ -528,6 +538,9 @@ ApiException mapDioError(Object error) {
   if (error is ApiException) {
     return error;
   }
+  if (error is DioException && error.response != null) {
+    return ApiException.fromBody(error.response!.statusCode, error.response!.data);
+  }
   if (error is DioException &&
       (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
@@ -548,7 +561,7 @@ ApiException mapDioError(Object error) {
   }
   return ApiException(
     code: 'unknown',
-    message: 'Unexpected error.',
+    message: 'অপ্রত্যাশিত সমস্যা হয়েছে। আবার চেষ্টা করুন।',
     retryable: true,
   );
 }

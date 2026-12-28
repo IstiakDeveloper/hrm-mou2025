@@ -23,13 +23,13 @@ class SoftCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? MousumiColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: MousumiColors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0A14261C),
-            blurRadius: 18,
-            offset: Offset(0, 8),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -41,7 +41,7 @@ class SoftCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         child: card,
       ),
     );

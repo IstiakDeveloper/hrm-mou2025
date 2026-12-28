@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class ApiException implements Exception {
   ApiException({
     required this.code,
@@ -14,6 +16,14 @@ class ApiException implements Exception {
   final bool retryable;
 
   factory ApiException.fromBody(int? status, dynamic body) {
+    // File downloads ask for bytes, so their JSON errors arrive undecoded.
+    if (body is List<int>) {
+      try {
+        body = jsonDecode(utf8.decode(body));
+      } on FormatException {
+        body = null;
+      }
+    }
     if (body is Map && body['error'] is Map) {
       final error = Map<String, dynamic>.from(body['error'] as Map);
       final details = error['details'] is Map
@@ -40,7 +50,7 @@ class ApiException implements Exception {
 
     return ApiException(
       code: 'http_error',
-      message: 'Request failed${status != null ? ' ($status)' : ''}.',
+      message: status != null && status >= 500 ? 'সার্ভারে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।' : 'কাজটি সম্পন্ন হয়নি${status != null ? ' ($status)' : ''}।',
       statusCode: status,
     );
   }

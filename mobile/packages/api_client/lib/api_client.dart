@@ -2,6 +2,7 @@ library api_client;
 
 export 'src/api_config.dart';
 export 'src/api_exception.dart';
+export 'src/gateway_client.dart';
 export 'src/mousumi_api_client.dart';
 export 'src/models/attendance_models.dart';
 export 'src/models/bootstrap_data.dart';

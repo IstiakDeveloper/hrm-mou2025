@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'mousumi_colors.dart';
@@ -61,6 +62,16 @@ abstract final class MousumiTheme {
           textStyle: textTheme.labelLarge?.copyWith(color: MousumiColors.onPrimary),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 52), side: const BorderSide(color: MousumiColors.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: MousumiColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
+      dividerTheme: const DividerThemeData(color: MousumiColors.border, space: 1),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: MousumiColors.brandPrimary, foregroundColor: MousumiColors.onPrimary),
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
         backgroundColor: MousumiColors.surface,
@@ -69,7 +80,7 @@ abstract final class MousumiTheme {
           textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: MousumiColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(

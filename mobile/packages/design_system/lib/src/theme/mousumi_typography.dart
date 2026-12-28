@@ -32,6 +32,10 @@ abstract final class MousumiTypography {
         fontWeight: FontWeight.w600,
         color: MousumiColors.textPrimary,
       ),
+      headlineSmall: base.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: MousumiColors.textPrimary),
+      titleSmall: base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: MousumiColors.textPrimary),
+      bodySmall: base.copyWith(fontSize: 13, color: MousumiColors.textSecondary),
+      labelMedium: base.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: MousumiColors.textPrimary),
       bodyLarge: base.copyWith(
         fontSize: 16,
         fontWeight: FontWeight.w400,
