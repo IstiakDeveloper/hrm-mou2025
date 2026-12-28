@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Http\Controllers\Leave\LeaveApplicationController;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
@@ -109,7 +110,8 @@ class MobileLeaveService
         $rows = $query->limit(100)->get();
 
         return [
-            'data' => $rows->map(fn (LeaveApplication $app) => $this->serialize($app, $user))->values()->all(),
+            'data' => $rows->filter(fn (LeaveApplication $app) => $this->canReview($user, $app))
+                ->map(fn (LeaveApplication $app) => $this->serialize($app, $user))->values()->all(),
         ];
     }
 
@@ -388,24 +390,11 @@ class MobileLeaveService
             && $application->status === 'pending';
     }
 
+    /** The web controller owns the approval-tier rule; the app must give the same answer. */
     private function canReview(User $user, LeaveApplication $application): bool
     {
-        if ($user->employee_id && (int) $user->employee_id === (int) $application->employee_id) {
-            return false;
-        }
-
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        if (! $user->hasPermission('leave-applications.approve')) {
-            return false;
-        }
-
-        $query = LeaveApplication::query()->whereKey($application->id)->where('status', 'pending');
-        OrganogramAccessService::constrainLeaveApplications($query, $user);
-
-        return $query->exists();
+        return $application->status === 'pending'
+            && (bool) app(LeaveApplicationController::class)->canApproveApplication($user, $application);
     }
 
     /**

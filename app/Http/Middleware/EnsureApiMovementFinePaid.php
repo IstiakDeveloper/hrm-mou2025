@@ -27,7 +27,7 @@ class EnsureApiMovementFinePaid
     {
         $user = Auth::user();
 
-        if (! $user || $user->isSuperAdmin()) {
+        if (! $user || $user->isSuperAdmin() || $user->isVisitor()) {
             return $next($request);
         }
 

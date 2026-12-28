@@ -6,6 +6,7 @@ use App\Http\Controllers\API\V1\AuthController;
 use App\Http\Controllers\API\V1\BranchDirectoryController;
 use App\Http\Controllers\API\V1\EmployeesController;
 use App\Http\Controllers\API\V1\FinanceController;
+use App\Http\Controllers\API\V1\GatewayController;
 use App\Http\Controllers\API\V1\InboxController;
 use App\Http\Controllers\API\V1\LeaveController;
 use App\Http\Controllers\API\V1\MovementController;
@@ -34,6 +35,12 @@ Route::prefix('v1')
             ->middleware('throttle:60,1')
             ->name('api.v1.office-map');
 
+        // Every web module (except reports) through its own controller. The web stack applies the fine lock itself.
+        Route::match(['get', 'post', 'put', 'patch', 'delete'], '/app/{path}', GatewayController::class)
+            ->where('path', '.*')
+            ->middleware(['auth:sanctum', EnsureUserIsActive::class, IdempotencyKey::class, 'throttle:240,1'])
+            ->name('api.v1.app');
+
         Route::middleware(['auth:sanctum', EnsureUserIsActive::class, IdempotencyKey::class, EnsureApiMovementFinePaid::class])->group(function () {
             Route::get('/bootstrap', [AuthController::class, 'bootstrap'])->name('api.v1.bootstrap');
             Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.v1.auth.logout');
@@ -41,6 +48,7 @@ Route::prefix('v1')
             Route::post('/auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('api.v1.auth.password');
 
             Route::get('/tasks', TasksController::class)->name('api.v1.tasks');
+            Route::get('/approvals', [TasksController::class, 'approvals'])->name('api.v1.approvals');
             Route::get('/log-book/mine', [ApprovalsController::class, 'myLogBook'])->name('api.v1.log-book.mine');
             Route::post('/approvals/appraisal', [ApprovalsController::class, 'appraisal'])->name('api.v1.approvals.appraisal');
             Route::post('/approvals/log-book/{payment}', [ApprovalsController::class, 'logBook'])->name('api.v1.approvals.log-book');

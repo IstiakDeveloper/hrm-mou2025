@@ -56,10 +56,11 @@ class MobileEmployeeService
      */
     public function show(User $user, Employee $employee): array
     {
-        if (! $user->hasPermission('employees.view') && ! $user->isSuperAdmin()) {
-            if (! ($user->employee_id && (int) $user->employee_id === (int) $employee->id)) {
-                throw new HttpException(403, 'You do not have permission to view this employee.');
-            }
+        $own = $user->employee_id && (int) $user->employee_id === (int) $employee->id;
+        $visible = $user->hasPermission('employees.view')
+            && OrganogramAccessService::userCanSeeEmployee($user, (int) $employee->id);
+        if (! $own && ! $visible) {
+            throw new HttpException(403, 'You do not have permission to view this employee.');
         }
 
         $employee->loadMissing([

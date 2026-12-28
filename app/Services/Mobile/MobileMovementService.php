@@ -170,69 +170,6 @@ class MobileMovementService
     }
 
     /**
-     * Simplified complete for mobile: marks returned/completed with work result.
-     * Full log-book meter workflow remains available on web until P08.03 deep parity.
-     *
-     * @return array<string, mixed>
-     */
-    public function complete(User $user, Movement $movement, Request $request): array
-    {
-        $employee = $this->requireEmployee($user);
-        if ((int) $employee->id !== (int) $movement->employee_id) {
-            throw new HttpException(403, 'You can only complete your own movement.');
-        }
-        if ($movement->status !== 'active') {
-            throw new HttpException(409, 'This movement has already been closed.');
-        }
-
-        $validated = $request->validate([
-            'work_result' => 'required|string|min:5|max:2000',
-            'actual_return_datetime' => 'nullable|date',
-        ]);
-
-        $returnAt = isset($validated['actual_return_datetime'])
-            ? Carbon::parse($validated['actual_return_datetime'], config('app.timezone'))
-            : Carbon::now(config('app.timezone'));
-
-        if ($returnAt->lt($movement->from_datetime) || $returnAt->gt(now()->addMinutes(2))) {
-            throw ValidationException::withMessages(['actual_return_datetime' => 'Return time must be between movement start and now.']);
-        }
-
-        $movement->work_result = $validated['work_result'];
-        $movement->actual_return_datetime = $returnAt->format('Y-m-d H:i:s');
-        $movement->is_returned = true;
-        $movement->status = 'completed';
-        DB::transaction(fn () => $movement->save());
-
-        return [
-            'message' => 'Movement completed successfully.',
-            'movement' => $this->serialize($movement->fresh('employee'), $user, true),
-            'note' => 'Log-book voucher details can still be finalized on web if required.',
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function cancel(User $user, Movement $movement): array
-    {
-        $own = $user->employee_id && (int) $user->employee_id === (int) $movement->employee_id;
-        if (! $user->hasPermission('movements.edit') && ! ($own && in_array($movement->status, ['pending', 'active'], true))) {
-            throw new HttpException(403, 'You do not have permission to cancel this movement.');
-        }
-
-        DB::transaction(function () use ($movement) {
-            $movement->status = 'cancelled';
-            $movement->save();
-        });
-
-        return [
-            'message' => 'Movement cancelled successfully.',
-            'movement' => $this->serialize($movement->fresh('employee'), $user, true),
-        ];
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function penaltyStatus(User $user): array
@@ -261,7 +198,7 @@ class MobileMovementService
             'penalty' => [
                 'id' => $penalty->id,
                 'status' => $penalty->status,
-                'amount' => Money::toString($penalty->amount),
+                'amount' => Money::toString($penalty->total_fine),
                 'movement_id' => $penalty->movement_id,
                 'payment_method' => $penalty->payment_method,
                 'sender_number' => $penalty->sender_number,
@@ -343,11 +280,12 @@ class MobileMovementService
 
     private function canView(User $user, Movement $movement): bool
     {
-        if ($user->isSuperAdmin() || $user->hasPermission('movements.view')) {
+        if ($user->employee_id && (int) $user->employee_id === (int) $movement->employee_id) {
             return true;
         }
 
-        return $user->employee_id && (int) $user->employee_id === (int) $movement->employee_id;
+        return $user->hasPermission('movements.view')
+            && \App\Services\OrganogramAccessService::userCanSeeEmployee($user, (int) $movement->employee_id);
     }
 
     /**
@@ -369,8 +307,8 @@ class MobileMovementService
             'status' => $movement->status,
             'is_returned' => (bool) $movement->is_returned,
             'allowed_actions' => array_values(array_filter([
-                $own && $movement->status === 'active' ? 'complete' : null,
-                ($own || $user->hasPermission('movements.edit')) && in_array($movement->status, ['pending', 'active'], true) ? 'cancel' : null,
+                $own && $movement->status === 'active' && $user->hasPermission('movements.complete') ? 'complete' : null,
+                $user->hasPermission('movements.edit') && $movement->status === 'active' ? 'cancel' : null,
             ])),
         ];
 

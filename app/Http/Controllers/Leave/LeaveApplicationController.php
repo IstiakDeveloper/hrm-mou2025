@@ -1036,7 +1036,7 @@ class LeaveApplicationController extends Controller
      * allowed department heads with employee directory access to approve any leave).
      * Legacy role-based rules apply only when no leave approval tiers are configured at all.
      */
-    private function canApproveApplication($user, $application, ?array $resolvedApprovers = null)
+    public function canApproveApplication($user, $application, ?array $resolvedApprovers = null)
     {
         $userEmployeeId = $user->employee_id;
         $employeeId = $application->employee_id;

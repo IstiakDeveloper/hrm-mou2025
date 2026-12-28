@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Support\ApiError;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -44,10 +45,22 @@ class IdempotencyKey
                 ]));
         }
 
-        /** @var Response $response */
-        $response = $next($request);
+        $lock = Cache::lock($cacheKey.':lock', 120);
+        if (! $lock->get()) {
+            return ApiError::make('request_in_progress', 'This request is already being processed.', 409, retryable: true);
+        }
 
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
+        try {
+            return $this->store($cacheKey, $next($request));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function store(string $cacheKey, Response $response): Response
+    {
+
+        if ($response instanceof JsonResponse && $response->isSuccessful()) {
             $content = $response->getContent();
             $decoded = json_decode($content ?: 'null', true);
             Cache::put($cacheKey, [

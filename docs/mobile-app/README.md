@@ -15,6 +15,7 @@
 | [05 — Task checklist](05-TASK-CHECKLIST.md) | **একটি কাজ শেষ হলে `[ ]` → `[x]` করার মূল তালিকা** |
 | [06 — QA ও release](06-QA-RELEASE.md) | test matrix, measurable quality gates, pilot ও rollout |
 | [07 — Delivery ও সিদ্ধান্ত](07-DELIVERY-DECISIONS.md) | কাজের ক্রম, দল, আনুমানিক সময়, ঝুঁকি ও সিদ্ধান্ত |
+| [08 — সম্পূর্ণ Android app প্ল্যান](08-COMPLETE-ANDROID-APP-PLAN.md) | **২৮ ডিসেম্বর ২০২৬-এর হালনাগাদ সারসংক্ষেপ**: বর্তমান gap, role, সব approval, UI/UX, phase |
 | [Evidence summary](evidence/summary.json) | repository scan-এর সংখ্যাগত ফলাফল |
 
 ## কী শেষ হয়েছে, কী এখনো বাকি

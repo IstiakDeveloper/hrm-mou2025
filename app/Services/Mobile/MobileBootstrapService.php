@@ -3,8 +3,10 @@
 namespace App\Services\Mobile;
 
 use App\Models\LeaveApplication;
+use App\Models\MovementPenalty;
 use App\Models\User;
 use App\Services\OrganogramAccessService;
+use App\Support\MovementFineGate;
 use App\Support\PermissionRegistry;
 use App\Support\SectionRegistry;
 use Illuminate\Http\Request;
@@ -34,7 +36,10 @@ class MobileBootstrapService
             ];
         }
 
-        $activePenalty = $user->activeMovementPenalty;
+        $exempt = $user->isSuperAdmin() || $user->isVisitor();
+        $penaltyId = $exempt ? null : MovementFineGate::blockingPenaltyId($user);
+        $activePenalty = $penaltyId ? MovementPenalty::query()->find($penaltyId) : null;
+        $absentPenaltyId = $exempt || $activePenalty ? null : MovementFineGate::pendingResolutionPenaltyId($user);
         $canReviewLeave = $user->isSuperAdmin() || $user->hasPermission('leave-applications.approve');
         $pendingLeaveCount = 0;
         if ($canReviewLeave) {
@@ -117,9 +122,13 @@ class MobileBootstrapService
                     'locked' => true,
                     'penalty_id' => $activePenalty->id,
                     'status' => $activePenalty->status,
-                    'amount' => (string) $activePenalty->amount,
+                    'amount' => (string) $activePenalty->total_fine,
                 ] : [
                     'locked' => false,
+                ],
+                'absent_resolution' => [
+                    'locked' => $absentPenaltyId !== null,
+                    'penalty_id' => $absentPenaltyId,
                 ],
             ],
             'policy' => [

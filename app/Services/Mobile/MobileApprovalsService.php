@@ -262,6 +262,9 @@ class MobileApprovalsService
         if (! $user->hasPermission('employee-loan.edit') && ! $user->isSuperAdmin()) {
             throw ValidationException::withMessages(['loan' => ['Loan approval permission নেই।']]);
         }
+        if ($user->employee_id && (int) $user->employee_id === (int) $application->employee_id) {
+            throw ValidationException::withMessages(['loan' => ['নিজের ঋণের আবেদন নিজে অনুমোদন করা যাবে না।']]);
+        }
 
         if ($action === 'reject') {
             if ($reason === null || trim($reason) === '') {

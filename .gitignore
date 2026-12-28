@@ -24,3 +24,9 @@ yarn-error.log
 /.zed
 .qodo
 hrm-mou.zip
+
+*.apk
+*.aab
+*.jks
+*.keystore
+key.properties

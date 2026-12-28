@@ -1,0 +1,248 @@
+<?php
+
+use App\Models\Department;
+use App\Models\Employee;
+use App\Models\LeaveApplication;
+use App\Models\LeaveType;
+use App\Models\Movement;
+use App\Models\MovementPenalty;
+use App\Models\User;
+use Database\Seeders\MobileDemoSeeder;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+
+beforeEach(function () {
+    Storage::fake('public');
+    $this->seed(MobileDemoSeeder::class);
+});
+
+function demo(string $key): User
+{
+    $user = User::query()->where('username', 'demo_'.$key)->firstOrFail();
+    app('auth')->forgetGuards();
+    Sanctum::actingAs($user, ['mobile']);
+
+    return $user;
+}
+
+function staffLeave(string $employeeKey = 'staff', int $days = 2): LeaveApplication
+{
+    $user = User::query()->where('username', 'demo_'.$employeeKey)->firstOrFail();
+    $start = now()->addDays(10);
+
+    return LeaveApplication::query()->create([
+        'employee_id' => $user->employee_id,
+        'leave_type_id' => LeaveType::query()->where('name', 'Casual Leave')->value('id'),
+        'start_date' => $start->toDateString(),
+        'end_date' => $start->copy()->addDays($days - 1)->toDateString(),
+        'days' => $days,
+        'reason' => 'Family work',
+        'status' => 'pending',
+        'applied_at' => now(),
+    ]);
+}
+
+it('rejects guests', function () {
+    $this->getJson('/api/v1/app/departments')->assertStatus(401)->assertJsonPath('error.code', 'unauthenticated');
+});
+
+it('returns a web page as props without the shared shell', function () {
+    demo('admin');
+
+    $this->getJson('/api/v1/app/departments')
+        ->assertOk()
+        ->assertJsonPath('type', 'page')
+        ->assertJsonPath('component', 'department/index')
+        ->assertJsonMissingPath('props.auth')
+        ->assertJsonMissingPath('props.csrf_token');
+});
+
+it('enforces the web permission', function () {
+    demo('staff');
+
+    $this->getJson('/api/v1/app/departments')
+        ->assertStatus(403)
+        ->assertJsonPath('error.code', 'forbidden')
+        ->assertJsonPath('error.details.permission', 'departments.view');
+});
+
+it('runs a web write and reports the message', function () {
+    demo('admin');
+
+    $this->postJson('/api/v1/app/departments', ['name' => 'Gateway Department'])
+        ->assertOk()
+        ->assertJsonPath('ok', true);
+
+    expect(Department::query()->where('name', 'Gateway Department')->exists())->toBeTrue();
+});
+
+it('returns web validation errors by field', function () {
+    demo('admin');
+
+    $this->postJson('/api/v1/app/departments', [])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'validation_error')
+        ->assertJsonStructure(['error' => ['details' => ['errors' => ['name']]]]);
+});
+
+it('does not leak a flash message into the next request', function () {
+    demo('admin');
+    $this->postJson('/api/v1/app/departments', ['name' => 'Flash Department'])->assertOk();
+
+    $this->getJson('/api/v1/app/departments')->assertOk()->assertJsonMissingPath('props.flash');
+});
+
+it('replays an idempotent write once', function () {
+    demo('admin');
+    $headers = ['Idempotency-Key' => (string) Str::uuid()];
+    $this->postJson('/api/v1/app/departments', ['name' => 'Once Department'], $headers)->assertOk();
+    $this->postJson('/api/v1/app/departments', ['name' => 'Once Department'], $headers)->assertOk()->assertHeader('Idempotent-Replayed', 'true');
+
+    expect(Department::query()->where('name', 'Once Department')->count())->toBe(1);
+});
+
+it('keeps reports, commands and login out of the app', function (string $path) {
+    demo('admin');
+    $this->getJson('/api/v1/app/'.$path)->assertStatus(404);
+})->with(['reports', 'payroll/reports', 'attendance/sheet-report', 'admin/artisan-commands', 'login', 'zkteco', 'api/user', 'admin/roles/fix-permissions', '%61dmin/artisan-commands', './reports', 'x/../reports']);
+
+it('lets only the tier approver decide a leave', function () {
+    $leave = staffLeave(days: 2);
+
+    demo('rm');
+    $this->postJson("/api/v1/app/leave/applications/{$leave->id}/approve")->assertStatus(422);
+    expect($leave->fresh()->status)->toBe('pending');
+
+    demo('bm');
+    $this->postJson("/api/v1/app/leave/applications/{$leave->id}/approve")->assertOk();
+    expect($leave->fresh()->status)->toBe('approved');
+});
+
+it('applies the same leave tier rule on the older endpoint', function () {
+    $leave = staffLeave(days: 2);
+
+    demo('rm');
+    $this->postJson("/api/v1/leave/applications/{$leave->id}/approve")->assertStatus(403);
+    expect($leave->fresh()->status)->toBe('pending');
+
+    demo('bm');
+    $this->postJson("/api/v1/leave/applications/{$leave->id}/approve")->assertOk()->assertJsonPath('application.status', 'approved');
+});
+
+it('cancels an own pending leave', function () {
+    $leave = staffLeave();
+    demo('staff');
+
+    $this->postJson("/api/v1/leave/applications/{$leave->id}/cancel")->assertOk();
+    expect($leave->fresh()->status)->toBe('cancelled');
+});
+
+it('blocks visitors from writing', function () {
+    demo('visitor');
+    $this->postJson('/api/v1/app/departments', ['name' => 'Visitor Department'])->assertStatus(403);
+});
+
+it('hides employees outside the scope', function () {
+    $south = User::query()->where('username', 'demo_south_staff')->value('employee_id');
+    $north = User::query()->where('username', 'demo_staff')->value('employee_id');
+
+    demo('bm');
+    $this->getJson("/api/v1/employees/{$south}")->assertStatus(403);
+    $this->getJson("/api/v1/employees/{$north}")->assertOk();
+});
+
+it('hides movements outside the scope', function () {
+    $south = User::query()->where('username', 'demo_south_staff')->value('employee_id');
+    $movement = Movement::query()->create(['employee_id' => $south, 'movement_type' => 'official', 'from_datetime' => now(), 'to_datetime' => now()->addHour(), 'purpose' => 'Visit', 'destination' => 'Field', 'status' => 'active']);
+
+    demo('bm');
+    $this->getJson("/api/v1/movements/{$movement->id}")->assertStatus(403);
+});
+
+it('writes the log book when a movement is completed with meters', function () {
+    $user = demo('staff');
+    $movement = Movement::query()->create(['employee_id' => $user->employee_id, 'movement_type' => 'official', 'from_datetime' => now()->subHour(), 'to_datetime' => now()->addHour(), 'purpose' => 'Visit', 'destination' => 'Field', 'status' => 'active']);
+
+    $this->postJson("/api/v1/app/movements/{$movement->id}/complete", ['work_result' => 'Visited members', 'start_meter_reading' => 100, 'end_meter_reading' => 112])->assertOk();
+
+    expect($movement->fresh()->status)->toBe('completed');
+    $this->assertDatabaseHas('movement_log_books', ['movement_id' => $movement->id, 'distance_km' => 12]);
+});
+
+it('locks the app for a rejected penalty in bootstrap and in requests', function () {
+    $user = demo('staff');
+    MovementPenalty::query()->create(['employee_id' => $user->employee_id, 'user_id' => $user->id, 'overdue_days' => 1, 'fine_per_day' => 50, 'total_fine' => 50, 'status' => 'rejected']);
+
+    $this->getJson('/api/v1/bootstrap')->assertOk()
+        ->assertJsonPath('bootstrap.locks.movement_fine.locked', true)
+        ->assertJsonPath('bootstrap.locks.movement_fine.amount', '50.00');
+    $this->getJson('/api/v1/app/my-notices')->assertStatus(423)->assertJsonPath('error.code', 'movement_fine_locked');
+});
+
+it('asks for the absent day after an absent fine is approved', function () {
+    $user = demo('staff');
+    MovementPenalty::query()->create(['employee_id' => $user->employee_id, 'user_id' => $user->id, 'penalty_type' => MovementPenalty::TYPE_ATTENDANCE_ABSENT, 'absent_date' => now()->subDay()->toDateString(), 'overdue_days' => 1, 'fine_per_day' => 50, 'total_fine' => 50, 'status' => 'approved', 'resolution_status' => 'pending']);
+
+    $this->getJson('/api/v1/bootstrap')->assertOk()->assertJsonPath('bootstrap.locks.absent_resolution.locked', true);
+    $this->getJson('/api/v1/app/my-notices')->assertStatus(423)->assertJsonPath('error.code', 'absent_resolution_required');
+});
+
+it('streams a file from a web download', function () {
+    demo('staff');
+    $id = \Illuminate\Support\Facades\DB::table('documents')->where('title', 'Demo Leave Policy')->value('id');
+
+    $response = $this->get("/api/v1/app/documents/{$id}/download", ['Accept' => 'application/json']);
+    $response->assertOk();
+    expect($response->streamedContent())->toContain('Demo leave policy');
+});
+
+it('opens every module index for a super admin', function (string $path) {
+    demo('admin');
+    $this->getJson('/api/v1/app/'.$path)->assertOk()->assertJsonPath('type', 'page');
+})->with([
+    'sections', 'employees', 'branches', 'zones', 'regional-offices', 'departments', 'designations', 'employee-types', 'programs', 'projects',
+    'attendance', 'attendance/monthly', 'attendance/daily-branch-summary', 'attendance/devices', 'attendance/settings', 'leave/applications', 'leave/balances', 'leave/types',
+    'leave/settings', 'movements', 'movement-log-books', 'movement-log-book-payments', 'movement-penalties', 'transfers', 'promotions', 'demotions', 'redesignations',
+    'confirmations', 'separations', 'salary-increments', 'promotion-evaluations', 'confirmation-evaluations', 'probation-increment-evaluations', 'trainee-evaluations',
+    'resignation-applications', 'final-clearances', 'holidays', 'disciplinary-actions', 'employee-loans', 'loan-applications', 'loan-approval', 'loan-disburse',
+    'loan-collection', 'loan-policies', 'loan-committees', 'loan-transfer', 'loan-migration', 'loan-rollback', 'payscales', 'salary-grades', 'salary-steps', 'salary-heads',
+    'salary-structures', 'salary-process', 'salary-post', 'salary-rollback', 'salary-withheld', 'salary-arrear', 'salary-head-modifications', 'fixed-salary', 'probation-salary',
+    'bonus-types', 'bonus-configurations', 'bonus-calculation', 'bonus-post', 'branch-payroll-banks', 'provident-fund', 'gratuity', 'security-fund', 'final-payments',
+    'fixed-assets', 'fixed-asset/purchases', 'fixed-asset/stock/category-wise', 'asset-assignments', 'asset-maintenances', 'asset-transfers', 'asset-disposals', 'asset-depreciation',
+    'asset-categories', 'inventory/products', 'inventory/stock-in', 'inventory/disburse', 'inventory/operations', 'sections/documents', 'admin/users', 'admin/roles', 'admin/sessions',
+    'admin/activity-logs', 'admin/notices', 'organization-structure', 'organization-chart', 'office-map',
+]);
+
+it('lists an approval only for the person who may decide it', function () {
+    $leave = staffLeave(days: 2);
+
+    demo('bm');
+    $this->getJson('/api/v1/approvals')->assertOk()->assertJsonPath('data.0.module', 'leave')->assertJsonPath('data.0.path', "leave/applications/{$leave->id}");
+    foreach (['rm', 'south_bm', 'staff'] as $key) {
+        demo($key);
+        $this->getJson('/api/v1/approvals')->assertOk()->assertJsonPath('total', 0);
+    }
+});
+
+it('builds the approval inbox for every role', function (string $key) {
+    demo($key);
+    $this->getJson('/api/v1/approvals')->assertOk()->assertJsonStructure(['data', 'counts', 'total']);
+})->with(['admin', 'ed', 'director', 'ad', 'hr', 'accounts', 'zm', 'rm', 'bm', 'dept_head', 'visitor']);
+
+it('lists pending transfers for approvers', function () {
+    $employee = Employee::query()->where('pin', '9110')->firstOrFail();
+    $transfer = \App\Models\Transfer::query()->create(['employee_id' => $employee->id, 'from_branch_id' => $employee->current_branch_id, 'to_branch_id' => \App\Models\Branch::query()->where('branch_code', '9002')->value('id'), 'effective_date' => now()->addMonth()->toDateString(), 'transfer_order_no' => 'T-1', 'reason' => 'Need', 'status' => 'pending']);
+
+    demo('hr');
+    $this->getJson('/api/v1/approvals')->assertOk()->assertJsonFragment(['path' => "transfers/{$transfer->id}"]);
+    $this->postJson("/api/v1/app/transfers/{$transfer->id}/approve")->assertOk();
+    expect($transfer->fresh()->status)->toBe('approved');
+});
+
+it('keeps web session state between requests of one token', function () {
+    $user = User::query()->where('username', 'demo_admin')->firstOrFail();
+    $token = $user->createToken('phone', ['mobile'])->plainTextToken;
+    $this->withToken($token)->getJson('/api/v1/app/departments?per_page=100')->assertOk();
+    $this->withToken($token)->getJson('/api/v1/app/departments')->assertOk();
+});
