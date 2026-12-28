@@ -22,9 +22,6 @@ class ResignationApplicationController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $roleNames = OrganogramAccessService::mergedRoleNames($user);
-        $branchId = $user->employee?->current_branch_id ?? $user->branch_id;
-
         $query = ResignationApplication::with([
             'employee:id,pin,name_en,name_bn,designation_id,current_branch_id',
             'employee.designation:id,name',
@@ -32,54 +29,7 @@ class ResignationApplicationController extends Controller
             'signatures.user:id,name',
         ]);
 
-        // Scoping based on hierarchy / permissions
-        $isLineManagerOrAdmin = $user->isSuperAdmin()
-            || OrganogramAccessService::isExecutiveDirector($user)
-            || in_array('Executive Director', $roleNames, true)
-            || in_array('HR Manager', $roleNames, true)
-            || in_array('HR Admin', $roleNames, true)
-            || in_array('Assistant Director (HR)', $roleNames, true)
-            || OrganogramAccessService::isMicrofinanceDirector($user)
-            || OrganogramAccessService::isFinanceAndAccountsDepartmentHead($user)
-            || in_array('Director (Microfinance)', $roleNames, true);
-
-        if (! $isLineManagerOrAdmin) {
-            if ($user->hasDirectPermission('branch_manager') || in_array('Branch Manager', $roleNames, true)) {
-                $query->where(function ($q) use ($branchId, $user) {
-                    $q->where('branch_id', $branchId);
-                    if ($user->employee_id) {
-                        $q->orWhere('employee_id', $user->employee_id);
-                    }
-                });
-            } elseif ($user->hasDirectPermission('organogram.regional_manager') || in_array('Regional Manager', $roleNames, true)) {
-                $regOfficeId = $user->employee?->branch?->regional_office_id;
-                $query->where(function ($q) use ($regOfficeId, $user) {
-                    if ($regOfficeId) {
-                        $q->where('regional_office_id', $regOfficeId);
-                    }
-                    if ($user->employee_id) {
-                        $q->orWhere('employee_id', $user->employee_id);
-                    }
-                });
-            } elseif ($user->hasDirectPermission('organogram.zonal_manager') || in_array('Zonal Manager', $roleNames, true)) {
-                $zoneId = $user->employee?->branch?->regionalOffice?->zone_id;
-                $query->where(function ($q) use ($zoneId, $user) {
-                    if ($zoneId) {
-                        $q->where('zone_id', $zoneId);
-                    }
-                    if ($user->employee_id) {
-                        $q->orWhere('employee_id', $user->employee_id);
-                    }
-                });
-            } else {
-                // Regular employee can only see their own application
-                if ($user->employee_id) {
-                    $query->where('employee_id', $user->employee_id);
-                } else {
-                    $query->where('initiator_id', $user->id);
-                }
-            }
-        }
+        $this->constrainVisible($query, $user);
 
         // Metrics
         $totalCount = (clone $query)->count();
@@ -186,7 +136,7 @@ class ResignationApplicationController extends Controller
             $selectableEmployees = Employee::query()
                 ->where('status', 'active')
                 ->with(['designation:id,name', 'branch:id,name', 'department:id,name'])
-                ->select(['id', 'pin', 'name_en', 'name_bn', 'designation_id', 'current_branch_id', 'department_id', 'joining_date', 'mobile_phone'])
+                ->select(['id', 'pin', 'name_en', 'name_bn', 'designation_id', 'current_branch_id', 'department_id', 'joining_date', 'mobile_personal as mobile_phone'])
                 ->orderBy('pin')
                 ->limit(500)
                 ->get();
@@ -236,6 +186,10 @@ class ResignationApplicationController extends Controller
         ];
 
         $validated = $request->validate($rules, $messages);
+
+        if ((int) $validated['employee_id'] !== (int) $user->employee_id && ! $this->mayFileForOthers($user)) {
+            return back()->with('error', 'আপনি শুধু নিজের অব্যাহতির আবেদন করতে পারবেন।');
+        }
 
         $employee = Employee::with(['branch.regionalOffice.zone', 'department', 'designation'])->findOrFail($validated['employee_id']);
 
@@ -299,7 +253,7 @@ class ResignationApplicationController extends Controller
                 'notice_date' => $validated['notice_date'] ?? $validated['application_date'],
                 'last_working_date' => $validated['last_working_date'] ?? null,
                 'effective_date' => $validated['effective_date'] ?? null,
-                'applicant_mobile' => $validated['applicant_mobile'] ?? $employee->mobile_phone ?? '',
+                'applicant_mobile' => $validated['applicant_mobile'] ?? $employee->mobile_personal ?? '',
                 'status' => 'draft',
             ]);
 
@@ -320,6 +274,10 @@ class ResignationApplicationController extends Controller
 
     public function show(Request $request, ResignationApplication $resignationApplication)
     {
+        if (! $this->canSee($request->user(), $resignationApplication)) {
+            return redirect()->route('error.403', ['reason' => 'out_of_scope']);
+        }
+
         $user = $request->user();
 
         $resignationApplication->loadMissing([
@@ -579,6 +537,10 @@ class ResignationApplicationController extends Controller
 
     public function print(Request $request, ResignationApplication $resignationApplication)
     {
+        if (! $this->canSee($request->user(), $resignationApplication)) {
+            return redirect()->route('error.403', ['reason' => 'out_of_scope']);
+        }
+
         $resignationApplication->loadMissing([
             'employee.designation',
             'employee.branch.regionalOffice.zone',
@@ -602,5 +564,77 @@ class ResignationApplicationController extends Controller
             'resignation_application_id'
         );
     }
-}
 
+    /** Limits a query to the applications this user may read. */
+    private function constrainVisible(\Illuminate\Database\Eloquent\Builder $query, \App\Models\User $user): void
+    {
+        $roleNames = OrganogramAccessService::mergedRoleNames($user);
+        $branchId = $user->employee?->current_branch_id ?? $user->branch_id;
+
+        // Scoping based on hierarchy / permissions
+        $isLineManagerOrAdmin = $user->isSuperAdmin()
+            || OrganogramAccessService::isExecutiveDirector($user)
+            || in_array('Executive Director', $roleNames, true)
+            || in_array('HR Manager', $roleNames, true)
+            || in_array('HR Admin', $roleNames, true)
+            || in_array('Assistant Director (HR)', $roleNames, true)
+            || OrganogramAccessService::isMicrofinanceDirector($user)
+            || OrganogramAccessService::isFinanceAndAccountsDepartmentHead($user)
+            || in_array('Director (Microfinance)', $roleNames, true);
+
+        if (! $isLineManagerOrAdmin) {
+            if ($user->hasDirectPermission('branch_manager') || in_array('Branch Manager', $roleNames, true)) {
+                $query->where(function ($q) use ($branchId, $user) {
+                    $q->where('branch_id', $branchId);
+                    if ($user->employee_id) {
+                        $q->orWhere('employee_id', $user->employee_id);
+                    }
+                });
+            } elseif ($user->hasDirectPermission('organogram.regional_manager') || in_array('Regional Manager', $roleNames, true)) {
+                $regOfficeId = $user->employee?->branch?->regional_office_id;
+                $query->where(function ($q) use ($regOfficeId, $user) {
+                    if ($regOfficeId) {
+                        $q->where('regional_office_id', $regOfficeId);
+                    }
+                    if ($user->employee_id) {
+                        $q->orWhere('employee_id', $user->employee_id);
+                    }
+                });
+            } elseif ($user->hasDirectPermission('organogram.zonal_manager') || in_array('Zonal Manager', $roleNames, true)) {
+                $zoneId = $user->employee?->branch?->regionalOffice?->zone_id;
+                $query->where(function ($q) use ($zoneId, $user) {
+                    if ($zoneId) {
+                        $q->where('zone_id', $zoneId);
+                    }
+                    if ($user->employee_id) {
+                        $q->orWhere('employee_id', $user->employee_id);
+                    }
+                });
+            } else {
+                // Regular employee can only see their own application
+                if ($user->employee_id) {
+                    $query->where('employee_id', $user->employee_id);
+                } else {
+                    $query->where('initiator_id', $user->id);
+                }
+            }
+        }
+    }
+
+    private function canSee(\App\Models\User $user, ResignationApplication $application): bool
+    {
+        $query = ResignationApplication::query()->whereKey($application->id);
+        $this->constrainVisible($query, $user);
+
+        return $query->exists()
+            || (int) $application->initiator_id === (int) $user->id
+            || $application->signatures()->where('user_id', $user->id)->exists()
+            || $this->workflowService->canUserReview($user, $application);
+    }
+
+    private function mayFileForOthers(\App\Models\User $user): bool
+    {
+        return $user->isSuperAdmin()
+            || array_intersect(['HR Manager', 'HR Admin', 'Assistant Director (HR)'], OrganogramAccessService::mergedRoleNames($user)) !== [];
+    }
+}

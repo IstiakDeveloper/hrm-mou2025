@@ -126,7 +126,7 @@ class EmployeeLeaveController extends Controller
         $filename = "leave_report_{$employee->employee_id}_{$fileStartDate}_to_{$fileEndDate}.pdf";
 
         // Generate PDF
-        $pdf = PDF::loadView('pdf.employee-leaves', [
+        $pdf = ProjectPdf::loadView('pdf.employee-leaves', [
             'employee' => $employee,
             'leaveApplications' => $leaveApplications,
             'startDate' => $startDate ? Carbon::parse($startDate)->format('d M, Y') : 'All Time',

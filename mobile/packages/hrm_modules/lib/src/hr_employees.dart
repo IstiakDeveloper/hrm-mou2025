@@ -290,7 +290,6 @@ const _editLists = [
   FieldSpec('collateral', 'জামানত', kind: FieldKind.hidden, initialFrom: 'employee.collateral'),
 ];
 
-/// Create, edit and delete carry employees.view because that is all the route checks today.
 const _employees = ResourceSpec(
   id: 'employees',
   title: 'কর্মী',
@@ -374,7 +373,7 @@ const _employees = ResourceSpec(
     SectionSpec('শৃঙ্খলামূলক ব্যবস্থা', listPath: 'disciplinaryActions', itemTitle: 'action_type', itemValues: [ValueSpec('action_date', 'তারিখ', format: ValueFormat.date), ValueSpec('details', 'বিবরণ')]),
     SectionSpec('এ বছরের ছুটি', listPath: 'currentYearLeaveBalances', itemTitle: 'leave_type.name', itemValues: [ValueSpec('allocated_days', 'বরাদ্দ'), ValueSpec('used_days', 'নেওয়া হয়েছে'), ValueSpec('remaining_days', 'বাকি')]),
   ],
-  create: ActionSpec(id: 'create', label: 'নতুন কর্মী', path: 'employees', permission: 'employees.view', formPath: 'employees/create', fields: [
+  create: ActionSpec(id: 'create', label: 'নতুন কর্মী', path: 'employees', permission: 'employees.create', formPath: 'employees/create', fields: [
     FieldSpec('pin', 'PIN', required: true),
     FieldSpec('name_en', 'নাম (ইংরেজি)', required: true),
     FieldSpec('current_branch_id', 'শাখা', kind: FieldKind.select, required: true, optionsFrom: 'branches'),
@@ -394,7 +393,7 @@ const _employees = ResourceSpec(
     ActionSpec(id: 'blank-form', label: 'খালি তথ্য ফরম', path: 'employees-blank-form', method: 'GET', icon: printIcon, permission: 'employees.view', download: true),
   ],
   actions: [
-    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'employees/{id}', method: 'PUT', icon: editIcon, permission: 'employees.view', formPath: 'employees/{id}/edit', confirm: 'শাখা, পদবি, যোগদান ও স্থায়ীকরণ বদলাতে নিচের চাকরির ইতিহাস ঠিক করুন।', fields: [
+    ActionSpec(id: 'edit', label: 'সম্পাদনা', path: 'employees/{id}', method: 'PUT', icon: editIcon, permission: 'employees.edit', formPath: 'employees/{id}/edit', confirm: 'শাখা, পদবি, যোগদান ও স্থায়ীকরণ বদলাতে নিচের চাকরির ইতিহাস ঠিক করুন।', fields: [
       FieldSpec('pin', 'PIN', required: true, initialFrom: 'employee.pin'),
       FieldSpec('name_en', 'নাম (ইংরেজি)', required: true, initialFrom: 'employee.name_en'),
       FieldSpec('employee_type_id', 'কর্মীর ধরন', kind: FieldKind.select, optionsFrom: 'employeeTypes', initialFrom: 'employee.employee_type_id'),
@@ -426,7 +425,7 @@ const _employees = ResourceSpec(
     ActionSpec(id: 'movement-pdf', label: 'মুভমেন্টের বিবরণী (PDF)', path: 'employees/{id}/movements/download', method: 'GET', icon: Icons.picture_as_pdf_outlined, permission: 'employees.view', download: true),
     ActionSpec(id: 'deactivate', label: 'নিষ্ক্রিয় করুন', path: 'employees/{id}/status', method: 'PATCH', icon: Icons.person_off_outlined, permission: 'employees.edit', when: _isActive, destructive: true, fixed: {'active': false}, confirm: 'কর্মী আর অ্যাপ বা ওয়েবসাইটে ঢুকতে পারবেন না।'),
     ActionSpec(id: 'activate', label: 'সক্রিয় করুন', path: 'employees/{id}/status', method: 'PATCH', icon: Icons.person_outline, permission: 'employees.edit', when: _isInactive, fixed: {'active': true}, confirm: 'কর্মী আবার সক্রিয় হবেন।'),
-    ActionSpec(id: 'delete', label: 'মুছুন', path: 'employees/{id}', method: 'DELETE', icon: deleteIcon, permission: 'employees.view', destructive: true, closes: true, confirm: 'কর্মীর সব তথ্য মুছে যাবে। লগইন অ্যাকাউন্ট থাকলে মোছা যাবে না।'),
+    ActionSpec(id: 'delete', label: 'মুছুন', path: 'employees/{id}', method: 'DELETE', icon: deleteIcon, permission: 'employees.delete', destructive: true, closes: true, confirm: 'কর্মীর সব তথ্য মুছে যাবে। লগইন অ্যাকাউন্ট থাকলে মোছা যাবে না।'),
   ],
   keywords: 'employee staff profile pin nominee guarantor document কর্মী কর্মচারী প্রোফাইল নমিনি জামিনদার নথি',
 );

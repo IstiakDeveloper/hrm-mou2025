@@ -8,7 +8,12 @@ enum SessionStatus { unknown, offline, guest, authenticating, authenticated, loc
 /// Owns the signed-in state. The token is dropped only when the server rejects it,
 /// so losing the network never logs anyone out.
 class SessionController extends ChangeNotifier {
-  SessionController({required MousumiApiClient api, required SessionStore store, this.onSignedOut}) : _api = api, _store = store;
+  SessionController({required MousumiApiClient api, required SessionStore store, this.onSignedOut}) : _api = api, _store = store {
+    _api.onSessionChanged = () {
+      // A fine can be created while the app is open; show its screen instead of failing every action.
+      if (status == SessionStatus.authenticated && !_refreshing) refresh();
+    };
+  }
 
   final MousumiApiClient _api;
   final SessionStore _store;
@@ -19,6 +24,7 @@ class SessionController extends ChangeNotifier {
   SessionStatus status = SessionStatus.unknown;
   BootstrapData? bootstrap;
   String? lastError;
+  bool _refreshing = false;
 
   Future<void> restore() async {
     final token = await _store.readToken();
@@ -28,6 +34,7 @@ class SessionController extends ChangeNotifier {
 
   /// Reloads permissions and locks.
   Future<void> refresh() async {
+    _refreshing = true;
     try {
       _accept(await _api.bootstrap());
     } catch (error) {
@@ -37,6 +44,8 @@ class SessionController extends ChangeNotifier {
         return _set(SessionStatus.guest, error: 'আপনার সেশন শেষ হয়েছে। আবার লগইন করুন।');
       }
       if (bootstrap == null) _set(SessionStatus.offline, error: failure.message);
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -52,7 +61,7 @@ class SessionController extends ChangeNotifier {
       _accept(result.bootstrap);
       return true;
     } catch (error) {
-      _set(SessionStatus.guest, error: mapDioError(error).message);
+      _set(SessionStatus.guest, error: banglaMessage(mapDioError(error).message));
       return false;
     }
   }

@@ -23,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _refresh = 0;
 
   String get _greeting {
-    final hour = DateTime.now().hour;
+    final hour = dhakaNow().hour;
     return hour < 12 ? 'শুভ সকাল' : (hour < 17 ? 'শুভ দুপুর' : 'শুভ সন্ধ্যা');
   }
 

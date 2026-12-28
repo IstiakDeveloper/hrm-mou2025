@@ -74,7 +74,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       SessionStatus.offline => Scaffold(body: SafeArea(child: AppErrorPanel(message: session.lastError ?? 'সংযোগ নেই।', onRetry: session.refresh))),
       SessionStatus.guest || SessionStatus.authenticating => const LoginScreen(),
       SessionStatus.lockedFine => const PenaltyLockScreen(),
-      SessionStatus.lockedAbsent => const AbsentResolutionScreen(),
+      SessionStatus.lockedAbsent => ResourceScope(gateway: ServiceLocator.api.gateway, access: currentAccess(), child: const AbsentResolutionScreen()),
       SessionStatus.authenticated => DeviceUnlockGate(
           key: ValueKey(session.bootstrap!.user.id),
           child: ResourceScope(

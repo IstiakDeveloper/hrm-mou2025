@@ -37,7 +37,7 @@ class WebActionGateway
     private const SHELL_PROPS = [
         'auth', 'csrf_token', 'name', 'quote', 'flash', 'errors', 'activeMovement', 'push', 'assetFinancialYear',
         'pendingLeaveCount', 'pendingAppraisalCounts', 'pendingFinalClearanceCount', 'pendingMotorcycleLoanCount',
-        'canIssueSecondMotorcycleLoan', 'pendingLogBookPaymentCount', 'officeOpenDates', 'ziggy',
+        'canIssueSecondMotorcycleLoan', 'pendingLogBookPaymentCount', 'ziggy',
     ];
 
     /** Not part of the mobile app: reports, server commands, session login and device integrations. */

@@ -101,7 +101,7 @@ class _FormScreenState extends State<FormScreen> {
             if (fields is Map)
               for (final entry in fields.entries) '${entry.key}': entry.value is List ? '${(entry.value as List).first}' : '${entry.value}',
           });
-      showMessage(context, failure.message, error: true);
+      showMessage(context, banglaMessage(failure.message), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -189,7 +189,7 @@ Object? initialValue(FieldSpec field, Record base) {
           for (final item in chosen)
             if (item is Map) {for (final column in field.columns) column.name: initialValue(column, Record.from(item))},
       ],
-    FieldKind.date => chosen == null ? null : (chosen == 'today' ? isoDate(DateTime.now()) : (parseDate(chosen) == null ? null : isoDate(parseDate(chosen)!))),
+    FieldKind.date => chosen == null ? null : (chosen == 'today' ? isoDate(dhakaNow()) : (parseDate(chosen) == null ? null : isoDate(parseDate(chosen)!))),
     FieldKind.time => chosen == null || '$chosen'.length < 5 ? chosen : '$chosen'.substring(0, 5),
     FieldKind.file || FieldKind.files => null,
     _ => chosen,
@@ -333,7 +333,7 @@ class FieldInput extends StatelessWidget {
   }
 
   Future<void> _pickMoment(BuildContext context) async {
-    final current = parseDate(_value) ?? DateTime.now();
+    final current = parseDate(_value) ?? dhakaNow();
     if (field.kind == FieldKind.time) {
       final parts = '${_value ?? ''}'.split(':');
       final picked = await showTimePicker(context: context, initialTime: parts.length > 1 ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])) : TimeOfDay.now());

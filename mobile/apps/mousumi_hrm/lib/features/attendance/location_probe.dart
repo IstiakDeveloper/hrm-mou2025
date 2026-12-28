@@ -18,12 +18,29 @@ Future<LocationReading> readLocation() async {
   if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
   if (permission == LocationPermission.deniedForever) return const LocationReading(problem: LocationProblem.blocked);
   if (permission == LocationPermission.denied) return const LocationReading(problem: LocationProblem.denied);
+  final position = await _currentPosition();
+  if (position == null) return const LocationReading(problem: LocationProblem.unavailable);
+  if (position.isMocked) return LocationReading(position: position, problem: LocationProblem.mocked);
+  return LocationReading(position: position, problem: position.accuracy > maxAccuracyMeters ? LocationProblem.weak : null);
+}
+
+/// The server accepts readings up to this accuracy. Being stricter here blocked people indoors.
+const maxAccuracyMeters = 500;
+
+/// GPS often finds nothing inside a building, so fall back to Wi-Fi and network, then to a very recent fix.
+Future<Position?> _currentPosition() async {
+  for (final (accuracy, seconds) in const [(LocationAccuracy.high, 12), (LocationAccuracy.medium, 10)]) {
+    try {
+      return await Geolocator.getCurrentPosition(locationSettings: LocationSettings(accuracy: accuracy, timeLimit: Duration(seconds: seconds)));
+    } on Exception {
+      continue;
+    }
+  }
   try {
-    final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
-    if (position.isMocked) return LocationReading(position: position, problem: LocationProblem.mocked);
-    return LocationReading(position: position, problem: position.accuracy > 100 ? LocationProblem.weak : null);
+    final last = await Geolocator.getLastKnownPosition();
+    return last != null && DateTime.now().difference(last.timestamp).inMinutes < 3 ? last : null;
   } on Exception {
-    return const LocationReading(problem: LocationProblem.unavailable);
+    return null;
   }
 }
 

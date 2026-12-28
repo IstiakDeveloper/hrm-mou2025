@@ -1,7 +1,7 @@
 name: mousumi_hrm
 description: Mousumi HRM for Android.
 publish_to: "none"
-version: 2.0.0+8
+version: 2.0.1+9
 
 environment:
   sdk: ^3.8.0
@@ -28,6 +28,7 @@ dependencies:
   url_launcher: any
 
 dev_dependencies:
+  dio: any
   flutter_test:
     sdk: flutter
   integration_test:

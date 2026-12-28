@@ -88,6 +88,12 @@ void main() {
     expect(find.text('Done'), findsNothing);
   });
 
+  test('times read correctly around noon and midnight', () {
+    expect(time('00:05:00'), '১২:০৫ এএম');
+    expect(time('12:30'), '১২:৩০ পিএম');
+    expect(time('2026-12-29T03:02:00.000000Z'), '৯:০২ এএম');
+  });
+
   test('path placeholders are encoded', () => expect(fillPath('a/{employee.id}/b', {'employee': {'id': '1/2'}}), 'a/1%2F2/b'));
 
   test('rows are found in every pagination style', () {

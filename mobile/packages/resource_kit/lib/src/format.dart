@@ -1,5 +1,4 @@
 import 'package:design_system/design_system.dart';
-import 'package:intl/intl.dart';
 
 enum ValueFormat { auto, text, money, number, date, dateTime, time, yesNo, status, percent }
 
@@ -61,13 +60,21 @@ String date(Object? value) {
   return d == null ? '${value ?? '—'}' : '${bn(d.day)} ${_months[d.month - 1]} ${bn(d.year)}';
 }
 
+/// Current Bangladesh time, whatever time zone the phone is set to.
+DateTime dhakaNow() {
+  final now = DateTime.now().toUtc().add(const Duration(hours: 6));
+  return DateTime(now.year, now.month, now.day, now.hour, now.minute, now.second);
+}
+
 String monthName(int month) => _months[(month - 1) % 12];
 
 String time(Object? value) {
   final raw = '${value ?? ''}';
   final short = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(raw);
   final d = short != null ? DateTime(2000, 1, 1, int.parse(short.group(1)!), int.parse(short.group(2)!)) : parseDate(value);
-  return d == null ? (raw.isEmpty ? '—' : raw) : bn(DateFormat('h:mm a', 'en').format(d).replaceAll('AM', 'এএম').replaceAll('PM', 'পিএম'));
+  if (d == null) return raw.isEmpty ? '—' : raw;
+  final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return bn('$hour:${'${d.minute}'.padLeft(2, '0')} ${d.hour < 12 ? 'এএম' : 'পিএম'}');
 }
 
 String isoDate(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
@@ -111,6 +118,8 @@ const _statuses = {
   'donate': 'দান', 'write_off': 'হিসাব থেকে বাদ', 'other': 'অন্যান্য', 'straight_line': 'সরলরৈখিক', 'declining_balance': 'ক্রমহ্রাসমান', 'none': 'নেই',
   'auto': 'স্বয়ংক্রিয়', 'manual': 'হাতে লেখা', 'new': 'নতুন', 'old': 'পুরোনো', 'branch': 'শাখা', 'project': 'প্রকল্প', 'custodian': 'জিম্মাদার',
   'created': 'তৈরি', 'updated': 'হালনাগাদ', 'deleted': 'মোছা', 'earning': 'আয়', 'deduction': 'কর্তন', 'fixed': 'নির্দিষ্ট', 'percentage': 'শতকরা',
+  'recommended': 'সুপারিশ হয়েছে', 'maintenance': 'মেরামতে', 'head_office': 'প্রধান কার্যালয়', 'designation': 'পদবি', 'branch_head': 'শাখা প্রধান',
+  'executive_director': 'নির্বাহী পরিচালক', 'movement_overdue': 'মুভমেন্ট সময়মতো শেষ হয়নি', 'attendance_absent': 'অনুপস্থিতি',
   'payroll': 'বেতন থেকে', 'opening_balance': 'প্রারম্ভিক জমা', 'adjustment': 'সমন্বয়', 'withdrawal': 'উত্তোলন', 'interest': 'সুদ', 'deposit': 'জমা', 'refund': 'ফেরত প্রদান',
 };
 

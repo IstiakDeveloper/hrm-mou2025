@@ -246,7 +246,7 @@ class AttendanceDeviceController extends Controller
      */
     public function biometricIds()
     {
-        $employeesQuery = Employee::select('id', 'employee_id', 'name_en', 'biometric_id', 'department_id', 'current_branch_id', 'designation_id')
+        $employeesQuery = Employee::select('employees.id', 'employees.employee_id', 'employees.name_en', 'employees.biometric_id', 'employees.department_id', 'employees.current_branch_id', 'employees.designation_id')
             ->with(['department:id,name', 'branch:id,name', 'designation:id,name']);
 
         HeadOfficeOrganogram::applyToEmployeeQuery($employeesQuery, 'organogram', 'asc');

@@ -67,6 +67,8 @@ class MousumiApiClient {
         },
         onError: (error, handler) {
           final response = error.response;
+          final code = response?.data is Map && response!.data['error'] is Map ? response.data['error']['code'] : null;
+          if (const {'movement_fine_locked', 'absent_resolution_required', 'unauthenticated'}.contains(code)) onSessionChanged?.call();
           if (response != null) {
             handler.reject(
               DioException(
@@ -98,6 +100,9 @@ class MousumiApiClient {
   final TokenReader _tokenReader;
 
   Dio get raw => _dio;
+
+  /// Called when the server says this session is locked or no longer valid.
+  void Function()? onSessionChanged;
 
   /// Website actions for every module.
   late final GatewayClient gateway = GatewayClient(_dio);

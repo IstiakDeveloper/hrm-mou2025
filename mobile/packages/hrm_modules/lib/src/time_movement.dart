@@ -383,6 +383,9 @@ const logBookPaymentResource = ResourceSpec(
 );
 
 const _penaltyTypes = [Option('movement_overdue', 'মুভমেন্ট বন্ধ হয়নি'), Option('attendance_absent', 'অনুপস্থিতি')];
+/// The day the fine is for: the absent day, or the day the movement began.
+const _penaltyDate = 'absent_date|movement.from_datetime|created_at';
+
 const _payMethods = [
   Option('cash', 'নগদ'),
   Option('bkash', 'bKash'),
@@ -393,7 +396,8 @@ const _payMethods = [
 ];
 const _penaltySections = [
   SectionSpec('জরিমানা', values: [
-    ValueSpec('absent_date', 'অনুপস্থিতির তারিখ', format: ValueFormat.date),
+    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
+    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
     ValueSpec('movement.purpose', 'মুভমেন্ট'),
     ValueSpec('movement.from_datetime', 'মুভমেন্ট শুরু', format: ValueFormat.dateTime),
     ValueSpec('overdue_days', 'কত দিন'),
@@ -405,8 +409,16 @@ const _penaltySections = [
     ValueSpec('sender_number', 'প্রেরকের নম্বর', format: ValueFormat.text),
     ValueSpec('transaction_id', 'TrxID', format: ValueFormat.text),
     ValueSpec('payment_submitted_at', 'জমার সময়', format: ValueFormat.dateTime),
-    ValueSpec('approver.name', 'যাচাই করেছেন'),
     ValueSpec('admin_remarks', 'অফিসের মন্তব্য'),
+  ]),
+];
+
+/// Only the office page sends who verified a payment.
+const _penaltyAdminSections = [
+  ..._penaltySections,
+  SectionSpec('যাচাই', values: [
+    ValueSpec('approver.name', 'যাচাই করেছেন'),
+    ValueSpec('approved_at', 'যাচাইয়ের সময়', format: ValueFormat.dateTime),
   ]),
 ];
 
@@ -416,7 +428,7 @@ bool _hasUnpaid(Record props) => (readPath(props, 'stats.unpaid_count') ?? 0) !=
 bool _hasSubmitted(Record props) => (readPath(props, 'stats.pending_count') ?? 0) != 0;
 bool _seesPenalties(Access access) => access.can(_approve) || access.can('movements.edit');
 
-String _penaltyOption(Record row) => '${readFirst(row, employeeTitle) ?? row['id']} · ${money(row['total_fine'])} · ${date(row['absent_date'] ?? row['created_at'])}';
+String _penaltyOption(Record row) => '${readFirst(row, employeeTitle) ?? row['id']} · ${money(row['total_fine'])} · ${date(readFirst(row, _penaltyDate))}';
 
 const _adminNote = FieldSpec('admin_remarks', 'মন্তব্য');
 const _unpaidIds = FieldSpec('ids', 'জরিমানা', kind: FieldKind.multiSelect, required: true, optionsFrom: 'unpaidPenalties', optionLabel: _penaltyOption);
@@ -437,7 +449,8 @@ const penaltyAdminResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_fine',
   facts: [
-    ValueSpec('absent_date', 'অনুপস্থিত', format: ValueFormat.date),
+    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
+    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
     ValueSpec('overdue_days', 'দিন'),
     ValueSpec('sender_number', 'প্রেরক', format: ValueFormat.text),
   ],
@@ -459,7 +472,7 @@ const penaltyAdminResource = ResourceSpec(
     ValueSpec('stats.pending_count', 'যাচাই বাকি'),
     ValueSpec('stats.total_fine_amount', 'মোট জরিমানা', format: ValueFormat.money),
   ],
-  sections: _penaltySections,
+  sections: _penaltyAdminSections,
   actions: [
     ActionSpec(
       id: 'approve',
@@ -550,7 +563,8 @@ const myPenaltyResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_fine',
   facts: [
-    ValueSpec('absent_date', 'অনুপস্থিত', format: ValueFormat.date),
+    ValueSpec(_penaltyDate, 'তারিখ', format: ValueFormat.date),
+    ValueSpec('penalty_type', 'কারণ', format: ValueFormat.status),
     ValueSpec('overdue_days', 'দিন'),
     ValueSpec('admin_remarks', 'অফিসের মন্তব্য'),
   ],

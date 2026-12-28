@@ -14,7 +14,6 @@ dependencies:
   design_system:
     path: ../design_system
   file_picker: any
-  intl: any
   open_filex: any
   path_provider: any
   uuid: any

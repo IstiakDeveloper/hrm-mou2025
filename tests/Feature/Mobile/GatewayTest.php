@@ -201,7 +201,7 @@ it('opens every module index for a super admin', function (string $path) {
     demo('admin');
     $this->getJson('/api/v1/app/'.$path)->assertOk()->assertJsonPath('type', 'page');
 })->with([
-    'sections', 'employees', 'branches', 'zones', 'regional-offices', 'departments', 'designations', 'employee-types', 'programs', 'projects',
+    'sections', 'employees', 'attendance/devices/biometric-ids', 'branches', 'zones', 'regional-offices', 'departments', 'designations', 'employee-types', 'programs', 'projects',
     'attendance', 'attendance/monthly', 'attendance/daily-branch-summary', 'attendance/devices', 'attendance/settings', 'leave/applications', 'leave/balances', 'leave/types',
     'leave/settings', 'movements', 'movement-log-books', 'movement-log-book-payments', 'movement-penalties', 'transfers', 'promotions', 'demotions', 'redesignations',
     'confirmations', 'separations', 'salary-increments', 'promotion-evaluations', 'confirmation-evaluations', 'probation-increment-evaluations', 'trainee-evaluations',
@@ -290,4 +290,74 @@ it('lists employees for the asset custodian picker', function () {
 
     expect($method)->not->toBeNull()
         ->and($method->invoke($controller, $request)->getData(true)['employees'])->not->toBeEmpty();
+});
+
+it('opens an employee only when the list also shows them', function (string $key) {
+    $user = demo($key);
+    $visible = Employee::query();
+    \App\Services\OrganogramAccessService::constrainVisibleEmployees($visible, $user);
+    $ids = $visible->pluck('id')->push($user->employee_id);
+
+    foreach (Employee::query()->pluck('id') as $id) {
+        $status = $this->getJson("/api/v1/app/employees/{$id}")->status();
+        expect($status)->toBe($ids->contains($id) ? 200 : 403, "{$key} employee {$id}");
+    }
+})->with(['bm', 'south_bm', 'rm', 'zm', 'hr', 'ed', 'visitor']);
+
+it('keeps the records of another branch closed', function () {
+    $south = User::query()->where('username', 'demo_south_staff')->value('employee_id');
+    $movement = Movement::query()->create(['employee_id' => $south, 'movement_type' => 'official', 'from_datetime' => now(), 'to_datetime' => now()->addHour(), 'purpose' => 'Visit', 'destination' => 'Field', 'status' => 'active']);
+
+    demo('bm');
+    foreach (["employees/{$south}/edit", "employees/{$south}/leaves", "employees/{$south}/movements", "employees/{$south}/documents", "movements/{$movement->id}", "movements/{$movement->id}/details"] as $path) {
+        $this->getJson('/api/v1/app/'.$path)->assertStatus(403);
+    }
+});
+
+it('needs the matching permission to change employees', function (string $key) {
+    $north = User::query()->where('username', 'demo_staff')->value('employee_id');
+    demo($key);
+    $this->getJson('/api/v1/app/employees/create')->assertStatus(403);
+    $this->getJson("/api/v1/app/employees/{$north}/edit")->assertStatus(403);
+    $this->putJson("/api/v1/app/employees/{$north}", ['name_en' => 'Changed'])->assertStatus(403);
+    $this->deleteJson("/api/v1/app/employees/{$north}")->assertStatus(403);
+    expect(Employee::query()->find($north)->name_en)->toBe('Demo Field Officer');
+})->with(['bm', 'visitor']);
+
+it('still lets HR create and edit employees', function () {
+    $north = User::query()->where('username', 'demo_staff')->value('employee_id');
+    demo('hr');
+    $this->getJson('/api/v1/app/employees/create')->assertOk();
+    $this->getJson("/api/v1/app/employees/{$north}/edit")->assertOk();
+});
+
+it('protects resignation applications', function () {
+    $id = fn (string $key) => User::query()->where('username', 'demo_'.$key)->value('employee_id');
+    $body = ['application_date' => now()->toDateString(), 'reason_category' => 'better_job'];
+
+    demo('staff');
+    $this->postJson('/api/v1/app/resignation-applications', [...$body, 'employee_id' => $id('south_staff')])->assertStatus(422);
+    $this->postJson('/api/v1/app/resignation-applications', [...$body, 'employee_id' => $id('staff')])->assertOk();
+    $application = \App\Models\ResignationApplication::query()->sole();
+
+    foreach (['staff' => 200, 'bm' => 200, 'hr' => 200, 'ed' => 200, 'south_staff' => 403, 'south_bm' => 403] as $key => $status) {
+        demo($key);
+        $this->getJson("/api/v1/app/resignation-applications/{$application->id}")->assertStatus($status);
+        $this->getJson('/api/v1/app/resignation-applications')->assertOk();
+    }
+    demo('hr');
+    $this->getJson('/api/v1/app/resignation-applications/create')->assertOk();
+});
+
+it('opens a holiday tied to branches and the employee PDFs', function () {
+    demo('admin');
+    $holiday = \App\Models\Holiday::query()->firstOrFail();
+    $holiday->forceFill(['applicable_branches' => [\App\Models\Branch::query()->value('id')]])->save();
+    $this->getJson("/api/v1/app/holidays/{$holiday->id}/edit")->assertOk();
+
+    $north = User::query()->where('username', 'demo_staff')->value('employee_id');
+    foreach (['leaves', 'movements'] as $kind) {
+        $this->get("/api/v1/app/employees/{$north}/{$kind}/download", ['Accept' => 'application/json', 'X-Gateway-File' => '1'])
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
 });

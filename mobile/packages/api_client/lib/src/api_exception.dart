@@ -63,3 +63,21 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException($code, $statusCode): $message';
 }
+
+/// The website sends these in English; the app is in Bangla.
+String banglaMessage(String message) {
+  const known = {
+    'Outside allowed branch area.': 'আপনি শাখার নির্ধারিত এলাকার বাইরে আছেন। শাখায় গিয়ে আবার চেষ্টা করুন।',
+    'Location signal is too unreliable. Please try again near a window or open area.': 'GPS খুব দুর্বল। জানালার পাশে বা খোলা জায়গায় গিয়ে আবার চেষ্টা করুন।',
+    'No geofence-enabled branch is assigned to your account.': 'আপনার শাখার GPS এলাকা সেট করা হয়নি। এইচআর বা আইটি বিভাগকে জানান।',
+    'No geofence-enabled branch is available for your account.': 'আপনার শাখার GPS এলাকা সেট করা হয়নি। এইচআর বা আইটি বিভাগকে জানান।',
+    'You need to check in first.': 'আগে চেক-ইন করুন।',
+    'You do not have permission to perform this action.': 'এই কাজের অনুমতি আপনার নেই।',
+    'These credentials do not match our records.': 'ইউজারনেম বা পাসওয়ার্ড ঠিক নয়।',
+    'Visitor accounts have read-only access and cannot create, edit, or delete data.': 'এই অ্যাকাউন্ট দিয়ে শুধু দেখা যায়, পরিবর্তন করা যায় না।',
+  };
+  if (message.startsWith('You are outside the allowed area')) return known['Outside allowed branch area.']!;
+  final device = RegExp(r'^This device is already used for attendance today by (.+?)\. Only').firstMatch(message);
+  if (device != null) return 'এই ফোন দিয়ে আজ ${device.group(1)}-এর হাজিরা হয়েছে। এক ফোনে দিনে একজনই হাজিরা দিতে পারেন।';
+  return known[message] ?? message;
+}

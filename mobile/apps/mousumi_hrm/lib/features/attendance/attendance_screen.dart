@@ -9,6 +9,15 @@ import 'package:resource_kit/resource_kit.dart';
 
 import 'location_probe.dart';
 
+/// Why neither button is available. Never says "done" unless attendance really exists.
+String closedAttendanceMessage(AttendanceStatus status) => status.isWeekend
+    ? 'আজ সাপ্তাহিক ছুটি।'
+    : status.alreadyCheckedOut
+    ? 'আজকের হাজিরা সম্পন্ন হয়েছে।'
+    : status.eligibleBranches.isEmpty
+    ? 'আপনার শাখার GPS এলাকা সেট করা হয়নি, তাই অ্যাপ থেকে হাজিরা দেওয়া যাচ্ছে না। এইচআর বা আইটি বিভাগকে জানান।'
+    : 'এখন হাজিরা দেওয়া যাচ্ছে না।';
+
 /// The employee's own GPS attendance and history.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.locate = readLocation});
@@ -19,7 +28,7 @@ class AttendanceScreen extends StatefulWidget {
   State<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
-class _AttendanceScreenState extends State<AttendanceScreen> {
+class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBindingObserver {
   AttendanceStatus? _status;
   List<AttendanceHistoryItem> _history = const [];
   LocationReading? _location;
@@ -28,35 +37,52 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _punching = false;
   Duration _clockOffset = Duration.zero;
   Timer? _tick;
+  bool _reloading = false;
 
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    WidgetsBinding.instance.addObserver(this);
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() {});
+      if (_status != null && !_reloading && !_punching && isoDate(_now) != _status!.date) _load();
+    });
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     super.dispose();
   }
 
+  DateTime get _now => dhakaNow().add(_clockOffset);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The user may return from settings, or on another day.
+    if (state == AppLifecycleState.resumed && !_punching && !_reloading) _load();
+  }
+
   Future<void> _load() async {
+    _reloading = true;
     setState(() => _error = null);
     try {
       final status = await ServiceLocator.api.attendanceStatus();
       final history = await ServiceLocator.api.attendanceHistory();
       if (!mounted) return;
-      final server = DateTime.tryParse(status.serverTime);
+      final server = parseDate(status.serverTime);
       setState(() {
         _status = status;
         _history = history;
-        if (server != null) _clockOffset = server.difference(DateTime.now());
+        if (server != null) _clockOffset = server.difference(dhakaNow());
       });
       if (status.canCheckIn || status.canCheckOut) await _locate();
     } catch (error) {
       if (mounted) setState(() => _error = error);
+    } finally {
+      _reloading = false;
     }
   }
 
@@ -75,7 +101,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     try {
       // Always a fresh fix: the user may have walked since the screen opened.
       final reading = await _locate();
-      if (!reading.usable) return;
+      if (!reading.usable) {
+        if (mounted) showMessage(context, locationMessage(reading.problem!), error: true);
+        return;
+      }
       final position = reading.position!;
       final device = await ServiceLocator.sessionStore.deviceId();
       final call = checkIn ? ServiceLocator.api.checkIn : ServiceLocator.api.checkOut;
@@ -97,7 +126,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         final after = checkIn ? _status?.alreadyCheckedIn : _status?.alreadyCheckedOut;
         if (before != after && after == true) return;
       }
-      if (mounted) setState(() => _punchError = failure.message);
+      if (mounted) setState(() => _punchError = banglaMessage(failure.message));
     } finally {
       if (mounted) setState(() => _punching = false);
     }
@@ -121,14 +150,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   Widget _today(AttendanceStatus status) {
     final theme = Theme.of(context).textTheme;
-    final now = DateTime.now().add(_clockOffset);
     final open = status.canCheckIn || status.canCheckOut;
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(time(now.toIso8601String().substring(11)), textAlign: TextAlign.center, style: theme.displaySmall?.copyWith(color: MousumiColors.brandPrimary)),
+          Text(time(_now.toIso8601String().substring(11)), textAlign: TextAlign.center, style: theme.displaySmall?.copyWith(color: MousumiColors.brandPrimary)),
           Text(date(status.date), textAlign: TextAlign.center, style: theme.bodyMedium),
           const SizedBox(height: 18),
           Row(children: [
@@ -137,7 +165,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             Expanded(child: MetricTile(label: 'চেক-আউট', value: status.checkOut == null ? '—' : time(status.checkOut))),
           ]),
           const SizedBox(height: 16),
-          if (open) _place(status) else NoticeBanner(message: status.isWeekend ? 'আজ সাপ্তাহিক ছুটি।' : 'আজকের হাজিরা সম্পন্ন হয়েছে।', tone: StatusTone.success),
+          if (open) _place(status) else NoticeBanner(message: closedAttendanceMessage(status), tone: status.alreadyCheckedOut || status.isWeekend ? StatusTone.success : StatusTone.warning),
           if (_punchError != null) NoticeBanner(message: _punchError!, tone: StatusTone.error),
           if (status.canCheckIn) PrimaryButton(key: const Key('check-in'), label: 'চেক-ইন করুন', loading: _punching, onPressed: _punching ? null : () => _punch(true)),
           if (status.canCheckIn && status.canCheckOut) const SizedBox(height: 10),
