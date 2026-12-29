@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/mousumi_colors.dart';
 
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
@@ -28,15 +27,7 @@ class AppEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: MousumiColors.primarySubtle,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: MousumiColors.brandPrimary, size: 32),
-            ),
+            Icon(icon, color: const Color(0xFFB4BABF), size: 40),
             const SizedBox(height: 14),
             Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
             if (message != null) ...[

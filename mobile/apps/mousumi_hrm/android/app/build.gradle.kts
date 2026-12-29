@@ -10,6 +10,9 @@ val keystoreFile = rootProject.file("key.properties")
 val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
 
 android {
+    // The bundled lint crashes on webview_flutter_android under JDK 17 (List.removeLast needs 21).
+    lint { checkReleaseBuilds = false }
+
     namespace = "bd.org.mousumi.mousumi_hrm"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion

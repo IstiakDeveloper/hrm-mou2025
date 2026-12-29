@@ -17,7 +17,7 @@ abstract final class MousumiTypography {
 
     return TextTheme(
       displaySmall: base.copyWith(
-        fontSize: 28,
+        fontSize: 26,
         fontWeight: FontWeight.w700,
         color: MousumiColors.textPrimary,
       ),
@@ -27,16 +27,16 @@ abstract final class MousumiTypography {
         color: MousumiColors.textPrimary,
       ),
       titleLarge: base.copyWith(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        color: MousumiColors.textPrimary,
-      ),
-      titleMedium: base.copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
         color: MousumiColors.textPrimary,
       ),
-      headlineSmall: base.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: MousumiColors.textPrimary),
+      titleMedium: base.copyWith(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: MousumiColors.textPrimary,
+      ),
+      headlineSmall: base.copyWith(fontSize: 20, fontWeight: FontWeight.w700, color: MousumiColors.textPrimary),
       titleSmall: base.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: MousumiColors.textPrimary),
       bodySmall: base.copyWith(fontSize: 13, color: MousumiColors.textSecondary),
       labelMedium: base.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: MousumiColors.textPrimary),

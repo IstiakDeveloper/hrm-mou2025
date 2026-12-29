@@ -57,6 +57,9 @@ const _myPayslips = ResourceSpec(
     SectionSpec('Earning', listPath: 'earnings', itemTitle: 'head_label', itemValues: [ValueSpec('amount', 'Quantity', format: ValueFormat.money)]),
     SectionSpec('Deduction', listPath: 'deductions', itemTitle: 'head_label', itemValues: [ValueSpec('amount', 'Quantity', format: ValueFormat.money)]),
   ],
+  actions: [
+    ActionSpec(id: 'print', label: 'Print Payslip', path: 'employee/payroll/payslips/{id}', method: 'GET', icon: Icons.print_outlined, print: PrintOptions()),
+  ],
   keywords: 'payslip salary slip my salary পে-স্লিপ পেস্লিপ আমার বেতন',
 );
 

@@ -49,6 +49,7 @@ Route::prefix('v1')
 
             Route::get('/tasks', TasksController::class)->name('api.v1.tasks');
             Route::get('/approvals', [TasksController::class, 'approvals'])->name('api.v1.approvals');
+            Route::get('/approvals/holders', [TasksController::class, 'holders'])->name('api.v1.approvals.holders');
             Route::get('/log-book/mine', [ApprovalsController::class, 'myLogBook'])->name('api.v1.log-book.mine');
             Route::post('/approvals/appraisal', [ApprovalsController::class, 'appraisal'])->name('api.v1.approvals.appraisal');
             Route::post('/approvals/log-book/{payment}', [ApprovalsController::class, 'logBook'])->name('api.v1.approvals.log-book');

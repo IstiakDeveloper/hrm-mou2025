@@ -1,9 +1,9 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
-import 'file_opener.dart';
 import 'form_screen.dart';
 import 'format.dart';
+import 'print_screen.dart';
 import 'scope.dart';
 import 'spec.dart';
 
@@ -14,12 +14,18 @@ void showMessage(BuildContext context, String message, {bool error = false}) {
 }
 
 /// Runs [action] for [record]. True when the server accepted a change.
-Future<bool> runAction(BuildContext context, ActionSpec action, Record record) async {
+/// [query] carries the filters of a list, so its paper shows the same rows.
+Future<bool> runAction(BuildContext context, ActionSpec action, Record record, {Record query = const {}}) async {
   final scope = ResourceScope.of(context);
   final path = fillPath(action.path, record);
 
+  if (action.print != null) {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => scope.wrap(PrintScreen(scope: scope, title: action.label, path: path, query: query, options: action.print!))));
+    return false;
+  }
+
   if (action.download && action.fields.isEmpty) {
-    await downloadFile(context, path, method: action.method);
+    await downloadFile(context, path, method: action.method, query: query);
     return false;
   }
 
@@ -42,8 +48,7 @@ Future<void> downloadFile(BuildContext context, String path, {String method = 'G
   final scope = ResourceScope.of(context);
   final file = await _withProgress(context, () => scope.gateway.download(path, method: method, query: query, body: body));
   if (file == null) return;
-  final problem = await openGatewayFile(file);
-  if (problem != null && context.mounted) showMessage(context, problem, error: true);
+  if (context.mounted) await showDownloadedFile(context, file);
 }
 
 Future<T?> _withProgress<T>(BuildContext context, Future<T> Function() task) async {

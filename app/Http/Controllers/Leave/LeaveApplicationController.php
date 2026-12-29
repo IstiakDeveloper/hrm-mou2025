@@ -918,7 +918,7 @@ class LeaveApplicationController extends Controller
      * @param  array{recipients: \Illuminate\Support\Collection, tier: ?LeaveApprovalTier, addressee: array<string, mixed>}|null  $resolvedApprovers
      * @return array{label: string, title: ?string, name: ?string, status: string}
      */
-    private function approverDisplayForIndex(LeaveApplication $application, ?array $resolvedApprovers = null): array
+    public function approverDisplayForIndex(LeaveApplication $application, ?array $resolvedApprovers = null): array
     {
         $status = (string) $application->status;
 

@@ -86,6 +86,19 @@ class ValueSpec {
   final ValueFormat format;
 }
 
+/// How a website print page is shown.
+class PrintOptions {
+  const PrintOptions({this.landscape = false, this.languages = false, this.bodyClass});
+
+  final bool landscape;
+
+  /// The page has a Bangla and an English version.
+  final bool languages;
+
+  /// Class the website adds to choose one of several papers on a page.
+  final String? bodyClass;
+}
+
 /// A button that calls a web action.
 class ActionSpec {
   const ActionSpec({
@@ -103,6 +116,7 @@ class ActionSpec {
     this.primary = false,
     this.fixed = const {},
     this.download = false,
+    this.print,
     this.closes = false,
   });
 
@@ -124,6 +138,9 @@ class ActionSpec {
   final bool primary;
   final Record fixed;
   final bool download;
+
+  /// Opens [path] as an official paper instead of running it.
+  final PrintOptions? print;
 
   /// Leave the detail screen on success, e.g. after delete.
   final bool closes;

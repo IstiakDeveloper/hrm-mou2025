@@ -163,7 +163,7 @@ const _createLists = [
     FieldSpec('designation', 'Designation', initialFrom: 'designation'),
     FieldSpec('department', 'Department', initialFrom: 'department'),
     FieldSpec('from_date', 'Start', kind: FieldKind.date, initialFrom: 'from_date'),
-    FieldSpec('to_date', 'Completed', kind: FieldKind.date, initialFrom: 'to_date'),
+    FieldSpec('to_date', 'End', kind: FieldKind.date, initialFrom: 'to_date'),
     FieldSpec('address', 'Address or Responsibilities', kind: FieldKind.multiline, initialFrom: 'address'),
   ]),
   FieldSpec('trainings', 'Training', kind: FieldKind.rows, columns: [
@@ -250,7 +250,7 @@ const _editLists = [
     FieldSpec('designation', 'Designation', initialFrom: 'designation'),
     FieldSpec('department', 'Department', initialFrom: 'department'),
     FieldSpec('from_date', 'Start', kind: FieldKind.date, initialFrom: 'from_date'),
-    FieldSpec('to_date', 'Completed', kind: FieldKind.date, initialFrom: 'to_date'),
+    FieldSpec('to_date', 'End', kind: FieldKind.date, initialFrom: 'to_date'),
     FieldSpec('address', 'Address or Responsibilities', kind: FieldKind.multiline, initialFrom: 'address'),
   ]),
   FieldSpec('trainings', 'Training', kind: FieldKind.rows, initialFrom: 'employee.trainings', columns: [
@@ -357,7 +357,7 @@ const _employees = ResourceSpec(
     SectionSpec('Nominees', listPath: 'nominees', itemTitle: 'name', itemValues: [ValueSpec('relation', 'Relation'), ValueSpec('contact', 'Mobile', format: ValueFormat.text), ValueSpec('share', 'Share (%)')]),
     SectionSpec('Guarantors', listPath: 'guarantors', itemTitle: 'name', itemValues: [ValueSpec('relation', 'Relation'), ValueSpec('phone', 'Mobile', format: ValueFormat.text), ValueSpec('occupation', 'Occupation'), ValueSpec('address', 'Address')]),
     SectionSpec('Provided Items', listPath: 'assets', itemTitle: 'name', itemValues: [ValueSpec('asset_no', 'Item Number'), ValueSpec('details', 'Description')]),
-    SectionSpec('Previous Experience', listPath: 'experiences', itemTitle: 'organization', itemValues: [ValueSpec('designation', 'Designation'), ValueSpec('from_date', 'Start', format: ValueFormat.date), ValueSpec('to_date', 'Completed', format: ValueFormat.date)]),
+    SectionSpec('Previous Experience', listPath: 'experiences', itemTitle: 'organization', itemValues: [ValueSpec('designation', 'Designation'), ValueSpec('from_date', 'Start', format: ValueFormat.date), ValueSpec('to_date', 'End', format: ValueFormat.date)]),
     SectionSpec('Training', listPath: 'trainings', itemTitle: 'training_title', itemValues: [ValueSpec('institute', 'Institution'), ValueSpec('duration', 'Duration')]),
     SectionSpec('Documents', listPath: 'documents', itemTitle: 'title', itemValues: [ValueSpec('document_type', 'Type', format: ValueFormat.status), ValueSpec('expiry_date', 'Expiry Date', format: ValueFormat.date)]),
     SectionSpec('Job History', listPath: 'jobHistoryTimeline', itemTitle: 'event_date', itemValues: [
@@ -421,6 +421,8 @@ const _employees = ResourceSpec(
     ActionSpec(id: 'delete-document', label: 'Delete Document', path: 'employees/{id}/documents/{document}', method: 'DELETE', icon: Icons.delete_sweep_outlined, permission: 'employees.delete', when: _hasDocuments, destructive: true, fields: [
       FieldSpec('document', 'Documents', kind: FieldKind.select, required: true, optionsFrom: 'documents', optionLabel: _documentLabel),
     ]),
+    ActionSpec(id: 'cv', label: 'Print Profile', path: 'employees/{id}', method: 'GET', icon: Icons.print_outlined, permission: 'employees.view', print: PrintOptions()),
+    ActionSpec(id: 'id-card', label: 'Print ID Card', path: 'employees/{id}', method: 'GET', icon: Icons.print_outlined, permission: 'employees.view', print: PrintOptions(bodyClass: 'print-id-card')),
     ActionSpec(id: 'leave-pdf', label: 'Leave Statement (PDF)', path: 'employees/{id}/leaves/download', method: 'GET', icon: Icons.picture_as_pdf_outlined, permission: 'employees.view', download: true),
     ActionSpec(id: 'movement-pdf', label: 'Movement Statement (PDF)', path: 'employees/{id}/movements/download', method: 'GET', icon: Icons.picture_as_pdf_outlined, permission: 'employees.view', download: true),
     ActionSpec(id: 'deactivate', label: 'Deactivate', path: 'employees/{id}/status', method: 'PATCH', icon: Icons.person_off_outlined, permission: 'employees.edit', when: _isActive, destructive: true, fixed: {'active': false}, confirm: 'The employee will no longer be able to log in to the app or website.'),

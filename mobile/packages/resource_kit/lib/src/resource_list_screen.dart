@@ -26,6 +26,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
   Timer? _debounce;
   List<Record> _rows = const [];
   Record _props = const {};
+  Map<String, String> _holders = {};
   late Record _filters = {...widget.initialQuery};
   Object? _error;
   bool _loading = true;
@@ -84,7 +85,9 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
         _page = page;
         _lastPage = int.tryParse('${list.meta['last_page']}') ?? 1;
         _total = int.tryParse('${list.meta['total']}');
+        if (page == 1) _holders = {};
       });
+      _loadHolders(list.rows);
     } catch (error) {
       if (!mounted || ticket != _request) return;
       page == 1 ? setState(() => _error = error) : showMessage(context, errorText(error), error: true);
@@ -98,12 +101,24 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
     }
   }
 
+  /// Extra detail only: the list stays usable when this call fails.
+  Future<void> _loadHolders(List<Record> rows) async {
+    final ids = [for (final row in rows) if (row['id'] != null && isWaiting(spec.statusPath == null ? null : readFirst(row, spec.statusPath!))) row['id']];
+    try {
+      final found = await ResourceScope.of(context).gateway.holders(spec.path, ids);
+      if (mounted && found.isNotEmpty) setState(() => _holders = {..._holders, ...found});
+    } catch (error) {
+      debugPrint('Pending holders not loaded: $error');
+    }
+  }
+
   void _loadMore() {
     if (!_loading && !_loadingMore && _page < _lastPage) _load(page: _page + 1);
   }
 
   Future<void> _run(ActionSpec action) async {
-    if (await runAction(context, action, _props) && mounted) _load();
+    final filters = {...spec.query, ..._filters, if (spec.searchParam != null) spec.searchParam!: _search.text.trim()};
+    if (await runAction(context, action, _props, query: filters) && mounted) _load();
   }
 
   Future<void> _open(Record row) async {
@@ -152,7 +167,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
         ],
       ),
       floatingActionButton: create != null && create.visibleFor(access, _props)
-          ? FloatingActionButton.extended(onPressed: () => _run(create), icon: const Icon(Icons.add), label: Text(create.label))
+          ? FloatingActionButton(tooltip: create.label, onPressed: () => _run(create), child: const Icon(Icons.add))
           : null,
       body: Column(
         children: [
@@ -195,11 +210,11 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               itemCount: _rows.length + 2,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, index) => index == 0 ? const SizedBox.shrink() : const Divider(),
               itemBuilder: (context, index) {
                 if (index == 0) return _Header(spec: spec, props: _props, total: _total ?? _rows.length);
                 if (index == _rows.length + 1) return SizedBox(height: 40, child: _loadingMore ? const Center(child: CircularProgressIndicator()) : null);
-                return RecordCard(spec: spec, record: _rows[index - 1], onTap: () => _open(_rows[index - 1]));
+                return RecordCard(spec: spec, record: _rows[index - 1], holder: _holders['${_rows[index - 1]['id']}'], onTap: () => _open(_rows[index - 1]));
               },
             ),
     );
@@ -221,8 +236,8 @@ class _Header extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 28,
+                runSpacing: 12,
                 children: [for (final item in spec.summary) MetricTile(label: item.label, value: formatValue(readFirst(props, item.path), item.format))],
               ),
             ),
@@ -232,7 +247,10 @@ class _Header extends StatelessWidget {
 }
 
 class RecordCard extends StatelessWidget {
-  const RecordCard({super.key, required this.spec, required this.record, this.onTap});
+  const RecordCard({super.key, required this.spec, required this.record, this.onTap, this.holder});
+
+  /// Who the record is waiting for.
+  final String? holder;
 
   final ResourceSpec spec;
   final Record record;
@@ -243,30 +261,32 @@ class RecordCard extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final subtitle = spec.subtitlePaths.map((path) => readFirst(record, path)).where((value) => value != null).map(formatValue).join(' · ');
     final status = spec.statusPath == null ? null : readFirst(record, spec.statusPath!);
-    return SoftCard(
+    // Empty values add noise to a list; the detail screen shows them.
+    final facts = [
+      for (final fact in spec.facts)
+        if (readFirst(record, fact.path) case final value?) '${fact.label} ${formatValue(value, fact.format)}',
+    ].take(4).join('  ·  ');
+    return InkWell(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: Text(formatValue(readFirst(record, spec.titlePath)), style: theme.titleMedium)),
-              if (status != null) ...[const SizedBox(width: 8), StatusChip(label: statusLabel(status), tone: statusTone(status))],
-            ],
-          ),
-          if (subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle, style: theme.bodyMedium)),
-          if (spec.amountPath != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(money(readFirst(record, spec.amountPath!)), style: theme.titleMedium?.copyWith(color: MousumiColors.brandPrimary))),
-          if (spec.facts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Wrap(
-                spacing: 18,
-                runSpacing: 6,
-                children: [for (final fact in spec.facts) Text('${fact.label}: ${formatValue(readFirst(record, fact.path), fact.format)}', style: theme.bodySmall)],
-              ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: Text(formatValue(readFirst(record, spec.titlePath)), style: theme.bodyLarge?.copyWith(fontWeight: FontWeight.w500))),
+                if (spec.amountPath != null) ...[const SizedBox(width: 12), Text(money(readFirst(record, spec.amountPath!)), style: theme.titleSmall)],
+              ],
             ),
-        ],
+            if (subtitle.isNotEmpty) Text(subtitle, style: theme.bodyMedium),
+            if (facts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(facts, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.bodySmall)),
+            if (status != null) Padding(padding: const EdgeInsets.only(top: 6), child: StatusChip(label: statusLabel(status), tone: statusTone(status))),
+            if (holder != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Waiting for $holder', style: theme.bodySmall)),
+          ],
+        ),
       ),
     );
   }

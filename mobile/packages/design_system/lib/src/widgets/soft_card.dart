@@ -2,14 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../theme/mousumi_colors.dart';
 
+/// A quiet grouped block: no border and no shadow, only a soft fill.
 class SoftCard extends StatelessWidget {
-  const SoftCard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.onTap,
-    this.color,
-  });
+  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color});
 
   final Widget child;
   final EdgeInsets padding;
@@ -17,33 +12,13 @@ class SoftCard extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final card = Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? MousumiColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: MousumiColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A14261C),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
-    );
-
-    if (onTap == null) return card;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: card,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Material(
+        color: color ?? MousumiColors.fill,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(width: double.infinity, child: Padding(padding: padding, child: child)),
+        ),
+      );
 }

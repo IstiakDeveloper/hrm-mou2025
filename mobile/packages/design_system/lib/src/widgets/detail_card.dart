@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme/mousumi_colors.dart';
-import 'soft_card.dart';
 import 'status_chip.dart';
 
 class DetailRow extends StatelessWidget {
@@ -20,13 +19,14 @@ class DetailRow extends StatelessWidget {
         children: [
           Expanded(flex: 4, child: Text(label, style: theme.bodyMedium)),
           const SizedBox(width: 12),
-          Expanded(flex: 6, child: SelectableText(value, textAlign: TextAlign.end, style: theme.bodyMedium?.copyWith(color: MousumiColors.textPrimary, fontWeight: FontWeight.w600))),
+          Expanded(flex: 6, child: SelectableText(value, textAlign: TextAlign.end, style: theme.bodyMedium?.copyWith(color: MousumiColors.textPrimary, fontWeight: FontWeight.w500))),
         ],
       ),
     );
   }
 }
 
+/// A titled group of values. Lines separate it, not a box.
 class DetailCard extends StatelessWidget {
   const DetailCard({super.key, required this.title, required this.rows});
 
@@ -34,38 +34,34 @@ class DetailCard extends StatelessWidget {
   final List<(String, String)> rows;
 
   @override
-  Widget build(BuildContext context) => SoftCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 6),
-            for (final (label, value) in rows) DetailRow(label: label, value: value),
-          ],
-        ),
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+          for (final (label, value) in rows)
+            DecoratedBox(
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: MousumiColors.border))),
+              child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: DetailRow(label: label, value: value)),
+            ),
+        ],
       );
 }
 
+/// A number with its label underneath.
 class MetricTile extends StatelessWidget {
-  const MetricTile({super.key, required this.label, required this.value, this.tone = StatusTone.success});
+  const MetricTile({super.key, required this.label, required this.value});
 
   final String label;
   final String value;
-  final StatusTone tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minWidth: 96),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: tone.color.withValues(alpha: .08), borderRadius: BorderRadius.circular(14)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: tone.color, fontWeight: FontWeight.w700)),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
       );
 }
 
@@ -100,7 +96,7 @@ class ActionBarSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: MousumiColors.surface,
-        elevation: 8,
+        shape: const Border(top: BorderSide(color: MousumiColors.border)),
         child: SafeArea(
           top: false,
           child: Padding(

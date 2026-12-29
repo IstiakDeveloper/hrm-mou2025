@@ -7,6 +7,7 @@ export 'src/widgets/app_empty_state.dart';
 export 'src/widgets/app_error_panel.dart';
 export 'src/widgets/detail_card.dart';
 export 'src/widgets/fade_slide_in.dart';
+export 'src/widgets/plain_row.dart';
 export 'src/widgets/primary_button.dart';
 export 'src/widgets/section_label.dart';
 export 'src/widgets/skeleton.dart';

@@ -47,6 +47,9 @@ class GatewayClient {
 
   final Dio _dio;
 
+  /// Website root, where print pages load their styles from.
+  Uri get site => Uri.parse(_dio.options.baseUrl).replace(path: '/');
+
   Future<GatewayPage> page(String path, {Json query = const {}}) async {
     final response = await _dio.get<dynamic>(_url(path), queryParameters: _clean(query));
     final body = _map(response.data);
@@ -64,6 +67,25 @@ class GatewayClient {
     if (body is Map && body['type'] == 'data') return body['data'];
     if (body is Map && body['type'] == 'page') return body['props'];
     return body;
+  }
+
+  /// Who pending records wait for: record id to a line such as "Rahim Uddin, Branch Manager".
+  Future<Map<String, String>> holders(String type, Iterable<Object?> ids) async {
+    if (ids.isEmpty) return const {};
+    final response = await _dio.get<dynamic>('approvals/holders', queryParameters: {'type': type, 'ids': ids.take(60).join(',')});
+    final data = _map(_map(response.data)['data']);
+    return {
+      for (final entry in data.entries)
+        if (_holderLine(_map(entry.value)) case final line when line.isNotEmpty) entry.key: line,
+    };
+  }
+
+  static String _holderLine(Json holder) {
+    final names = (holder['names'] as List? ?? const []).join('; ');
+    final more = holder['more'] is int && holder['more'] as int > 0 ? ' +${holder['more']}' : '';
+    final role = '${holder['role'] ?? ''}';
+    if (names.isEmpty) return role;
+    return '$names$more${role.isEmpty || names.contains(role) ? '' : ' ($role)'}';
   }
 
   Future<GatewayResult> send(String method, String path, {Json body = const {}, Json query = const {}, String? idempotencyKey}) async {

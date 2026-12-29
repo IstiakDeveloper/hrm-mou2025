@@ -140,7 +140,7 @@ void main() {
         : (422, {'error': {'code': 'validation_error', 'message': 'Invalid', 'details': {'errors': {'name': ['This name already exists']}}}}));
     await tester.pumpWidget(host(server, {'departments.create'}));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New Category'));
+    await tester.tap(find.byTooltip('New Category'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('submit-form')));
     await tester.pumpAndSettle();

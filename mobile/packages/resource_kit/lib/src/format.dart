@@ -127,6 +127,12 @@ String statusLabel(Object? status) {
   return _statuses[key] ?? (key.isEmpty ? '—' : '${key[0].toUpperCase()}${key.substring(1).replaceAll('_', ' ')}');
 }
 
+/// Records in these states still need someone's decision.
+bool isWaiting(Object? status) {
+  final key = '${status ?? ''}'.toLowerCase();
+  return key.startsWith('pending') || key.startsWith('submitted_to_') || const {'recommended', 'in_review', 'approved'}.contains(key);
+}
+
 StatusTone statusTone(Object? status) {
   if (status is bool) return status ? StatusTone.success : StatusTone.neutral;
   return switch ('${status ?? ''}'.toLowerCase()) {

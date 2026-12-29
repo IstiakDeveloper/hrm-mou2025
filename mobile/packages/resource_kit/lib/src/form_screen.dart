@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import 'action_runner.dart';
-import 'file_opener.dart';
 import 'format.dart';
+import 'print_screen.dart';
 import 'scope.dart';
 import 'spec.dart';
 
@@ -84,8 +84,7 @@ class _FormScreenState extends State<FormScreen> {
       if (action.download) {
         final get = action.method == 'GET';
         final file = await widget.scope.gateway.download(path, method: action.method, query: get ? body : const {}, body: get ? null : body);
-        final problem = await openGatewayFile(file);
-        if (mounted && problem != null) showMessage(context, problem, error: true);
+        if (mounted) await showDownloadedFile(context, file);
         return;
       }
       final result = await widget.scope.gateway.send(action.method, path, body: body, idempotencyKey: _attemptKey);

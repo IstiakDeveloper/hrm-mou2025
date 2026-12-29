@@ -361,3 +361,33 @@ it('opens a holiday tied to branches and the employee PDFs', function () {
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 });
+
+it('names who a pending leave is waiting for, only to people who may see it', function () {
+    $leave = staffLeave(days: 2);
+    $url = "/api/v1/approvals/holders?type=leave/applications&ids={$leave->id}";
+
+    demo('staff');
+    expect(json_encode($this->getJson($url)->assertOk()->json("data.{$leave->id}")))->toContain('Demo Branch Manager');
+    demo('south_staff');
+    $this->getJson($url)->assertOk()->assertJsonMissingPath("data.{$leave->id}");
+});
+
+it('follows a resignation from holder to holder', function () {
+    $user = demo('staff');
+    $this->postJson('/api/v1/app/resignation-applications', ['employee_id' => $user->employee_id, 'application_date' => now()->toDateString(), 'reason_category' => 'better_job'])->assertOk();
+    $row = \App\Models\ResignationApplication::query()->sole();
+    $expected = ['submitted_to_supervisor' => 'Demo Branch Manager, Branch Manager', 'submitted_to_rm' => 'Demo Regional, Regional Manager', 'submitted_to_zm' => 'Demo Zonal, Zonal Manager', 'submitted_to_hr' => 'Demo HR Admin, Senior Officer (HR)', 'submitted_to_ed' => 'Demo Executive, Executive Director'];
+
+    foreach ($expected as $status => $name) {
+        $row->forceFill(['status' => $status])->save();
+        $this->getJson("/api/v1/approvals/holders?type=resignation-applications&ids={$row->id}")->assertOk()->assertJsonPath("data.{$row->id}.names.0", $name);
+    }
+    $row->forceFill(['status' => 'approved'])->save();
+    $this->getJson("/api/v1/approvals/holders?type=resignation-applications&ids={$row->id}")->assertOk()->assertJsonMissingPath("data.{$row->id}");
+});
+
+it('shows the applicant position in the approval inbox', function () {
+    staffLeave(days: 2);
+    demo('bm');
+    $this->getJson('/api/v1/approvals')->assertOk()->assertJsonPath('data.0.position', 'Field Officer · Demo North Branch');
+});

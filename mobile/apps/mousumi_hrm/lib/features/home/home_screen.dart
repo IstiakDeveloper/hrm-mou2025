@@ -1,9 +1,9 @@
 import 'package:app_core/app_core.dart';
-import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:resource_kit/resource_kit.dart';
 
 import '../../app/inbox_counter.dart';
+import '../approvals/approvals_screen.dart';
 import '../attendance/attendance_card.dart';
 import '../inbox/inbox_screen.dart';
 import '../modules/modules_screen.dart';
@@ -42,18 +42,16 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, _) {
           final inbox = InboxCounter.instance;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             children: [
               Row(
                 children: [
-                  CircleAvatar(radius: 26, backgroundColor: MousumiColors.primarySubtle, child: Text(data.user.name.characters.first, style: theme.titleLarge?.copyWith(color: MousumiColors.brandPrimary))),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(data.isBranchAccount ? 'Branch Account' : _greeting, style: theme.bodyMedium),
-                        Text(data.user.name, style: theme.titleLarge),
+                        Text(data.user.name, style: theme.headlineSmall),
                         if (place.isNotEmpty) Text(place, style: theme.bodySmall),
                       ],
                     ),
@@ -64,20 +62,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResourceScope.of(context).wrap(const InboxScreen())));
                       inbox.refresh();
                     },
-                    icon: Badge(isLabelVisible: inbox.unread > 0, label: Text('${inbox.unread}'), child: const Icon(Icons.notifications_outlined)),
+                    icon: Badge(isLabelVisible: inbox.unread > 0, label: Text('${inbox.unread}'), child: const Icon(Icons.notifications_none)),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              if (inbox.approvals.isNotEmpty) ...[_ApprovalCard(rows: inbox.approvals, onTap: widget.onOpenApprovals), const SizedBox(height: 14)],
-              if (data.employee != null && !data.isBranchAccount) ...[AttendanceCard(key: ValueKey(_refresh)), const SizedBox(height: 22)],
-              Text('Quick Actions', style: theme.titleMedium),
-              const SizedBox(height: 10),
+              const SizedBox(height: 20),
+              if (data.employee != null && !data.isBranchAccount) ...[AttendanceCard(key: ValueKey(_refresh)), const SizedBox(height: 28)],
+              if (inbox.approvals.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(child: Text('Pending Approvals', style: theme.titleMedium)),
+                    TextButton(onPressed: widget.onOpenApprovals, child: Text('See all ${inbox.approvals.length}')),
+                  ],
+                ),
+                for (final row in inbox.approvals.take(3)) ApprovalRow(row, holder: inbox.holders['${row['path']}'], onTap: widget.onOpenApprovals),
+                const SizedBox(height: 24),
+              ],
+              Row(
+                children: [
+                  Expanded(child: Text('Quick Access', style: theme.titleMedium)),
+                  TextButton(onPressed: widget.onOpenModules, child: const Text('All modules')),
+                ],
+              ),
+              const SizedBox(height: 8),
               _Shortcuts(branch: data.isBranchAccount),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(onPressed: widget.onOpenModules, icon: const Icon(Icons.grid_view_outlined), label: const Text('View All Modules')),
               if (data.isBranchAccount) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 20),
                 OutlinedButton.icon(onPressed: ServiceLocator.session.logout, icon: const Icon(Icons.lock_outline), label: const Text('Lock Branch')),
               ],
             ],
@@ -88,51 +98,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _ApprovalCard extends StatelessWidget {
-  const _ApprovalCard({required this.rows, required this.onTap});
-
-  final List<Record> rows;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    final counts = <String, int>{};
-    for (final row in rows) {
-      counts.update('${row['module']}', (n) => n + 1, ifAbsent: () => 1);
-    }
-    return SoftCard(
-      onTap: onTap,
-      color: MousumiColors.brandPrimary,
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${rows.length} Pending Approvals', style: theme.titleLarge?.copyWith(color: Colors.white)),
-                const SizedBox(height: 4),
-                Text(counts.entries.map((e) => '${approvalModuleLabel(e.key)} ${e.value}').join(' · '), style: theme.bodyMedium?.copyWith(color: Colors.white)),
-              ],
-            ),
-          ),
-          const Icon(Icons.arrow_forward, color: Colors.white),
-        ],
-      ),
-    );
-  }
-}
-
 String approvalModuleLabel(String module) => switch (module) {
       'leave' => 'Leave',
       'logbook' => 'Log Books',
       'appraisal' => 'Evaluations',
       'loan' => 'Loan',
-      'resignation' => 'Resigned',
+      'resignation' => 'Resignation',
       'clearance' => 'Clearance',
       'hr' => 'HR',
-      'penalty' => 'Fine',
+      'penalty' => 'Penalty',
       'disposal' => 'Asset',
       _ => 'Other',
     };
@@ -148,16 +122,6 @@ class _Shortcuts extends StatelessWidget {
     final wanted = branch ? const ['attendance-movement', 'leave', 'inventory', 'fixed-asset'] : const ['leave', 'attendance-movement', 'payroll', 'staff-fund', 'employee-loan', 'documents'];
     final modules = visibleModules(ResourceScope.of(context).access, data);
     final shown = [for (final id in wanted) ...modules.where((module) => module.id == id)];
-    return GridView(
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 220,
-        mainAxisExtent: 100 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.8),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-      ),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [for (final module in shown) ModuleTile(module: module)],
-    );
+    return ModuleGrid(modules: shown);
   }
 }

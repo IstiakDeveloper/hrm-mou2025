@@ -53,7 +53,7 @@ class _AppShellState extends State<AppShell> {
           Widget badge(IconData icon) => Badge(isLabelVisible: count > 0, label: Text('${count > 99 ? '99+' : count}'), child: Icon(icon));
           final items = [
             (Icons.home_outlined, Icons.home, 'Home'),
-            (Icons.task_alt_outlined, Icons.task_alt, 'Approve'),
+            (Icons.task_alt_outlined, Icons.task_alt, 'Approvals'),
             (Icons.grid_view_outlined, Icons.grid_view, 'Modules'),
             (Icons.person_outline, Icons.person, 'Me'),
           ];

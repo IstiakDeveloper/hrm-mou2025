@@ -60,24 +60,18 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList.separated(
                     itemCount: found.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox.shrink(),
                     itemBuilder: (_, index) => _ResourceTile(module: found[index].$1, spec: found[index].$2, showModule: true),
                   ),
                 )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-            sliver: SliverGrid.list(
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 240,
-                mainAxisExtent: 116 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.8),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            sliver: SliverToBoxAdapter(
+              child: ModuleGrid(
+                modules: modules,
+                extra: [AppIcon(icon: Icons.map_outlined, color: const Color(0xFF155E75), title: 'Office Map', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfficeMapScreen())))],
               ),
-              children: [
-                for (final module in modules) ModuleTile(module: module, large: true),
-                TileCard(icon: Icons.map_outlined, color: const Color(0xFF155E75), title: 'Office Map', subtitle: 'Branches and addresses', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfficeMapScreen()))),
-              ],
             ),
           ),
       ],
@@ -85,55 +79,81 @@ class _ModulesScreenState extends State<ModulesScreen> {
   }
 }
 
+/// Module icons laid out like a phone's home screen.
+class ModuleGrid extends StatelessWidget {
+  const ModuleGrid({super.key, required this.modules, this.extra = const []});
+
+  final List<ModuleSpec> modules;
+  final List<Widget> extra;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          // Large text needs wider cells so names stay readable.
+          final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          final columns = (box.maxWidth / (84 * scale)).floor().clamp(2, 8);
+          final width = box.maxWidth / columns;
+          return Wrap(
+            runSpacing: 20,
+            children: [
+              for (final child in [for (final module in modules) ModuleTile(module: module), ...extra]) SizedBox(width: width, child: child),
+            ],
+          );
+        },
+      );
+}
+
 class ModuleTile extends StatelessWidget {
-  const ModuleTile({super.key, required this.module, this.large = false});
+  const ModuleTile({super.key, required this.module});
 
   final ModuleSpec module;
-  final bool large;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: InboxCounter.instance,
-        builder: (context, _) => TileCard(
+        builder: (context, _) => AppIcon(
           icon: module.icon,
           color: module.color,
           title: module.title,
-          subtitle: large ? module.subtitle : null,
           pending: InboxCounter.instance.pendingIn(module),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResourceScope.of(context).wrap(ModuleScreen(module: module)))),
         ),
       );
 }
 
-class TileCard extends StatelessWidget {
-  const TileCard({super.key, required this.icon, required this.color, required this.title, required this.onTap, this.subtitle, this.pending = 0});
+class AppIcon extends StatelessWidget {
+  const AppIcon({super.key, required this.icon, required this.color, required this.title, required this.onTap, this.pending = 0});
 
   final IconData icon;
   final Color color;
   final String title;
-  final String? subtitle;
   final int pending;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SoftCard(
+  Widget build(BuildContext context) => InkWell(
         onTap: onTap,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 22)),
-                if (pending > 0) PendingBadge(count: pending),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall)),
-            if (subtitle != null && subtitle!.isNotEmpty) Flexible(child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall)),
-          ],
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: color.withValues(alpha: .09), borderRadius: BorderRadius.circular(16)),
+                    child: Icon(icon, color: color, size: 25),
+                  ),
+                  if (pending > 0) Positioned(top: -7, right: -9, child: PendingBadge(count: pending)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: MousumiColors.textPrimary, height: 1.25)),
+            ],
+          ),
         ),
       );
 }
@@ -158,9 +178,9 @@ class ModuleScreen extends StatelessWidget {
           ],
           for (final group in module.groups)
             if (group.resources.any((spec) => spec.visibleFor(access))) ...[
-              Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: Text(group.title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: MousumiColors.textSecondary))),
+              Padding(padding: const EdgeInsets.only(top: 20), child: Text(group.title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: MousumiColors.textSecondary))),
               for (final spec in group.resources)
-                if (spec.visibleFor(access)) Padding(padding: const EdgeInsets.only(bottom: 8), child: _ResourceTile(module: module, spec: spec)),
+                if (spec.visibleFor(access)) _ResourceTile(module: module, spec: spec),
             ],
         ],
       ),
@@ -214,22 +234,11 @@ class _LinkTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SoftCard(
+  Widget build(BuildContext context) => PlainRow(
+        leading: Icon(icon, color: MousumiColors.textSecondary, size: 22),
+        title: title,
+        subtitle: subtitle,
+        trailing: pending > 0 ? PendingBadge(count: pending) : const Icon(Icons.chevron_right, size: 20, color: Color(0xFFB4BABF)),
         onTap: onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: Theme.of(context).textTheme.titleSmall),
-                if (subtitle != null) Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-            if (pending > 0) ...[PendingBadge(count: pending), const SizedBox(width: 8)],
-            const Icon(Icons.chevron_right, color: MousumiColors.textSecondary),
-          ],
-        ),
       );
 }

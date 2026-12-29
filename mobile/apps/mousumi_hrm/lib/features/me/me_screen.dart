@@ -25,31 +25,22 @@ class MeScreen extends StatelessWidget {
       children: [
         Text('Me', style: theme.headlineMedium),
         const SizedBox(height: 14),
-        SoftCard(
-          child: Row(children: [
-            CircleAvatar(radius: 32, backgroundColor: MousumiColors.primarySubtle, child: Text(data.user.name.characters.first, style: theme.headlineSmall?.copyWith(color: MousumiColors.brandPrimary))),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(data.user.name, style: theme.titleLarge),
-                if (data.employee?.designation != null) Text(data.employee!.designation!, style: theme.bodyMedium),
-                Text(data.user.roleNames.join(', '), style: theme.bodySmall),
-                if (data.employee?.pin != null) Text('PIN ${data.employee!.pin}', style: theme.bodySmall),
-              ]),
-            ),
-          ]),
-        ),
+        Row(children: [
+          CircleAvatar(radius: 28, backgroundColor: MousumiColors.primarySubtle, child: Text(data.user.name.characters.first, style: theme.titleLarge?.copyWith(color: MousumiColors.brandPrimary))),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(data.user.name, style: theme.titleLarge),
+              Text([?data.employee?.designation, if (data.employee?.pin != null) 'PIN ${data.employee!.pin}'].join(' · '), style: theme.bodyMedium),
+              Text(data.user.roleNames.join(', '), style: theme.bodySmall),
+            ]),
+          ),
+        ]),
         const SizedBox(height: 16),
         if (data.employee != null) _Item(icon: Icons.badge_outlined, title: 'My Profile & Signature', onTap: () => open(const ProfileScreen())),
         _Item(icon: Icons.notifications_outlined, title: 'Notices & Notifications', onTap: () => open(const InboxScreen())),
         if (!data.isBranchAccount) _Item(icon: Icons.shield_outlined, title: 'Password & Security', onTap: () => open(const SecurityScreen())),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(foregroundColor: MousumiColors.error, side: const BorderSide(color: MousumiColors.error)),
-          onPressed: () => _logout(context),
-          icon: const Icon(Icons.logout),
-          label: const Text('Log Out'),
-        ),
+        _Item(icon: Icons.logout, title: 'Log Out', onTap: () => _logout(context)),
         const SizedBox(height: 18),
         Text('Version ${ServiceLocator.env.appVersion}', textAlign: TextAlign.center, style: theme.bodySmall),
       ],
@@ -65,16 +56,10 @@ class _Item extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: SoftCard(
-          onTap: onTap,
-          child: Row(children: [
-            Icon(icon, color: MousumiColors.brandPrimary),
-            const SizedBox(width: 14),
-            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
-            const Icon(Icons.chevron_right, color: MousumiColors.textSecondary),
-          ]),
-        ),
+  Widget build(BuildContext context) => PlainRow(
+        leading: Icon(icon, size: 22, color: MousumiColors.textSecondary),
+        title: title,
+        trailing: const Icon(Icons.chevron_right, size: 20, color: Color(0xFFB4BABF)),
+        onTap: onTap,
       );
 }

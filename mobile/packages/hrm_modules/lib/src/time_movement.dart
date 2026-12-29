@@ -132,6 +132,7 @@ const movementResource = ResourceSpec(
     ActionSpec(id: 'delete', label: 'Delete Movement', path: 'movements/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: 'movements.delete', when: _canDelete, confirm: 'The movement will be permanently deleted.', destructive: true, closes: true),
   ],
   pageActions: [
+    ActionSpec(id: 'print', label: 'Print List', path: 'movements/print', method: 'GET', icon: Icons.print_outlined, permission: _view, print: PrintOptions()),
     ActionSpec(
       id: 'export',
       label: 'Download Excel',
@@ -251,6 +252,7 @@ const logBookResource = ResourceSpec(
     ActionSpec(id: 'delete', label: 'Delete Log Book', path: 'movement-log-books/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canManageLogBook, confirm: 'This log book entry will be deleted. A pending monthly bill will be recalculated.', destructive: true, closes: true),
   ],
   pageActions: [
+    ActionSpec(id: 'print', label: 'Print Log Book', path: 'movement-log-books/print', method: 'GET', icon: Icons.print_outlined, permission: _view, print: PrintOptions(landscape: true)),
     ActionSpec(
       id: 'export',
       label: 'Download Excel',
@@ -271,6 +273,8 @@ const logBookResource = ResourceSpec(
   ],
   keywords: 'log book register meter km motorcycle লগ বুক মিটার কিলোমিটার দূরত্ব মোটরসাইকেল',
 );
+
+bool _hasPapers(Record r) => const {'pending', 'recommended', 'approved'}.contains(r['status']);
 
 bool _canProcess(Record r) => r['canProcess'] == true;
 bool _canRecommend(Record r) => r['canRecommend'] == true;
@@ -377,6 +381,8 @@ const logBookPaymentResource = ResourceSpec(
       destructive: true,
       fields: [FieldSpec('approval_remarks', 'Rejection Reason', kind: FieldKind.multiline, required: true, help: 'Enter at least 3 characters.')],
     ),
+    ActionSpec(id: 'voucher', label: 'Print Voucher', path: 'movement-log-book-payments/{id}/voucher', method: 'GET', icon: Icons.print_outlined, permission: _view, when: _hasPapers, print: PrintOptions()),
+    ActionSpec(id: 'register', label: 'Print Register', path: 'movement-log-book-payments/{id}/register', method: 'GET', icon: Icons.print_outlined, permission: _view, when: _hasPapers, print: PrintOptions(landscape: true)),
     ActionSpec(id: 'delete', label: 'Delete Bill', path: 'movement-log-book-payments/{id}', method: 'DELETE', icon: Icons.delete_outline, permission: _view, when: _canDelete, confirm: 'The bill will be deleted and the log books become unpaid again.', destructive: true, closes: true),
   ],
   keywords: 'log book payment voucher bill monthly recommend approve লগ বুক বিল ভাউচার সুপারিশ অনুমোদন',

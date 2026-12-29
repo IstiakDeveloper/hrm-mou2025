@@ -500,7 +500,7 @@ const _insurance = ResourceSpec(
   facts: [
     ValueSpec('policy_no', 'Policy Number', format: ValueFormat.text),
     ValueSpec('start_date', 'Start', format: ValueFormat.date),
-    ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+    ValueSpec('end_date', 'End', format: ValueFormat.date),
     ValueSpec('premium_amount', 'Premium', format: ValueFormat.money),
     ValueSpec('fixed_asset.branch.name', 'Branch'),
     ValueSpec('notes', 'Remarks', format: ValueFormat.text),
@@ -526,7 +526,7 @@ const _warranties = ResourceSpec(
   facts: [
     ValueSpec('warranty_no', 'Warranty Number', format: ValueFormat.text),
     ValueSpec('start_date', 'Start', format: ValueFormat.date),
-    ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+    ValueSpec('end_date', 'End', format: ValueFormat.date),
     ValueSpec('fixed_asset.branch.name', 'Branch'),
     ValueSpec('terms', 'Terms', format: ValueFormat.text),
     ValueSpec('notes', 'Remarks', format: ValueFormat.text),
@@ -552,7 +552,7 @@ const _guarantees = ResourceSpec(
   facts: [
     ValueSpec('guarantee_no', 'Guarantee Number', format: ValueFormat.text),
     ValueSpec('start_date', 'Start', format: ValueFormat.date),
-    ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+    ValueSpec('end_date', 'End', format: ValueFormat.date),
     ValueSpec('fixed_asset.branch.name', 'Branch'),
     ValueSpec('terms', 'Terms', format: ValueFormat.text),
     ValueSpec('notes', 'Remarks', format: ValueFormat.text),
@@ -1368,7 +1368,7 @@ const _custodianChanges = ResourceSpec(
 const _yearFields = [
   FieldSpec('label', 'Financial Year', required: true, initialFrom: 'financialYear.label|suggested.label', help: 'e.g. 2026-27'),
   FieldSpec('start_date', 'Start', kind: FieldKind.date, required: true, initialFrom: 'financialYear.start_date|suggested.start_date'),
-  FieldSpec('end_date', 'Completed', kind: FieldKind.date, required: true, initialFrom: 'financialYear.end_date|suggested.end_date'),
+  FieldSpec('end_date', 'End', kind: FieldKind.date, required: true, initialFrom: 'financialYear.end_date|suggested.end_date'),
   FieldSpec('is_active', 'Current Financial Year', kind: FieldKind.toggle, initialFrom: 'financialYear.is_active'),
   FieldSpec('is_closed', 'Accounts Closed', kind: FieldKind.toggle, initialFrom: 'financialYear.is_closed', help: 'Once closed, it can no longer be edited.'),
 ];
@@ -1384,7 +1384,7 @@ const _financialYears = ResourceSpec(
   statusPath: 'is_active',
   facts: [
     ValueSpec('start_date', 'Start', format: ValueFormat.date),
-    ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+    ValueSpec('end_date', 'End', format: ValueFormat.date),
     ValueSpec('is_closed', 'Accounts Closed', format: ValueFormat.yesNo),
   ],
   summary: [ValueSpec('currentYear.label', 'Current Financial Year', format: ValueFormat.number)],

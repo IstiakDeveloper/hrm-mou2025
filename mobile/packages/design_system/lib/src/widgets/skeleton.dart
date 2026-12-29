@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/mousumi_colors.dart';
-
 class Shimmer extends StatefulWidget {
   const Shimmer({super.key, required this.child});
 
@@ -39,9 +37,9 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
               begin: Alignment(dx, 0),
               end: Alignment(dx + 0.8, 0),
               colors: const [
-                Color(0xFFE6EEE8),
-                Color(0xFFF7FBF8),
-                Color(0xFFE6EEE8),
+                Color(0xFFECEEF0),
+                Color(0xFFF7F8F9),
+                Color(0xFFECEEF0),
               ],
             ).createShader(bounds);
           },
@@ -71,7 +69,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE6EEE8),
+        color: const Color(0xFFECEEF0),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -91,22 +89,11 @@ class SkeletonList extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         itemCount: count,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, _) => Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: MousumiColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: MousumiColors.border),
-          ),
-          child: const Column(
+        itemBuilder: (_, _) => const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SkeletonBox(width: 160, height: 16),
-              SizedBox(height: 10),
-              SkeletonBox(width: 220, height: 12),
-              SizedBox(height: 8),
-              SkeletonBox(width: 96, height: 12),
-            ],
+            children: [SkeletonBox(width: 180, height: 14), SizedBox(height: 10), SkeletonBox(width: 240, height: 11)],
           ),
         ),
       ),

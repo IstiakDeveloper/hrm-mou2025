@@ -27,7 +27,7 @@ const leaveApplicationResource = ResourceSpec(
   statusPath: 'status',
   facts: [
     ValueSpec('start_date', 'Start', format: ValueFormat.date),
-    ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+    ValueSpec('end_date', 'End', format: ValueFormat.date),
     ValueSpec('days', 'Days'),
   ],
   filters: [
@@ -43,7 +43,7 @@ const leaveApplicationResource = ResourceSpec(
     SectionSpec('Leave', values: [
       ValueSpec('leave_type.name', 'Leave Type'),
       ValueSpec('start_date', 'Start', format: ValueFormat.date),
-      ValueSpec('end_date', 'Completed', format: ValueFormat.date),
+      ValueSpec('end_date', 'End', format: ValueFormat.date),
       ValueSpec('days', 'Total Days'),
       ValueSpec('reason', 'Reason'),
       ValueSpec('applied_at', 'Applied At', format: ValueFormat.dateTime),
@@ -92,6 +92,7 @@ const leaveApplicationResource = ResourceSpec(
       fields: [FieldSpec('rejection_reason', 'Rejection Reason', kind: FieldKind.multiline, required: true)],
     ),
     ActionSpec(id: 'cancel', label: 'Cancel Application', path: 'leave/applications/{id}/cancel', icon: Icons.undo, permission: 'leave-applications.cancel', when: _canCancel, confirm: 'The leave application will be cancelled.', destructive: true),
+    ActionSpec(id: 'print', label: 'Print Application', path: 'leave/applications/{id}/pdf', method: 'GET', icon: Icons.print_outlined, permission: 'leave-applications.view', print: PrintOptions()),
     ActionSpec(id: 'document-1', label: 'View Document 1', path: 'leave/applications/{id}/document/0', method: 'GET', icon: Icons.attach_file, permission: 'leave-applications.view', when: _file1, download: true),
     ActionSpec(id: 'document-2', label: 'View Document 2', path: 'leave/applications/{id}/document/1', method: 'GET', icon: Icons.attach_file, permission: 'leave-applications.view', when: _file2, download: true),
     ActionSpec(id: 'document-3', label: 'View Document 3', path: 'leave/applications/{id}/document/2', method: 'GET', icon: Icons.attach_file, permission: 'leave-applications.view', when: _file3, download: true),

@@ -344,6 +344,7 @@ const myLoanApplications = ResourceSpec(
     ),
   ],
   actions: [
+    ActionSpec(id: 'print', label: 'Print Application', path: 'employee/loan/applications/{id}', method: 'GET', icon: Icons.print_outlined, print: PrintOptions()),
     ActionSpec(
       id: 'continue-pf',
       label: 'Correct & Submit',
@@ -506,7 +507,10 @@ const _applicationFilters = [
   ]),
 ];
 
+bool _hasForm(Record r) => readFirst(r, 'official_form|application.official_form') != null;
+
 const _applicationActions = [
+  ActionSpec(id: 'print', label: 'Print Form', path: 'loan-applications/{id}', method: 'GET', icon: Icons.print_outlined, when: _hasForm, print: PrintOptions()),
   ActionSpec(
     id: 'submit',
     label: 'Submit for Approval',

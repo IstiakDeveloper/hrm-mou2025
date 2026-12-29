@@ -22,7 +22,7 @@ extension StatusToneStyle on StatusTone {
       };
 }
 
-/// Status always carries an icon and text, never colour alone.
+/// Status as a small dot and text, never colour alone.
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.label, this.tone = StatusTone.info});
 
@@ -30,16 +30,14 @@ class StatusChip extends StatelessWidget {
   final StatusTone tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .55),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: tone.color.withValues(alpha: .10), borderRadius: BorderRadius.circular(999)),
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(tone.icon, size: 14, color: tone.color),
-            const SizedBox(width: 5),
-            Flexible(child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: tone.color, fontWeight: FontWeight.w600))),
+            Container(width: 6, height: 6, decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: tone.color, fontWeight: FontWeight.w500))),
           ],
         ),
       );

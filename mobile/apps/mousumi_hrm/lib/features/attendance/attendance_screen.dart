@@ -204,20 +204,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
     yield const SizedBox(height: 8);
     if (_history.isEmpty) yield const AppEmptyState(title: 'No Attendance Yet', icon: Icons.event_busy_outlined);
     for (final item in _history) {
-      yield Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: SoftCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(date(item.date), style: Theme.of(context).textTheme.titleSmall),
-                Text('${item.checkIn == null ? '—' : time(item.checkIn)} to ${item.checkOut == null ? '—' : time(item.checkOut)}', style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-            if (item.status != null) StatusChip(label: statusLabel(item.status), tone: statusTone(item.status)),
-          ]),
-        ),
+      yield PlainRow(
+        title: date(item.date),
+        subtitle: '${item.checkIn == null ? '—' : time(item.checkIn)} to ${item.checkOut == null ? '—' : time(item.checkOut)}',
+        trailing: item.status == null ? null : StatusChip(label: statusLabel(item.status), tone: statusTone(item.status)),
       );
     }
   }

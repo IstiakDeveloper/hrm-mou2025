@@ -19,8 +19,8 @@ void main() {
         final path = file.path.replaceAll(r'\', '/');
         if (!path.endsWith('.dart') || path.contains('/test/') || path.contains('/build/') || path.contains('/.dart_tool/')) continue;
         for (final (index, line) in file.readAsLinesSync().indexed) {
-          // Search keywords stay in both languages.
-          if (bangla.hasMatch(line) && !line.toLowerCase().contains('keywords')) left.add('$path:${index + 1}');
+          // Search keywords stay in both languages, and the paper language switch names Bangla in Bangla.
+          if (bangla.hasMatch(line.replaceAll("'বাংলা'", '')) && !line.toLowerCase().contains('keywords')) left.add('$path:${index + 1}');
         }
       }
     }
@@ -52,7 +52,7 @@ void main() {
 
   testWidgets('a module tile shows its count only when something waits', (tester) async {
     final leave = allModules.firstWhere((m) => m.id == 'leave');
-    Future<void> show() => tester.pumpWidget(MaterialApp(theme: MousumiTheme.light(), home: Scaffold(body: SizedBox(width: 160, height: 120, child: ModuleTile(key: UniqueKey(), module: leave, large: true)))));
+    Future<void> show() => tester.pumpWidget(MaterialApp(theme: MousumiTheme.light(), home: Scaffold(body: SizedBox(width: 160, height: 120, child: ModuleTile(key: UniqueKey(), module: leave)))));
     await show();
     expect(find.byType(PendingBadge), findsNothing);
     inbox.approvals = [{'path': 'leave/applications/5'}];

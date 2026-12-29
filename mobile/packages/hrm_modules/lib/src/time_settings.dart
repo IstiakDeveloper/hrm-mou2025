@@ -188,7 +188,7 @@ const attendanceSettingResource = ResourceSpec(
   searchParam: null,
   facts: [
     ValueSpec('work_start_time', 'Start', format: ValueFormat.time),
-    ValueSpec('work_end_time', 'Completed', format: ValueFormat.time),
+    ValueSpec('work_end_time', 'End', format: ValueFormat.time),
     ValueSpec('late_threshold_minutes', 'Late Grace (minutes)'),
     ValueSpec('half_day_hours', 'Half Day (hours)'),
     ValueSpec('allow_multi_day_movement', 'Multi-day movement', format: ValueFormat.yesNo),

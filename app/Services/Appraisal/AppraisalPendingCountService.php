@@ -200,6 +200,7 @@ class AppraisalPendingCountService
                 ->get([
                     $table.'.id',
                     $table.'.status',
+                    $table.'.employee_id',
                     'employees.pin',
                     'employees.name_en',
                 ]);
@@ -209,6 +210,7 @@ class AppraisalPendingCountService
                     'module' => 'appraisal',
                     'kind' => $key,
                     'id' => (int) $row->id,
+                    'employee_id' => $row->employee_id,
                     'title' => $labels[$key] ?? 'Appraisal',
                     'subtitle' => trim(($row->pin ? $row->pin.' — ' : '').($row->name_en ?? '')),
                     'status' => $row->status,

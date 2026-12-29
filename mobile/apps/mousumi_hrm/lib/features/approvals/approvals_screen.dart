@@ -43,12 +43,12 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
           final query = latinDigits(_query.trim().toLowerCase());
           final rows = [
             for (final row in inbox.approvals)
-              if ((_module == null || row['module'] == _module) && '${row['title']} ${row['subtitle']}'.toLowerCase().contains(query)) row,
+              if ((_module == null || row['module'] == _module) && '${row['title']} ${row['subtitle']} ${row['position'] ?? ''}'.toLowerCase().contains(query)) row,
           ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 10), child: Text('Approve', style: Theme.of(context).textTheme.headlineMedium)),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 10), child: Text('Approvals', style: Theme.of(context).textTheme.headlineMedium)),
               if (inbox.approvals.isNotEmpty) ...[
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(decoration: const InputDecoration(hintText: 'Name or PIN', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value))),
                 SingleChildScrollView(
@@ -81,33 +81,56 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       child: rows.isEmpty
           ? ListView(children: const [SizedBox(height: 60), AppEmptyState(icon: Icons.task_alt, title: 'No Pending Approvals', message: 'Items that need your decision will appear here.')])
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               itemCount: rows.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final row = rows[index];
-                final theme = Theme.of(context).textTheme;
-                final summary = '${row['summary'] ?? ''}'.replaceAllMapped(RegExp(r'\d{4}-\d{2}-\d{2}'), (m) => date(m.group(0)));
-                return SoftCard(
-                  onTap: () => _open(row),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [Text('${row['subtitle']}', style: theme.titleMedium), StatusChip(label: statusLabel(row['stage'] ?? row['status']), tone: StatusTone.warning)],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(['${row['title']}', if (summary.isNotEmpty) summary].join(' · '), style: theme.bodyMedium),
-                      if (row['amount'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(money(row['amount']), style: theme.titleMedium?.copyWith(color: MousumiColors.brandPrimary))),
-                      if (row['submitted_at'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Submitted: ${date(row['submitted_at'])}', style: theme.bodySmall)),
-                    ],
-                  ),
-                );
-              },
+              separatorBuilder: (_, _) => const Divider(),
+              itemBuilder: (context, index) => ApprovalRow(rows[index], holder: inbox.holders['${rows[index]['path']}'], onTap: () => _open(rows[index])),
             ),
+    );
+  }
+}
+
+/// Who asked, for what, and whose decision it waits for.
+class ApprovalRow extends StatelessWidget {
+  const ApprovalRow(this.row, {super.key, this.holder, this.onTap});
+
+  final Record row;
+  final String? holder;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final summary = '${row['summary'] ?? ''}'.replaceAllMapped(RegExp(r'\d{4}-\d{2}-\d{2}'), (m) => date(m.group(0)));
+    final position = '${row['position'] ?? ''}';
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: Text('${row['subtitle']}', style: theme.bodyLarge?.copyWith(fontWeight: FontWeight.w500))),
+                if (row['amount'] != null) ...[const SizedBox(width: 12), Text(money(row['amount']), style: theme.titleSmall)],
+              ],
+            ),
+            if (position.isNotEmpty) Text(position, style: theme.bodyMedium),
+            const SizedBox(height: 4),
+            Text(['${row['title']}', if (summary.isNotEmpty) summary].join('  ·  '), style: theme.bodyMedium?.copyWith(color: MousumiColors.textPrimary)),
+            Text(
+              [
+                holder == null ? statusLabel(row['stage'] ?? row['status']) : 'Waiting for $holder',
+                if (row['submitted_at'] != null) date(row['submitted_at']),
+              ].join('  ·  '),
+              style: theme.bodySmall,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

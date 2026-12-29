@@ -273,5 +273,8 @@ const dailyBranchSummaryResource = ResourceSpec(
     SectionSpec('On Duty', listPath: 'employeesByStatus.on_duty', itemTitle: 'name', itemValues: _person),
     SectionSpec('Present', listPath: 'employeesByStatus.present', itemTitle: 'name', itemValues: _person),
   ],
+  pageActions: [
+    ActionSpec(id: 'print', label: 'Print Summary', path: 'attendance/daily-branch-summary', method: 'GET', icon: Icons.print_outlined, permission: 'attendance.view', print: PrintOptions()),
+  ],
   keywords: 'branch daily summary শাখা দৈনিক সারাংশ উপস্থিতি',
 );
