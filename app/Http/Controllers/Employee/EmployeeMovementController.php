@@ -112,7 +112,7 @@ class EmployeeMovementController extends Controller
         $filename = "movement_report_{$employee->employee_id}_{$fileStartDate}_to_{$fileEndDate}.pdf";
 
         // Generate PDF
-        $pdf = PDF::loadView('pdf.employee-movements', [
+        $pdf = ProjectPdf::loadView('pdf.employee-movements', [
             'employee' => $employee,
             'movements' => $movements,
             'startDate' => $startDate ? Carbon::parse($startDate)->format('d M, Y') : 'All Time',

@@ -334,7 +334,7 @@ class FixedAssetDepreciationService
             }
         }
 
-        return compact('rolledBack', 'errors');
+        return ['rolled_back' => $rolledBack, 'errors' => $errors];
     }
 
     public function recalculateAssetFromEntries(FixedAsset $asset): void

@@ -119,7 +119,7 @@ class AssetPurchaseService
                 }
                 $manualCodes = array_slice($manualCodes, 0, $quantity);
 
-                $subCategory = $itemData['asset_sub_category_id']
+                $subCategory = ($itemData['asset_sub_category_id'] ?? null)
                     ? AssetSubCategory::query()->find($itemData['asset_sub_category_id'])
                     : null;
 

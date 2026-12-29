@@ -121,11 +121,14 @@ use Inertia\Inertia;
         ->name('employees.salary-assignment-preview')
         ->middleware('permission:employees.view');
 
-    Route::middleware(['permission:employees.view'])->group(function () {
+    Route::middleware(['permission:employees.view', \App\Http\Middleware\EnsureEmployeeVisible::class])->group(function () {
         Route::get('employees/export.xlsx', [EmployeeController::class, 'exportXlsx'])
             ->name('employees.export');
 
-        Route::resource('employees', EmployeeController::class)->parameters(['employees' => 'employee']);
+        Route::resource('employees', EmployeeController::class)->parameters(['employees' => 'employee'])
+            ->middlewareFor(['create', 'store'], 'permission:employees.create')
+            ->middlewareFor(['edit', 'update'], 'permission:employees.edit')
+            ->middlewareFor('destroy', 'permission:employees.delete');
 
         Route::patch('employees/{employee}/status', [EmployeeController::class, 'updateStatus'])
             ->name('employees.update-status')

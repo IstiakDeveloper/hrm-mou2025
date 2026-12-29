@@ -140,7 +140,10 @@ class HolidayController extends Controller
      */
     public function edit(Holiday $holiday)
     {
-        $holiday->applicable_branches = json_decode($holiday->applicable_branches);
+        // The model casts this to an array; older rows were saved as an encoded string.
+        if (is_string($holiday->applicable_branches)) {
+            $holiday->applicable_branches = json_decode($holiday->applicable_branches, true);
+        }
         $branches = Branch::all();
 
         return Inertia::render('holiday/edit', [

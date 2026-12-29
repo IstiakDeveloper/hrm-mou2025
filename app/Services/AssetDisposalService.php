@@ -119,7 +119,7 @@ class AssetDisposalService
             }
         }
 
-        return compact('disposed', 'skipped', 'errors', 'batch_reference');
+        return compact('disposed', 'skipped', 'errors') + ['batch_reference' => $batchReference];
     }
 
     public function approve(AssetDisposal $disposal, ?string $reviewNotes, ?int $userId): void

@@ -47,7 +47,7 @@ class SalaryHeadModificationController extends Controller
             ->where('is_active', true);
 
         if ($request->filled('branch_id')) {
-            $query->whereHas('employee', fn ($q) => $q->where('branch_id', $request->input('branch_id')));
+            $query->whereHas('employee', fn ($q) => $q->where('current_branch_id', $request->input('branch_id')));
         }
 
         if ($request->filled('department_id')) {
@@ -71,7 +71,7 @@ class SalaryHeadModificationController extends Controller
                 $q->whereHas('employee', function ($eq) use ($search) {
                     $eq->whereRaw('LOWER(pin) LIKE ?', ["%{$search}%"])
                         ->orWhereRaw('LOWER(name_en) LIKE ?', ["%{$search}%"])
-                        ->orWhereRaw('LOWER(full_name_en) LIKE ?', ["%{$search}%"]);
+                        ->orWhereRaw('LOWER(name_bn) LIKE ?', ["%{$search}%"]);
                 })->orWhereRaw('LOWER(reason) LIKE ?', ["%{$search}%"]);
             });
         }

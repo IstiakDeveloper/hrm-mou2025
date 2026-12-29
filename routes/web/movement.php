@@ -122,7 +122,7 @@ use Inertia\Inertia;
         Route::delete('/{payment}', [MovementLogBookPaymentController::class, 'destroy'])->name('destroy');
     });
 
-    Route::prefix('movements')->name('movements.')->group(function () {
+    Route::prefix('movements')->name('movements.')->middleware(\App\Http\Middleware\EnsureEmployeeVisible::class)->group(function () {
         // View movements
         Route::get('/', [MovementController::class, 'index'])
             ->name('index')
