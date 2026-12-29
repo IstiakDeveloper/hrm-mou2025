@@ -42,3 +42,11 @@ Name: "{autodesktop}\Mousumi HRM"; Filename: "{app}\MousumiHRM.exe"; Tasks: desk
 
 [Run]
 Filename: "{app}\MousumiHRM.exe"; Description: "Open Mousumi HRM"; Flags: nowait postinstall skipifsilent
+; Started by the app itself: open the new version again.
+Filename: "{app}\MousumiHRM.exe"; Flags: nowait skipifnotsilent; Check: IsUpdate
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

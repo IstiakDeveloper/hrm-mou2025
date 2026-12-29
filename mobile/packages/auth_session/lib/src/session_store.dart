@@ -9,6 +9,8 @@ class SessionStore {
   static const _deviceIdKey = 'mousumi.device_id';
   static const _biometricKey = 'mousumi.biometric_unlock';
 
+  static const _updateLaterKey = 'mousumi.update_later';
+
   final FlutterSecureStorage _storage;
   String? _token;
   Future<String>? _deviceId;
@@ -36,6 +38,11 @@ class SessionStore {
     await _storage.write(key: _deviceIdKey, value: created);
     return created;
   }
+
+  /// When the user last chose Later for an update, as `version|time`.
+  Future<String?> readUpdateLater() => _read(_updateLaterKey);
+
+  Future<void> writeUpdateLater(String value) => _storage.write(key: _updateLaterKey, value: value);
 
   Future<bool> biometricEnabled() async => await _read(_biometricKey) == '1';
 

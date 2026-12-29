@@ -12,6 +12,7 @@ import '../features/locks/absent_resolution_screen.dart';
 import '../features/locks/penalty_lock_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/device_unlock_gate.dart';
+import '../features/update/update_gate.dart';
 import 'inbox_counter.dart';
 
 class MousumiApp extends StatelessWidget {
@@ -27,7 +28,7 @@ class MousumiApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         // Chips and lists scroll by dragging with a mouse too.
         scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-        home: const RootGate(),
+        home: const UpdateGate(child: RootGate()),
       );
 }
 

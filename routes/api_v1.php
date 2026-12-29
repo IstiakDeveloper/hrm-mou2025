@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\API\V1\AppReleaseController;
 use App\Http\Controllers\API\V1\ApprovalsController;
 use App\Http\Controllers\API\V1\AttendanceController;
 use App\Http\Controllers\API\V1\AuthController;
@@ -31,6 +32,12 @@ Route::prefix('v1')
         Route::get('/auth/branches', BranchDirectoryController::class)
             ->middleware('throttle:30,1')
             ->name('api.v1.auth.branches');
+
+        // A whole office may share one address, hence the high limit.
+        Route::get('/app-release/{platform}', AppReleaseController::class)
+            ->whereIn('platform', ['android', 'windows'])
+            ->middleware('throttle:240,1')
+            ->name('api.v1.app-release');
 
         Route::get('/office-map', [OpsController::class, 'officeMap'])
             ->middleware('throttle:60,1')

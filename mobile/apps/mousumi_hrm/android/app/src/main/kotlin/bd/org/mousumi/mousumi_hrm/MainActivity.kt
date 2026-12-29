@@ -19,6 +19,7 @@ import java.io.FileOutputStream
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        registerAppUpdate(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mousumi/print").setMethodCallHandler { call, result ->
             try {
                 val name = call.argument<String>("name") ?: "Document"

@@ -1,0 +1,24 @@
+{
+    "android": {
+        "version": "3.1.0",
+        "minimum": "0.0.0",
+        "path": "/downloads/Mousumi-HRM.apk",
+        "size": 40024189,
+        "sha256": "913efccef80e71b1d1bbf16cf7086d2abd561ae09231b851c25f45fc759ab0e4",
+        "signature": "zEisxqIRKXGJwZrBqlSS7sWnsIfZawmBstHOSO2aPzh/OTI9JUdYkd0mzYGGpUcI+qoZzIX8fPD/4EtOoDHGAw==",
+        "notes": [
+            "The app now tells you about new versions and installs them for you."
+        ]
+    },
+    "windows": {
+        "version": "3.1.0",
+        "minimum": "0.0.0",
+        "path": "/downloads/Mousumi-HRM-Setup.exe",
+        "size": 12326290,
+        "sha256": "8d187eaca201ac3b2a7cd1e9038eb3d47ec5b5757d25e1bf8997433ea8f449ed",
+        "signature": "mRBDBePJxrH6NN0wxcT1FBFM+rObhPABfp1MGxybsgeJamgIsuoClbw2dRDXPVvy+aq9jgaD26J2aNvOh+qHAw==",
+        "notes": [
+            "The app now tells you about new versions and installs them for you."
+        ]
+    }
+}

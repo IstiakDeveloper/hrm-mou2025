@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:resource_kit/resource_kit.dart';
 
 import '../inbox/inbox_screen.dart';
+import '../update/app_updater.dart';
+import '../update/update_gate.dart';
 import 'profile_screen.dart';
 import 'security_screen.dart';
 
@@ -13,6 +15,16 @@ class MeScreen extends StatelessWidget {
   Future<void> _logout(BuildContext context) async {
     final agreed = await confirmAction(context, const ActionSpec(id: 'logout', label: 'Log Out', path: '', icon: Icons.logout, confirm: 'Log out from this device?'), const {});
     if (agreed) await ServiceLocator.session.logout();
+  }
+
+  Future<void> _update(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final reached = await AppUpdater.instance.check();
+    if (AppUpdater.instance.release != null) {
+      if (context.mounted) await showUpdateDialog(context);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(reached ? 'You have the latest version.' : 'Could not check for updates. Check the internet connection.')));
+    }
   }
 
   @override
@@ -40,6 +52,13 @@ class MeScreen extends StatelessWidget {
         if (data.employee != null) _Item(icon: Icons.badge_outlined, title: 'My Profile & Signature', onTap: () => open(const ProfileScreen())),
         _Item(icon: Icons.notifications_outlined, title: 'Notices & Notifications', onTap: () => open(const InboxScreen())),
         if (!data.isBranchAccount) _Item(icon: Icons.shield_outlined, title: 'Password & Security', onTap: () => open(const SecurityScreen())),
+        ListenableBuilder(
+          listenable: AppUpdater.instance,
+          builder: (context, _) {
+            final version = AppUpdater.instance.release?.version;
+            return _Item(icon: Icons.system_update_alt, title: version == null ? 'Check for Updates' : 'Update to Version $version', onTap: () => _update(context));
+          },
+        ),
         _Item(icon: Icons.logout, title: 'Log Out', onTap: () => _logout(context)),
         const SizedBox(height: 18),
         Text('Version ${ServiceLocator.env.appVersion}', textAlign: TextAlign.center, style: theme.bodySmall),

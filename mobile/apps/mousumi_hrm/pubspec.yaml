@@ -1,7 +1,7 @@
 name: mousumi_hrm
 description: Mousumi HRM for Android and Windows.
 publish_to: "none"
-version: 3.0.0+14
+version: 3.1.0+15
 
 environment:
   sdk: ^3.8.0
@@ -23,15 +23,18 @@ dependencies:
     path: ../../packages/hrm_modules
   resource_kit:
     path: ../../packages/resource_kit
+  crypto: any
+  cryptography: ^2.7.0
+  dio: any
   geolocator: any
   local_auth: any
+  path_provider: any
   url_launcher: any
   webview_flutter: ^4.14.1
   webview_win_floating:
     path: ../../packages/webview_win_floating
 
 dev_dependencies:
-  dio: any
   flutter_test:
     sdk: flutter
   integration_test:

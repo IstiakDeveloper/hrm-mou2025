@@ -37,14 +37,32 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1    # emulator
 
 Demo users are `demo_admin`, `demo_hr`, `demo_bm`, `demo_staff` and others in `MobileDemoSeeder`. The password is `password`; branch PIN is `1234`. The seeder refuses to run in production.
 
-## Release APK
+## Release
 
-1. Copy `android/key.properties.example` to `android/key.properties` and point it at the release keystore. Keep both outside git. Losing the keystore means existing installs can no longer be updated.
-2. Build:
+Installed apps from 3.1.0 on offer a new version by themselves once it is deployed.
+
+1. Raise `version` in `apps/mousumi_hrm/pubspec.yaml`, both the version and the number after `+`.
+2. Copy `android/key.properties.example` to `android/key.properties` and point it at the release keystore. Keep both outside git.
+3. Build:
 
 ```bash
-flutter build apk --release --dart-define=FLAVOR=production --dart-define=APP_VERSION=2.0.0
+cd mobile/apps/mousumi_hrm
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=FLAVOR=production --dart-define=APP_VERSION=<version>
+source ~/develop/win/env.sh && bash windows/installer/build.sh
 ```
+
+4. Publish each file from the project root. This copies it to `public/downloads`, signs it and updates `resources/app-releases.json`:
+
+```bash
+php mobile/tools/publish_release.php android <apk> --note="What changed"
+php mobile/tools/publish_release.php windows <setup.exe> --note="What changed"
+```
+
+Add `--minimum=x.y.z` only when older versions no longer work; those users must then update before they can continue.
+
+5. Run `tests/Feature/Mobile/AppReleaseTest.php`, commit and deploy.
+
+The release keystore and `update-signing.key` live in `~/mousumi-signing`. Back both up: without them installed apps cannot be updated. Never commit them.
 
 Production uses `https://hrm.mousumibd.org/api/v1`. Release builds refuse plain HTTP.
 

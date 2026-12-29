@@ -114,6 +114,13 @@ class MousumiApiClient {
     return [for (final row in response.data?['data'] as List? ?? const []) Map<String, dynamic>.from(row as Map)];
   }
 
+  /// Newest published app for `android` or `windows`; null when none is.
+  Future<Map<String, dynamic>?> appRelease(String platform) async {
+    final response = await _dio.get<Map<String, dynamic>>('app-release/$platform');
+    final data = response.data?['data'];
+    return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
+
   /// Website reports and extra pages this user may open, by module id.
   Future<Map<String, DesktopPages>> desktopMenu() async {
     final response = await _dio.get<Map<String, dynamic>>('desktop-menu');
