@@ -37,7 +37,7 @@ Future<bool> runAction(BuildContext context, ActionSpec action, Record record, {
   final agreed = await confirmAction(context, action, record);
   if (!agreed || !context.mounted) return false;
 
-  final result = await _withProgress(context, () => scope.gateway.send(action.method, path, body: action.fixed));
+  final result = await withProgress(context, () => scope.gateway.send(action.method, path, body: action.fixed));
   if (result == null) return false;
   scope.onChanged?.call();
   if (context.mounted) showMessage(context, result.warning ?? result.message ?? 'Done successfully.', error: result.warning != null);
@@ -46,12 +46,12 @@ Future<bool> runAction(BuildContext context, ActionSpec action, Record record, {
 
 Future<void> downloadFile(BuildContext context, String path, {String method = 'GET', Record query = const {}, Record? body}) async {
   final scope = ResourceScope.of(context);
-  final file = await _withProgress(context, () => scope.gateway.download(path, method: method, query: query, body: body));
+  final file = await withProgress(context, () => scope.gateway.download(path, method: method, query: query, body: body));
   if (file == null) return;
   if (context.mounted) await showDownloadedFile(context, file);
 }
 
-Future<T?> _withProgress<T>(BuildContext context, Future<T> Function() task) async {
+Future<T?> withProgress<T>(BuildContext context, Future<T> Function() task) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   showDialog<void>(context: context, barrierDismissible: false, builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())));
   try {

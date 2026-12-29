@@ -12,6 +12,7 @@ use App\Services\Appraisal\AppraisalListQuery;
 use App\Services\Appraisal\AppraisalTemplateCache;
 use App\Services\OrganogramAccessService;
 use App\Services\PromotionEvaluationWorkflowService;
+use App\Support\EvaluationVisibility;
 use App\Support\AppraisalRequiredFields;
 use App\Support\MonthlyListFilters;
 use Carbon\Carbon;
@@ -64,6 +65,8 @@ class PromotionEvaluationController extends Controller
         }
 
         // HR & ED can see all
+
+        EvaluationVisibility::constrain($query, $user);
 
         MonthlyListFilters::apply($request, $query, 'promotions.evaluations.index', ['search', 'status', 'form_type', 'per_page']);
 

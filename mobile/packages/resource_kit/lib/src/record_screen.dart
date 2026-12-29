@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'action_runner.dart';
 import 'format.dart';
+import 'record_actions.dart';
 import 'scope.dart';
 import 'spec.dart';
 
@@ -44,21 +45,17 @@ class _RecordScreenState extends State<RecordScreen> {
   }
 
   Future<void> _load() async {
-    final path = widget.spec.detailPath;
-    if (path == null) return;
+    if (widget.spec.detailPath == null) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final page = await widget.scope.gateway.page(fillPath(path, widget.record));
+      final loaded = await loadRecord(widget.scope.gateway, widget.spec, widget.record);
       if (!mounted) return;
-      final prop = widget.spec.detailProp;
-      final found = prop == null ? page.props.values.whereType<Map>().where((value) => '${value['id']}' == '${widget.record['id']}').firstOrNull : readPath(page.props, prop);
-      final detail = found is Map && found['data'] is Map && found['id'] == null ? found['data'] : found;
       setState(() {
-        _props = page.props;
-        _record = {...widget.record, if (detail is Map) ...Record.from(detail)};
+        _props = loaded.props;
+        _record = loaded.record;
       });
     } catch (error) {
       if (mounted) setState(() => _error = error);
@@ -197,10 +194,23 @@ class RecordHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(formatValue(readFirst(record, spec.titlePath)), style: theme.headlineSmall),
-        if (subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(subtitle, style: theme.bodyMedium)),
+        Row(
+          children: [
+            spec.avatar(record, size: 52),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatValue(readFirst(record, spec.titlePath)), style: theme.titleLarge),
+                  if (subtitle.isNotEmpty) Text(subtitle, style: theme.bodyMedium),
+                ],
+              ),
+            ),
+          ],
+        ),
         if (spec.amountPath != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(money(readFirst(record, spec.amountPath!)), style: theme.displaySmall)),
-        if (status != null) Padding(padding: const EdgeInsets.only(top: 8), child: StatusChip(label: statusLabel(status), tone: statusTone(status))),
+        if (status != null) Padding(padding: const EdgeInsets.only(top: 14), child: StatusChip(label: statusLabel(status), tone: statusTone(status))),
         if (holder != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Waiting for $holder', style: theme.bodyMedium)),
       ],
     );

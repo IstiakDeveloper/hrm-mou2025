@@ -391,3 +391,62 @@ it('shows the applicant position in the approval inbox', function () {
     demo('bm');
     $this->getJson('/api/v1/approvals')->assertOk()->assertJsonPath('data.0.position', 'Field Officer · Demo North Branch');
 });
+
+function titled(string $key, string $designation): User
+{
+    $user = User::query()->where('username', 'demo_'.$key)->firstOrFail();
+    $id = \App\Models\Designation::query()->firstOrCreate(['name' => $designation], ['department_id' => $user->employee->department_id])->id;
+    $user->employee->forceFill(['designation_id' => $id])->save();
+
+    return demo($key);
+}
+
+function appraisalIn(string $employeeKey, string $model = \App\Models\PromotionEvaluation::class): \Illuminate\Database\Eloquent\Model
+{
+    $employee = User::query()->where('username', 'demo_'.$employeeKey)->firstOrFail()->employee->load('branch.regionalOffice');
+    $row = (new $model)->forceFill([
+        'employee_id' => $employee->id,
+        'initiator_id' => User::query()->where('username', 'demo_admin')->value('id'),
+        'branch_id' => $employee->current_branch_id,
+        'regional_office_id' => $employee->branch->regional_office_id,
+        'zone_id' => $employee->branch->regionalOffice?->zone_id,
+        'form_type' => 'officer_abm',
+        'status' => 'submitted_to_hr',
+    ]);
+    $row->saveQuietly();
+
+    return $row;
+}
+
+const APPRAISALS = ['promotion-evaluations', 'confirmation-evaluations', 'probation-increment-evaluations', 'trainee-evaluations'];
+
+it('keeps appraisals away from staff whose title only contains manager', function (string $title) {
+    appraisalIn('south_staff');
+    titled('staff', $title);
+
+    $granted = $this->getJson('/api/v1/bootstrap')->assertOk()->json('bootstrap.permissions');
+    foreach (APPRAISALS as $path) {
+        expect($granted)->not->toContain($path.'.view');
+        $this->getJson("/api/v1/app/{$path}")->assertForbidden();
+    }
+})->with(['Asst. Manager (IT)', 'Manager Audit', 'Senior Manager (Accounts)']);
+
+it('shows a line manager only the appraisals of their own office', function (string $key) {
+    $north = appraisalIn('staff');
+    $south = appraisalIn('south_staff');
+    $key === 'staff' ? titled('staff', 'Branch Manager') : demo($key);
+
+    $ids = collect($this->getJson('/api/v1/app/promotion-evaluations')->assertOk()->json('props.evaluations.data'))->pluck('id');
+    expect($ids->all())->toBe([$north->id]);
+    $this->getJson("/api/v1/app/promotion-evaluations/{$north->id}")->assertOk();
+    $this->getJson("/api/v1/app/promotion-evaluations/{$south->id}")->assertForbidden();
+    $this->getJson("/api/v1/app/promotion-evaluations/{$south->id}/print")->assertForbidden();
+})->with(['bm', 'staff']);
+
+it('still shows every appraisal to the reviewers at Head Office', function (string $key) {
+    $rows = [appraisalIn('staff'), appraisalIn('south_staff')];
+    demo($key);
+    foreach ($rows as $row) {
+        $this->getJson("/api/v1/app/promotion-evaluations/{$row->id}")->assertOk();
+    }
+})->with(['admin', 'hr', 'ed', 'director', 'ad']);

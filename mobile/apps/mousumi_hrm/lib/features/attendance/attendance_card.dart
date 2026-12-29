@@ -54,18 +54,37 @@ class _AttendanceCardState extends State<AttendanceCard> with WidgetsBindingObse
             _ when status.eligibleBranches.isEmpty => ('Not Checked In Yet', 'Branch GPS area is not set', 'Details'),
             _ => ('Not Checked In Yet', date(status.date), 'Check In'),
           };
-          return SoftCard(
-            onTap: _open,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  const Icon(Icons.fingerprint, color: MousumiColors.brandPrimary, size: 30),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: theme.titleMedium), Text(detail, style: theme.bodyMedium)])),
-                ]),
-                if (button != null) ...[const SizedBox(height: 14), PrimaryButton(label: button, onPressed: _open)],
-              ],
+          return Material(
+            color: MousumiColors.brandPrimary,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _open,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: theme.titleMedium?.copyWith(color: MousumiColors.onPrimary)),
+                          const SizedBox(height: 2),
+                          Text(detail, style: theme.bodyMedium?.copyWith(color: const Color(0xFFD9F0E2))),
+                        ],
+                      ),
+                    ),
+                    if (button != null) ...[
+                      const SizedBox(width: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: MousumiColors.surface, foregroundColor: MousumiColors.brandPrimary, minimumSize: const Size(48, 44)),
+                        onPressed: _open,
+                        child: Text(button),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           );
         },

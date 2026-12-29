@@ -13,6 +13,8 @@ abstract final class MousumiTypography {
       fontFamily: family,
       fontFamilyFallback: fallback,
       height: 1.4,
+      // Material adds wide tracking by default, which looks loose in lists.
+      letterSpacing: 0,
     );
 
     return TextTheme(

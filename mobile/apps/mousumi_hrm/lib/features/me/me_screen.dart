@@ -26,7 +26,7 @@ class MeScreen extends StatelessWidget {
         Text('Me', style: theme.headlineMedium),
         const SizedBox(height: 14),
         Row(children: [
-          CircleAvatar(radius: 28, backgroundColor: MousumiColors.primarySubtle, child: Text(data.user.name.characters.first, style: theme.titleLarge?.copyWith(color: MousumiColors.brandPrimary))),
+          InitialsAvatar(name: data.user.name, size: 56),
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

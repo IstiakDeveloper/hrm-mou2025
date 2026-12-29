@@ -293,7 +293,7 @@ const logBookPaymentResource = ResourceSpec(
   statusPath: 'status',
   amountPath: 'total_amount',
   facts: [
-    ValueSpec('period_month', 'Month'),
+    ValueSpec('period_month', 'Month', format: ValueFormat.month),
     ValueSpec('period_year', 'Year', format: ValueFormat.text),
     ValueSpec('billed_official_km', 'Billed km'),
     ValueSpec('entry_count', 'Trip'),
@@ -314,7 +314,7 @@ const logBookPaymentResource = ResourceSpec(
       ],
     ),
     FieldSpec('period_month', 'Month', kind: FieldKind.select, options: monthOptions),
-    FieldSpec('period_year', 'Year', kind: FieldKind.number, min: 2020, max: 2100),
+    FieldSpec('period_year', 'Year', kind: FieldKind.year),
   ],
   summary: [
     ValueSpec('myPendingCounts.total', 'Waiting for me'),
@@ -326,7 +326,7 @@ const logBookPaymentResource = ResourceSpec(
   sections: [
     SectionSpec('Bill', values: [
       ValueSpec('voucher_no', 'Voucher Number', format: ValueFormat.text),
-      ValueSpec('period_month', 'Month'),
+      ValueSpec('period_month', 'Month', format: ValueFormat.month),
       ValueSpec('period_year', 'Year', format: ValueFormat.text),
       ValueSpec('total_official_km', 'Total Official km'),
       ValueSpec('km_limit', 'km Limit'),
@@ -363,8 +363,8 @@ const logBookPaymentResource = ResourceSpec(
     when: _canProcess,
     confirm: 'All your unpaid log books up to the end of the month will be included in this bill.',
     fields: [
-      FieldSpec('period_month', 'Month', kind: FieldKind.select, required: true, options: monthOptions),
-      FieldSpec('period_year', 'Year', kind: FieldKind.number, required: true, min: 2020, max: 2100),
+      FieldSpec('period_month', 'Month', kind: FieldKind.select, required: true, options: monthOptions, initial: 'current-month'),
+      FieldSpec('period_year', 'Year', kind: FieldKind.year, required: true, initial: 'current-year'),
     ],
   ),
   actions: [

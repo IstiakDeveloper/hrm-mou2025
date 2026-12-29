@@ -72,6 +72,17 @@ abstract final class MousumiTheme {
         backgroundColor: MousumiColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       ),
+      chipTheme: ChipThemeData(
+        showCheckmark: false,
+        backgroundColor: MousumiColors.fill,
+        selectedColor: MousumiColors.brandPrimary,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        labelStyle: textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w500,
+          color: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.selected) ? MousumiColors.onPrimary : MousumiColors.textPrimary),
+        ),
+      ),
       dividerTheme: const DividerThemeData(color: MousumiColors.border, space: 1),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: MousumiColors.brandPrimary, foregroundColor: MousumiColors.onPrimary, elevation: 1, focusElevation: 1, highlightElevation: 2, shape: CircleBorder()),
       navigationBarTheme: NavigationBarThemeData(

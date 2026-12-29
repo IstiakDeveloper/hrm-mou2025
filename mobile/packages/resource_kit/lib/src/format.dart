@@ -1,6 +1,6 @@
 import 'package:design_system/design_system.dart';
 
-enum ValueFormat { auto, text, money, number, date, dateTime, time, yesNo, status, percent }
+enum ValueFormat { auto, text, money, number, date, dateTime, time, month, yesNo, status, percent }
 
 dynamic readPath(dynamic source, String path) {
   dynamic value = source;
@@ -58,6 +58,9 @@ String date(Object? value) {
   return d == null ? '${value ?? '—'}' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
+/// `8 Jan 2027`, for lists where space is short.
+String shortDates(String text) => text.replaceAllMapped(RegExp(_months.join('|')), (m) => m.group(0)!.substring(0, 3));
+
 /// Current Bangladesh time, whatever time zone the phone is set to.
 DateTime dhakaNow() {
   final now = DateTime.now().toUtc().add(const Duration(hours: 6));
@@ -84,6 +87,7 @@ String formatValue(Object? value, [ValueFormat format = ValueFormat.auto]) {
     ValueFormat.date => date(value),
     ValueFormat.dateTime => '${date(value)}, ${time(value)}',
     ValueFormat.time => time(value),
+    ValueFormat.month => switch (int.tryParse('$value')) { final number? when number >= 1 && number <= 12 => monthName(number), _ => '$value' },
     ValueFormat.number => '$value',
     ValueFormat.percent => '$value%',
     ValueFormat.status => statusLabel(value),

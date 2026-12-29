@@ -13,6 +13,7 @@ use App\Services\Appraisal\AppraisalListQuery;
 use App\Services\Appraisal\AppraisalTemplateCache;
 use App\Services\ConfirmationEvaluationWorkflowService;
 use App\Services\OrganogramAccessService;
+use App\Support\EvaluationVisibility;
 use App\Support\AppraisalRequiredFields;
 use App\Support\MonthlyListFilters;
 use Illuminate\Http\Request;
@@ -65,6 +66,8 @@ class ConfirmationEvaluationController extends Controller
             }
             $query->whereIn('zone_id', $zoneIds);
         }
+
+        EvaluationVisibility::constrain($query, $user);
 
         MonthlyListFilters::apply($request, $query, 'confirmation.evaluations.index', ['search', 'status', 'form_type', 'per_page']);
 

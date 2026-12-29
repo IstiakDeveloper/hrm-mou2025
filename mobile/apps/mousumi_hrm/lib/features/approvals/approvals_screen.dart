@@ -17,6 +17,13 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   String? _module;
   String _query = '';
 
+  /// Decide without leaving the list.
+  Future<void> _act(Record row) async {
+    final target = resourceForPath('${row['path']}');
+    if (target == null) return _open(row);
+    if (await showRowActions(context, target.spec, {'id': target.id}, onDetails: () => _open(row))) InboxCounter.instance.refresh();
+  }
+
   Future<void> _open(Record row) async {
     final target = resourceForPath('${row['path']}');
     final scope = ResourceScope.of(context);
@@ -84,7 +91,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               itemCount: rows.length,
               separatorBuilder: (_, _) => const Divider(),
-              itemBuilder: (context, index) => ApprovalRow(rows[index], holder: inbox.holders['${rows[index]['path']}'], onTap: () => _open(rows[index])),
+              itemBuilder: (context, index) => ApprovalRow(rows[index], holder: inbox.holders['${rows[index]['path']}'], onTap: () => _open(rows[index]), onAction: () => _act(rows[index])),
             ),
     );
   }
@@ -92,7 +99,9 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
 
 /// Who asked, for what, and whose decision it waits for.
 class ApprovalRow extends StatelessWidget {
-  const ApprovalRow(this.row, {super.key, this.holder, this.onTap});
+  const ApprovalRow(this.row, {super.key, this.holder, this.onTap, this.onAction});
+
+  final VoidCallback? onAction;
 
   final Record row;
   final String? holder;
@@ -101,13 +110,18 @@ class ApprovalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
-    final summary = '${row['summary'] ?? ''}'.replaceAllMapped(RegExp(r'\d{4}-\d{2}-\d{2}'), (m) => date(m.group(0)));
+    final summary = '${row['summary'] ?? ''}'.replaceAllMapped(RegExp(r'\d{4}-\d{2}-\d{2}'), (m) => shortDates(date(m.group(0))));
     final position = '${row['position'] ?? ''}';
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InitialsAvatar(name: '${row['subtitle']}'.replaceAll(RegExp(r'[0-9·—()-]'), ' ').trim(), icon: row['module'] == 'disposal' ? Icons.inventory_2_outlined : null),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -124,10 +138,17 @@ class ApprovalRow extends StatelessWidget {
             Text(
               [
                 holder == null ? statusLabel(row['stage'] ?? row['status']) : 'Waiting for $holder',
-                if (row['submitted_at'] != null) date(row['submitted_at']),
+                if (row['submitted_at'] != null) shortDates(date(row['submitted_at'])),
               ].join('  ·  '),
               style: theme.bodySmall,
             ),
+            if (onAction != null)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, children: [
+                CompactButton(label: 'Take Action', icon: Icons.check, tone: ButtonTone.primary, onPressed: onAction),
+                CompactButton(label: 'Details', icon: Icons.article_outlined, onPressed: onTap),
+              ])),
+          ],
+        )),
           ],
         ),
       ),

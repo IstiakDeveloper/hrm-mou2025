@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\OrganogramAccessService;
 use App\Services\WebPushService;
 use App\Support\SectionRegistry;
+use App\Support\EvaluationVisibility;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use App\Traits\TracksActivity;
@@ -383,6 +384,11 @@ class User extends Authenticatable
                 in_array('Assistant Director (HR)', $roleNames, true)
             ) {
                 return true;
+            }
+
+            // A title alone opens appraisals only for line managers, directors and HR.
+            if (! str_starts_with($permission, 'resignation-applications.')) {
+                return EvaluationVisibility::titleGrantsAccess($this);
             }
 
             // Also check employee designation title for any manager/director

@@ -183,7 +183,7 @@ Route::middleware(['permission:salary-increments.view'])->prefix('salary-increme
 
 // PROMOTION EVALUATIONS
 // ====================
-Route::middleware(['permission:promotion-evaluations.view'])->prefix('promotion-evaluations')->name('promotions.evaluations.')->group(function () {
+Route::middleware(['permission:promotion-evaluations.view', \App\Http\Middleware\EnsureEvaluationVisible::class])->prefix('promotion-evaluations')->name('promotions.evaluations.')->group(function () {
     Route::get('/', [\App\Http\Controllers\PromotionEvaluationController::class, 'index'])->name('index');
 
     Route::middleware(['permission:promotion-evaluations.create'])->group(function () {
@@ -226,7 +226,7 @@ Route::middleware(['permission:promotion-evaluations.view'])->prefix('promotion-
 
 // CONFIRMATION EVALUATIONS
 // ========================
-Route::middleware(['permission:confirmation-evaluations.view'])->prefix('confirmation-evaluations')->name('confirmation.evaluations.')->group(function () {
+Route::middleware(['permission:confirmation-evaluations.view', \App\Http\Middleware\EnsureEvaluationVisible::class])->prefix('confirmation-evaluations')->name('confirmation.evaluations.')->group(function () {
     Route::get('/', [\App\Http\Controllers\ConfirmationEvaluationController::class, 'index'])->name('index');
 
     Route::middleware(['permission:confirmation-evaluations.create'])->group(function () {
@@ -257,7 +257,7 @@ Route::middleware(['permission:confirmation-evaluations.view'])->prefix('confirm
 
 // PROBATION INCREMENT EVALUATIONS
 // ===============================
-Route::middleware(['permission:probation-increment-evaluations.view'])->prefix('probation-increment-evaluations')->name('probation-increment-evaluations.')->group(function () {
+Route::middleware(['permission:probation-increment-evaluations.view', \App\Http\Middleware\EnsureEvaluationVisible::class])->prefix('probation-increment-evaluations')->name('probation-increment-evaluations.')->group(function () {
     Route::get('/', [\App\Http\Controllers\ProbationIncrementEvaluationController::class, 'index'])->name('index');
 
     Route::middleware(['permission:probation-increment-evaluations.create'])->group(function () {
@@ -289,7 +289,7 @@ Route::middleware(['permission:probation-increment-evaluations.view'])->prefix('
 
 // TRAINEE EVALUATIONS (প্রশিক্ষণার্থী মূল্যায়ন)
 // ==============================================
-Route::middleware(['permission:trainee-evaluations.view'])->prefix('trainee-evaluations')->name('trainee-evaluations.')->group(function () {
+Route::middleware(['permission:trainee-evaluations.view', \App\Http\Middleware\EnsureEvaluationVisible::class])->prefix('trainee-evaluations')->name('trainee-evaluations.')->group(function () {
     Route::get('/', [\App\Http\Controllers\TraineeEvaluationController::class, 'index'])->name('index');
 
     Route::middleware(['permission:trainee-evaluations.create'])->group(function () {

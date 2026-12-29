@@ -164,4 +164,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a list row can be approved without opening it', (tester) async {
+    final server = FakeServer((r) => r.method == 'GET' ? page(r) : (200, {'ok': true, 'message': 'Approved'}));
+    await tester.pumpWidget(host(server, {'departments.approve'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsNothing);
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-action')));
+    await tester.pumpAndSettle();
+    expect(server.requests.where((r) => r.method == 'POST').map((r) => r.path), ['app/departments/7/approve']);
+    expect(find.byType(ResourceListScreen), findsOneWidget);
+  });
+
+  testWidgets('a row action is refused when the full record no longer allows it', (tester) async {
+    bool open(Record r) => r['canApprove'] == true;
+    final guarded = ResourceSpec(
+      id: 'departments',
+      title: 'Department',
+      path: 'departments',
+      listProp: 'departments',
+      detailPath: 'departments/{id}',
+      detailProp: 'department',
+      actions: [ActionSpec(id: 'approve', label: 'Approve', path: 'departments/{id}/approve', primary: true, when: open)],
+    );
+    final server = FakeServer((r) => r.path.endsWith('/7')
+        ? (200, {'type': 'page', 'component': 'x', 'props': {'department': {'id': 7, 'name': 'Finance'}, 'canApprove': false}})
+        : (200, {'type': 'page', 'component': 'x', 'props': {'departments': {'data': [{'id': 7, 'name': 'Finance', 'can_approve_action': true}]}}}));
+    await tester.pumpWidget(host(server, {}, child: ResourceListScreen(spec: guarded)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approve is not available for this record.'), findsOneWidget);
+    expect(server.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  test('a period form starts on the current month and year', () {
+    final now = dhakaNow();
+    expect(initialValue(const FieldSpec('m', 'Month', kind: FieldKind.select, initial: 'current-month'), const {}), now.month);
+    expect(initialValue(const FieldSpec('y', 'Year', kind: FieldKind.year, initial: 'current-year'), const {}), now.year);
+  });
 }

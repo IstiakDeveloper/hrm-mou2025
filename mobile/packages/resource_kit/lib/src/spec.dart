@@ -1,4 +1,5 @@
 import 'package:api_client/api_client.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import 'format.dart';
@@ -19,7 +20,7 @@ class Access {
   bool canWrite(String? permission) => !readOnly && can(permission);
 }
 
-enum FieldKind { text, multiline, number, money, date, time, datetime, month, toggle, select, multiSelect, employee, file, files, password, hidden, rows }
+enum FieldKind { text, multiline, number, money, date, time, datetime, month, year, toggle, select, multiSelect, employee, file, files, password, hidden, rows }
 
 class Option {
   const Option(this.value, this.label);
@@ -64,6 +65,7 @@ class FieldSpec {
   /// Narrows [optionsFrom] to rows whose [optionParent] equals the value of the [dependsOn] field.
   final String? dependsOn;
   final String? optionParent;
+  /// A fixed value, or `today`, `current-month` or `current-year`.
   final Object? initial;
 
   /// Dotted path in the page props or record used to prefill the field.
@@ -219,6 +221,10 @@ class ResourceSpec {
   final bool Function(Access access)? visible;
 
   bool visibleFor(Access access) => access.can(permission) && (visible?.call(access) ?? true);
+
+  bool get _aboutPerson => titlePath.contains('employee') || titlePath.contains('name_en') || titlePath.contains('user.');
+
+  Widget avatar(Record record, {double size = 40}) => InitialsAvatar(name: '${readFirst(record, titlePath) ?? ''}', icon: _aboutPerson ? null : icon, size: size);
 }
 
 class ModuleGroup {

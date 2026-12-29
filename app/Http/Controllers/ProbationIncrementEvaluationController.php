@@ -14,6 +14,7 @@ use App\Services\Appraisal\AppraisalListQuery;
 use App\Services\Appraisal\AppraisalTemplateCache;
 use App\Services\OrganogramAccessService;
 use App\Services\ProbationIncrementWorkflowService;
+use App\Support\EvaluationVisibility;
 use App\Support\AppraisalRequiredFields;
 use App\Support\MonthlyListFilters;
 use Illuminate\Http\Request;
@@ -64,6 +65,8 @@ class ProbationIncrementEvaluationController extends Controller
                 $query->where('zone_id', $zoneId);
             }
         }
+
+        EvaluationVisibility::constrain($query, $user);
 
         MonthlyListFilters::apply($request, $query, 'probation-increment-evaluations.index', ['status', 'form_type', 'branch_id', 'zone_id', 'search', 'per_page']);
 

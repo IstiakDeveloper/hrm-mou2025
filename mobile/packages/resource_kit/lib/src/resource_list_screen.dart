@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'action_runner.dart';
 import 'form_screen.dart';
 import 'format.dart';
+import 'record_actions.dart';
 import 'record_screen.dart';
 import 'scope.dart';
 import 'spec.dart';
@@ -127,6 +128,13 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
     if ((changed ?? false) && mounted) _load();
   }
 
+  FieldSpec? get _statusFilter => spec.filters.where((field) => field.name == 'status' && field.kind == FieldKind.select && field.options.isNotEmpty).firstOrNull;
+
+  void _setStatus(Object? value) {
+    _filters = {..._filters, 'status': value};
+    _load();
+  }
+
   Future<void> _openFilters() async {
     final values = await showModalBottomSheet<Record>(
       context: context,
@@ -167,7 +175,9 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
         ],
       ),
       floatingActionButton: create != null && create.visibleFor(access, _props)
-          ? FloatingActionButton(tooltip: create.label, onPressed: () => _run(create), child: const Icon(Icons.add))
+          ? create.id == 'create'
+              ? FloatingActionButton(tooltip: create.label, onPressed: () => _run(create), child: const Icon(Icons.add))
+              : FloatingActionButton.extended(onPressed: () => _run(create), shape: const StadiumBorder(), icon: const Icon(Icons.add), label: Text(create.label))
           : null,
       body: Column(
         children: [
@@ -188,6 +198,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
                 },
               ),
             ),
+          if (_statusFilter case final field?) _StatusBar(field: field, value: _filters[field.name], onChanged: _setStatus),
           Expanded(child: _body()),
         ],
       ),
@@ -214,11 +225,39 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
               itemBuilder: (context, index) {
                 if (index == 0) return _Header(spec: spec, props: _props, total: _total ?? _rows.length);
                 if (index == _rows.length + 1) return SizedBox(height: 40, child: _loadingMore ? const Center(child: CircularProgressIndicator()) : null);
-                return RecordCard(spec: spec, record: _rows[index - 1], holder: _holders['${_rows[index - 1]['id']}'], onTap: () => _open(_rows[index - 1]));
+                return RecordCard(spec: spec, record: _rows[index - 1], holder: _holders['${_rows[index - 1]['id']}'], onTap: () => _open(_rows[index - 1]), onChanged: _load);
               },
             ),
     );
   }
+}
+
+/// One tap to narrow a list by status.
+class _StatusBar extends StatelessWidget {
+  const _StatusBar({required this.field, required this.value, required this.onChanged});
+
+  final FieldSpec field;
+  final Object? value;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Row(
+          children: [
+            for (final option in [const Option('', 'All'), ...field.options.where((option) => '${option.value}'.isNotEmpty && option.value != 'all')])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(option.label),
+                  selected: '${value ?? ''}' == '${option.value}',
+                  onSelected: (_) => onChanged('${option.value}'.isEmpty ? null : option.value),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 class _Header extends StatelessWidget {
@@ -247,7 +286,10 @@ class _Header extends StatelessWidget {
 }
 
 class RecordCard extends StatelessWidget {
-  const RecordCard({super.key, required this.spec, required this.record, this.onTap, this.holder});
+  const RecordCard({super.key, required this.spec, required this.record, this.onTap, this.holder, this.onChanged});
+
+  /// Shows the action buttons and reloads the list after one changes something.
+  final VoidCallback? onChanged;
 
   /// Who the record is waiting for.
   final String? holder;
@@ -270,7 +312,12 @@ class RecordCard extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            spec.avatar(record),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -282,9 +329,12 @@ class RecordCard extends StatelessWidget {
               ],
             ),
             if (subtitle.isNotEmpty) Text(subtitle, style: theme.bodyMedium),
-            if (facts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(facts, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.bodySmall)),
+            if (facts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(shortDates(facts), maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.bodySmall)),
             if (status != null) Padding(padding: const EdgeInsets.only(top: 6), child: StatusChip(label: statusLabel(status), tone: statusTone(status))),
             if (holder != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Waiting for $holder', style: theme.bodySmall)),
+            if (onChanged != null) RowActions(spec: spec, record: record, onChanged: onChanged!, onDetails: onTap ?? () {}),
+          ],
+        )),
           ],
         ),
       ),

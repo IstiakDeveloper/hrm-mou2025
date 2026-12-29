@@ -179,7 +179,11 @@ class _FormScreenState extends State<FormScreen> {
 
 Object? initialValue(FieldSpec field, Record base) {
   final value = field.initialFrom != null ? readFirst(base, field.initialFrom!) : null;
-  final chosen = value ?? field.initial;
+  final chosen = switch (value ?? field.initial) {
+    'current-month' => dhakaNow().month,
+    'current-year' => dhakaNow().year,
+    final other => other,
+  };
   return switch (field.kind) {
     FieldKind.toggle => chosen == true || chosen == 1 || chosen == '1',
     FieldKind.multiSelect => [if (chosen is List) for (final item in chosen) item is Map ? item[field.optionValue] : item],
@@ -225,7 +229,7 @@ class FieldInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (field.kind) {
         FieldKind.toggle => SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(field.label), subtitle: _serverError == null ? (field.help == null ? null : Text(field.help!)) : Text(_serverError!, style: const TextStyle(color: MousumiColors.error)), value: _value == true, onChanged: onChanged),
-        FieldKind.select || FieldKind.multiSelect || FieldKind.employee => _picker(context),
+        FieldKind.select || FieldKind.multiSelect || FieldKind.employee || FieldKind.year => _picker(context),
         FieldKind.date || FieldKind.time || FieldKind.datetime || FieldKind.month => _calendar(context),
         FieldKind.file || FieldKind.files => _file(context),
         FieldKind.rows => _rows(context),
@@ -262,6 +266,8 @@ class FieldInput extends StatelessWidget {
     final rows = source is Map && source['data'] is List ? source['data'] : source;
     return [
       ...field.options,
+      if (field.kind == FieldKind.year)
+        for (var year = dhakaNow().year; year > dhakaNow().year - 5; year--) Option(year, '$year'),
       if (rows is List)
         for (final row in rows)
           if (row is Map) ...[
@@ -296,7 +302,7 @@ class FieldInput extends StatelessWidget {
         child: InputDecorator(
           isEmpty: labels.isEmpty,
           decoration: _decoration(suffix: const Icon(Icons.expand_more)).copyWith(errorText: _serverError ?? state.errorText),
-          child: labels.isEmpty ? null : Text(labels.length > 3 ? '${labels.length} selected' : labels.join(', ')),
+          child: labels.isEmpty ? null : Text(labels.length > 3 ? '${labels.length} selected' : labels.join(', '), style: Theme.of(context).textTheme.bodyLarge),
         ),
       ),
     );
@@ -325,7 +331,7 @@ class FieldInput extends StatelessWidget {
                 ? IconButton(tooltip: 'Delete', icon: const Icon(Icons.close), onPressed: () => onChanged(null))
                 : Icon(field.kind == FieldKind.time ? Icons.schedule : Icons.calendar_today_outlined),
           ).copyWith(errorText: _serverError ?? state.errorText),
-          child: text == null ? null : Text(text),
+          child: text == null ? null : Text(text, style: Theme.of(context).textTheme.bodyLarge),
         ),
       ),
     );

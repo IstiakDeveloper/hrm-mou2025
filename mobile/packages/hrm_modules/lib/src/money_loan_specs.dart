@@ -54,6 +54,7 @@ bool _usesManualTerms(Record values) => values['use_manual_terms'] == true;
 bool _superAdmin(Access a) => a.isSuperAdmin;
 bool _notSuperAdmin(Access a) => !a.isSuperAdmin;
 bool _editor(Access a) => a.canWrite(_edit);
+bool _creator(Access a) => a.canWrite(_create);
 bool _viewerOnly(Access a) => !a.canWrite(_edit);
 bool _mayLookUp(Access a) => a.can('employees.view') || a.can('attendance.view') || a.can('reports.view');
 
@@ -705,6 +706,7 @@ const loanDisburse = ResourceSpec(
   path: 'loan-disburse',
   icon: Icons.payments_outlined,
   permission: _view,
+  visible: _creator,
   listProp: 'applications',
   titlePath: 'employee_label|employee.label',
   subtitlePaths: ['application_number', 'policy_name|policy.name'],
@@ -938,6 +940,7 @@ const loanMigration = ResourceSpec(
   path: 'loan-migration',
   icon: Icons.drive_file_move_outlined,
   permission: _view,
+  visible: _creator,
   listProp: 'batches',
   titlePath: 'migration_number',
   subtitlePaths: ['committee_name'],
@@ -1109,6 +1112,7 @@ const loanTransfer = ResourceSpec(
   path: 'loan-transfer',
   icon: Icons.swap_horiz,
   permission: _view,
+  visible: _editor,
   listProp: 'transfers',
   titlePath: 'transfer_number',
   subtitlePaths: ['loan_number|loan.loan_number'],

@@ -6,6 +6,7 @@ export 'src/form_screen.dart';
 export 'src/format.dart';
 export 'src/print_document.dart';
 export 'src/print_screen.dart';
+export 'src/record_actions.dart';
 export 'src/record_screen.dart';
 export 'src/resource_list_screen.dart';
 export 'src/scope.dart';
