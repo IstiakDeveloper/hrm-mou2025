@@ -4,6 +4,7 @@ use App\Http\Controllers\API\V1\ApprovalsController;
 use App\Http\Controllers\API\V1\AttendanceController;
 use App\Http\Controllers\API\V1\AuthController;
 use App\Http\Controllers\API\V1\BranchDirectoryController;
+use App\Http\Controllers\API\V1\DesktopController;
 use App\Http\Controllers\API\V1\EmployeesController;
 use App\Http\Controllers\API\V1\FinanceController;
 use App\Http\Controllers\API\V1\GatewayController;
@@ -34,6 +35,11 @@ Route::prefix('v1')
         Route::get('/office-map', [OpsController::class, 'officeMap'])
             ->middleware('throttle:60,1')
             ->name('api.v1.office-map');
+
+        Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
+            Route::get('/desktop-menu', [DesktopController::class, 'menu'])->middleware('throttle:60,1')->name('api.v1.desktop.menu');
+            Route::post('/auth/web-link', [DesktopController::class, 'link'])->middleware('throttle:60,1')->name('api.v1.auth.web-link');
+        });
 
         // Every web module (except reports) through its own controller. The web stack applies the fine lock itself.
         Route::match(['get', 'post', 'put', 'patch', 'delete'], '/app/{path}', GatewayController::class)

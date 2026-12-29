@@ -7,6 +7,7 @@ use App\Models\MovementLogBook;
 use App\Models\OfficeOpenDate;
 use App\Models\User;
 use App\Services\AssetFinancialYearService;
+use App\Services\Mobile\WebSessionLink;
 use App\Services\WebPushService;
 use App\Support\CachedSchema;
 use App\Support\InertiaNavBadges;
@@ -64,6 +65,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'csrf_token' => csrf_token(),
+            // The Windows app shows its own menu around the page.
+            'appEmbedded' => (bool) $request->session()->get(WebSessionLink::SESSION_EMBEDDED, false),
             'name' => config('app.name'),
             'quote' => [
                 'message' => trim($message),

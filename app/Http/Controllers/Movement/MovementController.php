@@ -2112,25 +2112,30 @@ class MovementController extends Controller
                 $query->where('employee_id', $employeeId);
             });
 
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainViaEmployeeRelation($query, $request->user());
+
         $movements = $query->orderBy('from_datetime', 'desc')
             ->paginate(15)
             ->withQueryString();
 
         // Summary statistics
         $summary = [
-            'total' => $query->count(),
-            'official' => $query->where('movement_type', 'official')->count(),
-            'personal' => $query->where('movement_type', 'personal')->count(),
-            'active' => $query->where('status', 'active')->count(),
-            'completed' => $query->where('status', 'completed')->count(),
+            'total' => (clone $query)->count(),
+            'official' => (clone $query)->where('movement_type', 'official')->count(),
+            'personal' => (clone $query)->where('movement_type', 'personal')->count(),
+            'active' => (clone $query)->where('status', 'active')->count(),
+            'completed' => (clone $query)->where('status', 'completed')->count(),
             // Keep old summary keys for backward compatibility with frontend
             'approved' => 0,
             'rejected' => 0,
-            'pending' => $query->where('status', 'active')->count(), // Map 'active' to 'pending' for compatibility
+            'pending' => (clone $query)->where('status', 'active')->count(), // Map 'active' to 'pending' for compatibility
         ];
 
         $departments = Department::all();
-        $employees = Employee::where('status', 'active')->get();
+        $employeeOptions = Employee::query()->where('status', 'active')->orderBy('name_en');
+        OrganogramAccessService::constrainVisibleEmployees($employeeOptions, $request->user());
+        $employees = $employeeOptions->get(['id', 'employee_id', 'pin', 'name_en', 'name_bn', 'department_id']);
 
         return Inertia::render('movement/report', [
             'movements' => $movements,
@@ -2176,6 +2181,9 @@ class MovementController extends Controller
             ->when($request->employee_id, function ($query, $employeeId) {
                 $query->where('employee_id', $employeeId);
             });
+
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainViaEmployeeRelation($query, $request->user());
 
         $movements = $query->orderBy('from_datetime', 'desc')->get();
 

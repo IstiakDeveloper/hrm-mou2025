@@ -142,6 +142,12 @@ use Inertia\Inertia;
             Route::post('/', [MovementController::class, 'store'])->name('store');
         });
 
+        // Reports, before /{movement} or "report" is read as a movement id
+        Route::middleware(['permission:reports.view'])->group(function () {
+            Route::get('/report', [MovementController::class, 'report'])->name('report');
+            Route::get('/report/download', [MovementController::class, 'downloadReport'])->name('report.download');
+        });
+
         // View specific movement
         Route::get('/{movement}', [MovementController::class, 'show'])
             ->name('show')
@@ -177,12 +183,6 @@ use Inertia\Inertia;
         Route::middleware(['permission:movements.approve'])->group(function () {
             Route::post('/{movement}/approve', [MovementController::class, 'approve'])->name('approve');
             Route::post('/{movement}/reject', [MovementController::class, 'reject'])->name('reject');
-        });
-
-        // Reports
-        Route::middleware(['permission:reports.view'])->group(function () {
-            Route::get('/report', [MovementController::class, 'report'])->name('report');
-            Route::get('/report/download', [MovementController::class, 'downloadReport'])->name('report.download');
         });
     });
 

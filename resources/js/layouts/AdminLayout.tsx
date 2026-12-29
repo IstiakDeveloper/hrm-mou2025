@@ -1581,7 +1581,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     };
 
     // Flash message handling
-    const { flash, errors } = usePage().props as any;
+    const { flash, errors, appEmbedded } = usePage().props as any;
     const { toast } = useToast();
     const [showSuccess, setShowSuccess] = useState(false);
     const [showError, setShowError] = useState(false);
@@ -1643,7 +1643,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     }, [flash]);
 
     return (
-        <div className="relative flex h-screen flex-col bg-slate-50">
+        <div className={cn('relative flex h-screen flex-col bg-slate-50', appEmbedded && 'app-embedded')}>
             {/* Subtle animated background (light theme) */}
             <style>{`
                 @keyframes hrm-bg-shift {
@@ -1664,6 +1664,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 }
                 .sidebar-nav-scroll::-webkit-scrollbar-thumb:hover {
                     background: rgba(16, 185, 129, 0.55);
+                }
+                /* The Windows app has its own menu. */
+                .app-embedded aside, .app-embedded header.sticky, .app-embedded [data-site-nav] {
+                    display: none !important;
                 }
                 @media print {
                     html, body, #app {
@@ -2264,7 +2268,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
                     {/* Global Mobile Section Sub-Navigation Bar (Active for all sections on mobile viewports) */}
                     {mobileSubNavItems.length > 0 && (
-                        <div className="sticky top-14 z-20 flex w-full items-center border-b border-slate-200/80 bg-white/95 px-2 py-1.5 shadow-xs backdrop-blur-md sm:top-16 md:hidden print:hidden">
+                        <div data-site-nav className="sticky top-14 z-20 flex w-full items-center border-b border-slate-200/80 bg-white/95 px-2 py-1.5 shadow-xs backdrop-blur-md sm:top-16 md:hidden print:hidden">
                             <style>{`
                                 .mobile-subnav-scroll {
                                     -ms-overflow-style: none;

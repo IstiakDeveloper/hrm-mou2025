@@ -35,7 +35,7 @@ class WebActionGateway
 
     /** Shared layout props the app gets from /bootstrap instead. */
     private const SHELL_PROPS = [
-        'auth', 'csrf_token', 'name', 'quote', 'flash', 'errors', 'activeMovement', 'push', 'assetFinancialYear',
+        'auth', 'csrf_token', 'appEmbedded', 'name', 'quote', 'flash', 'errors', 'activeMovement', 'push', 'assetFinancialYear',
         'pendingLeaveCount', 'pendingAppraisalCounts', 'pendingFinalClearanceCount', 'pendingMotorcycleLoanCount',
         'canIssueSecondMotorcycleLoan', 'pendingLogBookPaymentCount', 'ziggy',
     ];

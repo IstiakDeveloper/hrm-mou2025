@@ -6,6 +6,7 @@ import 'api_exception.dart';
 import 'gateway_client.dart';
 import 'models/attendance_models.dart';
 import 'models/bootstrap_data.dart';
+import 'models/desktop_pages.dart';
 import 'models/leave_models.dart';
 import 'models/login_result.dart';
 
@@ -111,6 +112,20 @@ class MousumiApiClient {
   Future<List<Map<String, dynamic>>> approvals() async {
     final response = await _dio.get<Map<String, dynamic>>('approvals');
     return [for (final row in response.data?['data'] as List? ?? const []) Map<String, dynamic>.from(row as Map)];
+  }
+
+  /// Website reports and extra pages this user may open, by module id.
+  Future<Map<String, DesktopPages>> desktopMenu() async {
+    final response = await _dio.get<Map<String, dynamic>>('desktop-menu');
+    final data = response.data?['data'];
+    if (data is! Map) return const {};
+    return {for (final entry in data.entries) '${entry.key}': DesktopPages.fromJson(Map<String, dynamic>.from(entry.value as Map))};
+  }
+
+  /// A link that signs the website in as this user. It works once, within a minute.
+  Future<Uri> webLink(String path, {bool embedded = true}) async {
+    final response = await _dio.post<Map<String, dynamic>>('auth/web-link', data: {'path': path, 'embedded': embedded});
+    return Uri.parse('${response.data!['url']}');
   }
 
   Future<LoginResult> loginStaff({

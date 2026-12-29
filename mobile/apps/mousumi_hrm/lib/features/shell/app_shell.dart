@@ -8,6 +8,8 @@ import '../approvals/approvals_screen.dart';
 import '../home/home_screen.dart';
 import '../me/me_screen.dart';
 import '../modules/modules_screen.dart';
+import '../website/desktop_menu.dart';
+import '../website/website_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -30,7 +32,11 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _inbox.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _inbox.refresh());
+    DesktopMenu.instance.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _inbox.refresh();
+      DesktopMenu.instance.load();
+    });
   }
 
   @override
@@ -52,7 +58,7 @@ class _AppShellState extends State<AppShell> {
     if (mounted) _go(index);
   }
 
-  Future<void> _refresh() => Future.wait([ServiceLocator.session.refresh(), _inbox.refresh()]);
+  Future<void> _refresh() => Future.wait([ServiceLocator.session.refresh(), _inbox.refresh(), DesktopMenu.instance.load()]);
 
   @override
   Widget build(BuildContext context) {
@@ -104,8 +110,9 @@ class _AppShellState extends State<AppShell> {
                   const VerticalDivider(width: 1),
                   Expanded(
                     child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1040),
+                      child: ValueListenableBuilder(
+                        valueListenable: WebsiteScreen.open,
+                        builder: (_, open, child) => ConstrainedBox(constraints: BoxConstraints(maxWidth: open > 0 ? double.infinity : 1040), child: child),
                         child: Navigator(
                           key: _pane,
                           observers: [_depth],

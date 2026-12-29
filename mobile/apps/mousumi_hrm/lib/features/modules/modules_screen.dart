@@ -8,11 +8,16 @@ import 'package:resource_kit/resource_kit.dart';
 import '../../app/inbox_counter.dart';
 import '../attendance/attendance_screen.dart';
 import '../office_map/office_map_screen.dart';
+import '../website/desktop_menu.dart';
+import '../website/website_screen.dart';
 
 /// Modules this user may open: the section is allowed and at least one screen inside it is.
 List<ModuleSpec> visibleModules(Access access, BootstrapData data) {
   final open = {for (final section in data.sections) if (section.accessible) section.id};
-  return [for (final module in allModules) if (open.contains(module.id) && module.resources.any((r) => r.visibleFor(access))) module];
+  return [
+    for (final module in allModules)
+      if (open.contains(module.id) && (module.resources.any((r) => r.visibleFor(access)) || !DesktopMenu.instance.of(module.id).isEmpty)) module,
+  ];
 }
 
 Future<void> openResource(BuildContext context, ResourceSpec spec) async {
@@ -20,6 +25,9 @@ Future<void> openResource(BuildContext context, ResourceSpec spec) async {
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => scope.wrap(ResourceListScreen(spec: spec))));
   InboxCounter.instance.refresh();
 }
+
+void openWebsite(BuildContext context, DesktopPage page, {bool fullMenu = false}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebsiteScreen(title: page.title, path: page.path, fullMenu: fullMenu)));
 
 class ModulesScreen extends StatefulWidget {
   const ModulesScreen({super.key});
@@ -32,16 +40,21 @@ class _ModulesScreenState extends State<ModulesScreen> {
   String _query = '';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: DesktopMenu.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final access = ResourceScope.of(context).access;
     final modules = visibleModules(access, ServiceLocator.session.bootstrap!);
     final query = _query.trim().toLowerCase();
     final found = query.isEmpty
-        ? const <(ModuleSpec, ResourceSpec)>[]
+        ? const <Widget>[]
         : [
             for (final module in modules)
               for (final spec in module.resources)
-                if (spec.visibleFor(access) && '${spec.title} ${spec.keywords} ${spec.id} ${module.title}'.toLowerCase().contains(query)) (module, spec),
+                if (spec.visibleFor(access) && '${spec.title} ${spec.keywords} ${spec.id} ${module.title}'.toLowerCase().contains(query)) _ResourceTile(module: module, spec: spec, showModule: true),
+            for (final module in modules)
+              for (final page in [...DesktopMenu.instance.of(module.id).reports, ...DesktopMenu.instance.of(module.id).tools])
+                if ('${page.title} ${module.title} report'.toLowerCase().contains(query)) _PageTile(module: module, page: page, showModule: true),
           ];
     return CustomScrollView(
       slivers: [
@@ -50,20 +63,13 @@ class _ModulesScreenState extends State<ModulesScreen> {
           sliver: SliverList.list(children: [
             Text('Modules', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
-            TextField(decoration: const InputDecoration(hintText: 'Search, e.g. Leave, Transfer', prefixIcon: Icon(Icons.search)), onChanged: (value) => setState(() => _query = value)),
+            TextField(decoration: InputDecoration(hintText: isDesktopApp ? 'Search screens and reports, e.g. Salary Sheet' : 'Search, e.g. Leave, Transfer', prefixIcon: const Icon(Icons.search)), onChanged: (value) => setState(() => _query = value)),
           ]),
         ),
         if (query.isNotEmpty)
           found.isEmpty
               ? const SliverToBoxAdapter(child: AppEmptyState(title: 'Nothing found', message: 'Try a different search.'))
-              : SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList.separated(
-                    itemCount: found.length,
-                    separatorBuilder: (_, _) => const SizedBox.shrink(),
-                    itemBuilder: (_, index) => _ResourceTile(module: found[index].$1, spec: found[index].$2, showModule: true),
-                  ),
-                )
+              : SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverList.list(children: found))
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -164,28 +170,70 @@ class ModuleScreen extends StatelessWidget {
   final ModuleSpec module;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: DesktopMenu.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final access = ResourceScope.of(context).access;
     final employee = ServiceLocator.session.bootstrap?.employee != null;
+    final pages = DesktopMenu.instance.of(module.id);
+    Widget heading(String title) => Padding(padding: const EdgeInsets.only(top: 20), child: Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: MousumiColors.textSecondary)));
+
+    final screens = <Widget>[
+      if (module.id == 'attendance-movement' && employee)
+        _LinkTile(icon: Icons.fingerprint, color: module.color, title: 'My Attendance', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AttendanceScreen()))),
+      for (final group in module.groups)
+        if (group.resources.any((spec) => spec.visibleFor(access))) ...[
+          heading(group.title),
+          for (final spec in group.resources)
+            if (spec.visibleFor(access)) _ResourceTile(module: module, spec: spec),
+        ],
+    ];
+    final website = <Widget>[
+      if (pages.reports.isNotEmpty) ...[heading('Reports'), for (final page in pages.reports) _PageTile(module: module, page: page)],
+      if (pages.tools.isNotEmpty) ...[heading('More Tools'), for (final page in pages.tools) _PageTile(module: module, page: page, icon: Icons.build_outlined)],
+      if (isDesktopApp) ...[
+        heading('Website View'),
+        _LinkTile(
+          icon: Icons.open_in_full,
+          color: module.color,
+          title: 'All ${module.title} Options',
+          subtitle: 'The whole module with its menu, as on the website',
+          onTap: () => openWebsite(context, DesktopPage(title: module.title, path: '/sections/${module.id}'), fullMenu: true),
+        ),
+      ],
+    ];
+
     return Scaffold(
       appBar: AppBar(title: Text(module.title)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
-          if (module.id == 'attendance-movement' && employee) ...[
-            _LinkTile(icon: Icons.fingerprint, color: module.color, title: 'My Attendance', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AttendanceScreen()))),
-            const SizedBox(height: 14),
-          ],
-          for (final group in module.groups)
-            if (group.resources.any((spec) => spec.visibleFor(access))) ...[
-              Padding(padding: const EdgeInsets.only(top: 20), child: Text(group.title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: MousumiColors.textSecondary))),
-              for (final spec in group.resources)
-                if (spec.visibleFor(access)) _ResourceTile(module: module, spec: spec),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          const padding = EdgeInsets.fromLTRB(16, 0, 16, 28);
+          // Long report lists sit beside the screens when there is room.
+          if (box.maxWidth < 760 || website.isEmpty) return ListView(padding: padding, children: [...screens, ...website]);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: ListView(primary: false, padding: padding, children: screens)),
+              const VerticalDivider(width: 1),
+              Expanded(child: ListView(primary: false, padding: padding, children: website)),
             ],
-        ],
+          );
+        },
       ),
     );
   }
+}
+
+class _PageTile extends StatelessWidget {
+  const _PageTile({required this.module, required this.page, this.icon = Icons.description_outlined, this.showModule = false});
+
+  final ModuleSpec module;
+  final DesktopPage page;
+  final IconData icon;
+  final bool showModule;
+
+  @override
+  Widget build(BuildContext context) => _LinkTile(icon: icon, color: module.color, title: page.title, subtitle: showModule ? module.title : null, onTap: () => openWebsite(context, page));
 }
 
 class _ResourceTile extends StatelessWidget {

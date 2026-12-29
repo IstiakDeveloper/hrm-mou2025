@@ -315,6 +315,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  fullscreen_window:
+    dependency: transitive
+    description:
+      name: fullscreen_window
+      sha256: "40a70b0f4968fce806f7a8494b206f99a3a1c062d78eafcb395066eb418b5432"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.2"
   geoclue:
     dependency: transitive
     description:
@@ -898,7 +906,7 @@ packages:
     source: hosted
     version: "3.2.0"
   webview_flutter:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: webview_flutter
       sha256: d53e1ccf5516f25017e3c9d44c39034db352d20fa34fe200674270242c2c5111
@@ -929,6 +937,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.27.2"
+  webview_win_floating:
+    dependency: "direct main"
+    description:
+      path: "../../packages/webview_win_floating"
+      relative: true
+    source: path
+    version: "3.0.4"
   win32:
     dependency: transitive
     description:

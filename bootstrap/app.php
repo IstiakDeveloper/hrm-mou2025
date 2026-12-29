@@ -4,6 +4,7 @@ use App\Http\Middleware\ActivateScheduledHrActions;
 use App\Http\Middleware\BlockVisitorMutations;
 use App\Http\Middleware\CheckApiPermission;
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\EndRevokedAppSession;
 use App\Http\Middleware\EnsureMovementFinePaid;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Web middleware
         $middleware->web(append: [
+            EndRevokedAppSession::class,
             EnsureUserIsActive::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

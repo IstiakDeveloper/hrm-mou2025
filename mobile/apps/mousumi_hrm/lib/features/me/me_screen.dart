@@ -11,7 +11,7 @@ class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
 
   Future<void> _logout(BuildContext context) async {
-    final agreed = await confirmAction(context, const ActionSpec(id: 'logout', label: 'Log Out', path: '', icon: Icons.logout, confirm: 'Log out from this phone?'), const {});
+    final agreed = await confirmAction(context, const ActionSpec(id: 'logout', label: 'Log Out', path: '', icon: Icons.logout, confirm: 'Log out from this device?'), const {});
     if (agreed) await ServiceLocator.session.logout();
   }
 

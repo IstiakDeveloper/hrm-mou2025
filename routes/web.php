@@ -69,6 +69,11 @@ Route::get('/error/{type}', function ($type) {
 // ====================
 // PUBLIC ROUTES
 // ====================
+Route::get('/app-session/{code}', \App\Http\Controllers\Auth\AppSessionController::class)
+    ->where('code', '[A-Za-z0-9]{64}')
+    ->middleware('throttle:60,1')
+    ->name('app-session.open');
+
 Route::get('/', function () {
     if (! Auth::check()) {
         return redirect()->route('login');

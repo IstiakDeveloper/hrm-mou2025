@@ -295,6 +295,9 @@ class ReportController extends Controller
                 $query->where('employee_id', $employeeId);
             });
 
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainViaEmployeeRelation($query, $request->user());
+
         $summaryQuery = clone $query;
 
         $attendances = $query->orderBy('date', 'desc')
@@ -478,8 +481,9 @@ class ReportController extends Controller
      */
     public function movement(Request $request)
     {
-        $startDate = $request->start_date ? Carbon::parse($request->start_date) : Carbon::today()->subDays(30);
-        $endDate = $request->end_date ? Carbon::parse($request->end_date) : Carbon::today();
+        $startDate = ($request->start_date ? Carbon::parse($request->start_date) : Carbon::today()->subDays(30))->startOfDay();
+        // Through the end of the last day, or its movements would be left out.
+        $endDate = ($request->end_date ? Carbon::parse($request->end_date) : Carbon::today())->endOfDay();
 
         $query = Movement::with(['employee.department', 'employee.designation', 'approver'])
             ->whereBetween('from_datetime', [$startDate, $endDate])
@@ -498,23 +502,28 @@ class ReportController extends Controller
                 $query->where('employee_id', $employeeId);
             });
 
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainViaEmployeeRelation($query, $request->user());
+
         $movements = $query->orderBy('from_datetime', 'desc')
             ->paginate(15)
             ->withQueryString();
 
         // Summary statistics
         $summary = [
-            'total' => $query->count(),
-            'official' => $query->where('movement_type', 'official')->count(),
-            'personal' => $query->where('movement_type', 'personal')->count(),
-            'approved' => $query->where('status', 'approved')->count(),
-            'rejected' => $query->where('status', 'rejected')->count(),
-            'pending' => $query->where('status', 'pending')->count(),
-            'completed' => $query->where('status', 'completed')->count(),
+            'total' => (clone $query)->count(),
+            'official' => (clone $query)->where('movement_type', 'official')->count(),
+            'personal' => (clone $query)->where('movement_type', 'personal')->count(),
+            'approved' => (clone $query)->where('status', 'approved')->count(),
+            'rejected' => (clone $query)->where('status', 'rejected')->count(),
+            'pending' => (clone $query)->where('status', 'pending')->count(),
+            'completed' => (clone $query)->where('status', 'completed')->count(),
         ];
 
         $departments = Department::all();
-        $employees = Employee::where('status', 'active')->get();
+        $employeeOptions = Employee::query()->where('status', 'active')->orderBy('name_en');
+        OrganogramAccessService::constrainVisibleEmployees($employeeOptions, $request->user());
+        $employees = $employeeOptions->get(['id', 'employee_id', 'pin', 'name_en', 'name_bn', 'department_id']);
 
         return Inertia::render('report/movement', [
             'movements' => $movements,
@@ -579,6 +588,9 @@ class ReportController extends Controller
                 });
             });
 
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainViaEmployeeRelation($query, $request->user());
+
         $transfers = (clone $query)->orderBy('effective_date', 'desc')
             ->paginate(15)
             ->withQueryString();
@@ -593,7 +605,9 @@ class ReportController extends Controller
 
         $branches = Branch::query()->active()->orderBy('name')->get(['id', 'name']);
         $departments = Department::orderBy('name')->get(['id', 'name']);
-        $employees = Employee::where('status', 'active')->orderBy('name_en')->get(['id', 'employee_id', 'name_en']);
+        $employeeOptions = Employee::query()->where('status', 'active')->orderBy('name_en');
+        OrganogramAccessService::constrainVisibleEmployees($employeeOptions, $request->user());
+        $employees = $employeeOptions->get(['id', 'employee_id', 'pin', 'name_en', 'name_bn', 'department_id']);
 
         $branchFlow = $this->transferBranchFlowStats(clone $query, $branches);
 
@@ -697,6 +711,9 @@ class ReportController extends Controller
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             });
+
+        // The same office limits as the lists; a filter must not reach another branch.
+        OrganogramAccessService::constrainVisibleEmployees($query, $request->user());
 
         $employees = (clone $query)->orderBy('id')
             ->paginate(15)
