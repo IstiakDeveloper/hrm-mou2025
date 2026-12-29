@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\MovementLogBookPayment;
 use App\Models\User;
@@ -17,6 +18,7 @@ class LogBookPaymentWorkflowService
     public const TIER_ASSISTANT_DIRECTOR = 'assistant_director';
     public const TIER_DIRECTOR = 'director';
     public const TIER_EXECUTIVE_DIRECTOR = 'executive_director';
+    public const TIER_DEPARTMENT_HEAD = 'department_head';
     public const TIER_HEAD_OFFICE = 'head_office';
 
     /** @var array<int, Collection<int, MovementLogBookPayment>> */
@@ -107,7 +109,7 @@ class LogBookPaymentWorkflowService
 
     public function resolveSubmitterTier(Employee $employee): string
     {
-        $employee->loadMissing(['designation', 'branch.regionalOffice', 'user']);
+        $employee->loadMissing(['designation', 'branch.regionalOffice', 'department', 'user']);
 
         $user = $this->userForEmployee((int) $employee->id);
         $title = mb_strtolower(trim((string) ($employee->designation?->name ?? '')));
@@ -137,10 +139,27 @@ class LogBookPaymentWorkflowService
         }
 
         if ($employee->branch?->is_head_office) {
+            if ($this->isDepartmentHead($employee)) {
+                return self::TIER_DEPARTMENT_HEAD;
+            }
+
             return self::TIER_HEAD_OFFICE;
         }
 
         return self::TIER_STAFF;
+    }
+
+    public function isDepartmentHead(Employee $employee): bool
+    {
+        $employee->loadMissing('department');
+
+        if ((int) ($employee->department?->head_employee_id ?? 0) === (int) $employee->id) {
+            return true;
+        }
+
+        return Department::query()
+            ->where('head_employee_id', $employee->id)
+            ->exists();
     }
 
     /**
@@ -270,6 +289,7 @@ class LogBookPaymentWorkflowService
             self::TIER_BRANCH_MANAGER,
             self::TIER_REGIONAL_MANAGER,
             self::TIER_ZONAL_MANAGER,
+            self::TIER_HEAD_OFFICE,
         ], true);
     }
 
@@ -301,7 +321,7 @@ class LogBookPaymentWorkflowService
         $payment->loadMissing(['employee.designation', 'employee.branch.regionalOffice']);
         $tier = (string) $payment->submitter_tier;
 
-        if ($payment->isHeadOfficeScope() || in_array($tier, [self::TIER_HEAD_OFFICE, self::TIER_ASSISTANT_DIRECTOR, self::TIER_DIRECTOR, self::TIER_EXECUTIVE_DIRECTOR], true)) {
+        if ($payment->isHeadOfficeScope() || in_array($tier, [self::TIER_HEAD_OFFICE, self::TIER_DEPARTMENT_HEAD, self::TIER_ASSISTANT_DIRECTOR, self::TIER_DIRECTOR, self::TIER_EXECUTIVE_DIRECTOR], true)) {
             return OrganogramAccessService::isExecutiveDirector($user);
         }
 
@@ -344,6 +364,10 @@ class LogBookPaymentWorkflowService
 
         $tier = (string) $payment->submitter_tier;
 
+        if (! $payment->needs_recommendation) {
+            return 'Awaiting Executive Director approval';
+        }
+
         if ($payment->isHeadOfficeScope()) {
             return match ($payment->status) {
                 'pending' => $this->departmentHeadEmployeeId($payment) !== null
@@ -352,10 +376,6 @@ class LogBookPaymentWorkflowService
                 'recommended' => 'Awaiting Executive Director approval',
                 default => null,
             };
-        }
-
-        if (! $payment->needs_recommendation) {
-            return 'Awaiting Executive Director approval';
         }
 
         if ($this->isAccountantPayment($payment)) {
