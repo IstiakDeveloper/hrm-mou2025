@@ -211,7 +211,7 @@ class MovementLogBookPaymentController extends Controller
             abort_unless(OrganogramAccessService::userCanSeeEmployee($user, $employeeId), 403);
         }
 
-        $employee = Employee::with(['branch.regionalOffice', 'designation'])->findOrFail($employeeId);
+        $employee = Employee::with(['branch.regionalOffice', 'designation', 'department'])->findOrFail($employeeId);
         $limitInfo = $this->workflow->resolveKmLimit($employee);
         if (! $limitInfo['eligible']) {
             return redirect()->back()->with('error', $limitInfo['ineligible_reason'] ?? 'This employee is not eligible for monthly log book payment processing.');
@@ -262,7 +262,7 @@ class MovementLogBookPaymentController extends Controller
                 'entry_count' => $entries->count(),
                 'approval_scope' => $isHeadOffice ? 'head_office' : 'branch',
                 'submitter_tier' => $tier,
-                'needs_recommendation' => $isHeadOffice || $this->workflow->needsRecommendation($tier),
+                'needs_recommendation' => $this->workflow->needsRecommendation($tier),
                 'status' => 'pending',
                 'processed_by' => $user->id,
                 'processed_at' => now(),

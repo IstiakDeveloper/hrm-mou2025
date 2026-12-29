@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LogBookPaymentWorkflowService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,10 +48,34 @@ class MovementLogBookPayment extends Model
 
     protected function needsRecommendation(): Attribute
     {
-        // Include existing Head Office payments and retain their recommendation on the voucher.
-        return Attribute::get(fn ($value): bool => (bool) $value
-            || ($this->isHeadOfficeScope()
-                && (in_array($this->status, ['pending', 'recommended'], true) || $this->recommended_at !== null)));
+        // Include existing Head Office payments and retain their recommendation on the voucher,
+        // while allowing direct-to-ED tiers (and legacy Head Office Department Head rows) to skip recommendation.
+        return Attribute::get(function ($value): bool {
+            $directToEdTiers = [
+                LogBookPaymentWorkflowService::TIER_DEPARTMENT_HEAD,
+                LogBookPaymentWorkflowService::TIER_ASSISTANT_DIRECTOR,
+                LogBookPaymentWorkflowService::TIER_DIRECTOR,
+                LogBookPaymentWorkflowService::TIER_EXECUTIVE_DIRECTOR,
+            ];
+
+            if (in_array((string) $this->submitter_tier, $directToEdTiers, true)) {
+                return false;
+            }
+
+            if ($this->isHeadOfficeScope() && $this->status === 'pending' && $this->recommended_at === null) {
+                $employee = $this->employee;
+                if ($employee && app(LogBookPaymentWorkflowService::class)->isDepartmentHead($employee)) {
+                    return false;
+                }
+            }
+
+            if ((bool) $value) {
+                return true;
+            }
+
+            return $this->isHeadOfficeScope()
+                && (in_array($this->status, ['pending', 'recommended'], true) || $this->recommended_at !== null);
+        });
     }
 
     public function employee(): BelongsTo
