@@ -405,4 +405,156 @@ class LogBookPaymentHeadOfficeDepartmentHeadTest extends TestCase
         $this->assertFalse($workflow->userCanApprove($fx['edUser'], $payment));
         $this->assertSame('Awaiting Department Head recommendation', $workflow->nextActionLabel($payment));
     }
+
+    public function test_legacy_pending_head_office_payments_can_be_approved_by_ed_super_admin_or_hr_head(): void
+    {
+        $fx = $this->createHeadOfficeFixture();
+
+        $superAdminRole = Role::create([
+            'name' => 'Super Admin',
+            'permissions' => ['movements.view'],
+        ]);
+        $superAdminUser = User::factory()->create([
+            'role_id' => $superAdminRole->id,
+            'active_status' => true,
+            'signature' => 'signatures/sa.png',
+        ]);
+
+        $hrRole = Role::create([
+            'name' => 'HR Head',
+            'permissions' => ['movements.view', 'employees.admin'],
+        ]);
+        $hrHeadEmployee = Employee::create([
+            'employee_id' => 'EMP-HR-HEAD',
+            'pin' => '1003',
+            'name_en' => 'HR Head User',
+            'current_branch_id' => $fx['branch']->id,
+            'department_id' => $fx['department']->id,
+            'status' => 'active',
+        ]);
+        $hrHeadUser = User::factory()->create([
+            'employee_id' => $hrHeadEmployee->id,
+            'role_id' => $hrRole->id,
+            'active_status' => true,
+            'signature' => 'signatures/hr.png',
+        ]);
+
+        // Legacy Head Office Department Head payment stored before this change (tier=head_office, needs_recommendation=1)
+        $legacyDeptHeadPayment = MovementLogBookPayment::create([
+            'employee_id' => $fx['deptHeadEmployee']->id,
+            'period_year' => 2026,
+            'period_month' => 11,
+            'total_official_km' => 25,
+            'billed_official_km' => 25,
+            'rate_per_km' => 5,
+            'total_amount' => 125,
+            'entry_count' => 1,
+            'approval_scope' => 'head_office',
+            'submitter_tier' => LogBookPaymentWorkflowService::TIER_HEAD_OFFICE,
+            'needs_recommendation' => true,
+            'status' => 'pending',
+        ]);
+
+        // Legacy regular Head Office staff payment still pending recommendation
+        $legacyStaffPayment = MovementLogBookPayment::create([
+            'employee_id' => $fx['staffEmployee']->id,
+            'period_year' => 2026,
+            'period_month' => 11,
+            'total_official_km' => 20,
+            'billed_official_km' => 20,
+            'rate_per_km' => 5,
+            'total_amount' => 100,
+            'entry_count' => 1,
+            'approval_scope' => 'head_office',
+            'submitter_tier' => LogBookPaymentWorkflowService::TIER_HEAD_OFFICE,
+            'needs_recommendation' => true,
+            'status' => 'pending',
+        ]);
+
+        $workflow = app(LogBookPaymentWorkflowService::class);
+
+        $this->assertFalse($legacyDeptHeadPayment->needs_recommendation);
+        $this->assertSame('Awaiting Executive Director approval', $workflow->nextActionLabel($legacyDeptHeadPayment));
+        $this->assertTrue($workflow->userCanApprove($fx['edUser'], $legacyDeptHeadPayment));
+        $this->assertTrue($workflow->userCanApprove($superAdminUser, $legacyDeptHeadPayment));
+        $this->assertTrue($workflow->userCanApprove($hrHeadUser, $legacyDeptHeadPayment));
+
+        $this->assertTrue($workflow->userCanApprove($superAdminUser, $legacyStaffPayment));
+        $this->assertTrue($workflow->userCanApprove($hrHeadUser, $legacyStaffPayment));
+
+        $this->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class);
+
+        $this->actingAs($fx['edUser'])
+            ->post(route('movement-log-book-payments.approve', $legacyDeptHeadPayment), [
+                'approval_remarks' => 'Approved legacy dept head payment',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('approved', $legacyDeptHeadPayment->fresh()->status);
+
+        $this->actingAs($hrHeadUser)
+            ->post(route('movement-log-book-payments.approve', $legacyStaffPayment), [
+                'approval_remarks' => 'Approved legacy pending payment by HR Head',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('approved', $legacyStaffPayment->fresh()->status);
+    }
+
+    public function test_audit_and_monitoring_employees_have_800_km_limit(): void
+    {
+        $branch = Branch::create([
+            'name' => 'Field Branch',
+            'is_head_office' => false,
+        ]);
+
+        $auditDept = Department::create([
+            'name' => 'Audit and Monitoring',
+            'status' => 'active',
+        ]);
+
+        $generalDept = Department::create([
+            'name' => 'Operations',
+            'status' => 'active',
+        ]);
+
+        $accountantDesig = Designation::create(['name' => 'Accountant', 'status' => 'active']);
+        $officerDesig = Designation::create(['name' => 'Field Officer', 'status' => 'active']);
+        $monitoringDesig = Designation::create(['name' => 'Monitoring Officer', 'status' => 'active']);
+
+        $auditAccountant = Employee::create([
+            'employee_id' => 'EMP-AUD-1',
+            'name_en' => 'Audit Accountant',
+            'current_branch_id' => $branch->id,
+            'department_id' => $auditDept->id,
+            'designation_id' => $accountantDesig->id,
+            'status' => 'active',
+        ]);
+
+        $auditOfficer = Employee::create([
+            'employee_id' => 'EMP-AUD-2',
+            'name_en' => 'Audit Officer',
+            'current_branch_id' => $branch->id,
+            'department_id' => $auditDept->id,
+            'designation_id' => $officerDesig->id,
+            'status' => 'active',
+        ]);
+
+        $monitoringOfficer = Employee::create([
+            'employee_id' => 'EMP-MON-1',
+            'name_en' => 'Monitoring Officer',
+            'current_branch_id' => $branch->id,
+            'department_id' => $generalDept->id,
+            'designation_id' => $monitoringDesig->id,
+            'status' => 'active',
+        ]);
+
+        $workflow = app(LogBookPaymentWorkflowService::class);
+
+        foreach ([$auditAccountant, $auditOfficer, $monitoringOfficer] as $emp) {
+            $limit = $workflow->resolveKmLimit($emp);
+            $this->assertTrue($limit['eligible']);
+            $this->assertSame(800.0, $limit['km_limit']);
+        }
+    }
 }

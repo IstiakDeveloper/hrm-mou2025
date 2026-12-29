@@ -169,8 +169,9 @@ class LogBookPaymentWorkflowService
      */
     public function resolveKmLimit(Employee $employee): array
     {
-        $employee->loadMissing(['designation', 'branch.regionalOffice']);
+        $employee->loadMissing(['designation', 'branch.regionalOffice', 'department']);
         $title = mb_strtolower(trim((string) ($employee->designation?->name ?? '')));
+        $deptName = mb_strtolower(trim((string) ($employee->department?->name ?? '')));
         $isHeadOffice = (bool) ($employee->branch?->is_head_office);
 
         // 1. Executive Director & Directors / Assistant Directors (No Limit)
@@ -244,6 +245,21 @@ class LogBookPaymentWorkflowService
             ];
         }
 
+        // 5a. Audit & Monitoring (800 KM) - Check BEFORE Accountant (500 KM) & Branch Staff (Ineligible)
+        if (
+            str_contains($deptName, 'audit')
+            || str_contains($deptName, 'monitoring')
+            || str_contains($title, 'audit')
+            || str_contains($title, 'monitoring')
+        ) {
+            return [
+                'eligible' => true,
+                'km_limit' => 800.0,
+                'role_label' => 'Audit & Monitoring',
+                'ineligible_reason' => null,
+            ];
+        }
+
         // 6. Accountant (500 KM)
         if ($this->isAccountantTitle($title)) {
             return [
@@ -310,6 +326,18 @@ class LogBookPaymentWorkflowService
 
     public function userCanApprove(User $user, MovementLogBookPayment $payment): bool
     {
+        if (! in_array($payment->status, ['pending', 'recommended'], true)) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($this->userIsHrHead($user) && ! $this->isOwnPayment($user, $payment)) {
+            return true;
+        }
+
         if (! $this->isInApprovePhase($payment)) {
             return false;
         }
@@ -658,6 +686,34 @@ class LogBookPaymentWorkflowService
     private function userIsEd(?User $user): bool
     {
         return $user ? OrganogramAccessService::isExecutiveDirector($user) : false;
+    }
+
+    private function userIsHrHead(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $roleNames = OrganogramAccessService::mergedRoleNames($user);
+        foreach (['HR Head', 'Head of HR', 'HR Manager', 'HR Admin', 'Assistant Director (HR)'] as $hrRole) {
+            if (in_array($hrRole, $roleNames, true)) {
+                return true;
+            }
+        }
+
+        if (! $user->employee_id) {
+            return false;
+        }
+
+        return Department::query()
+            ->where('head_employee_id', $user->employee_id)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) = ?', ['hr'])
+                    ->orWhereRaw('LOWER(name) LIKE ?', ['%human resource%'])
+                    ->orWhereRaw('LOWER(name) LIKE ?', ['hr %'])
+                    ->orWhereRaw('LOWER(name) LIKE ?', ['% hr%']);
+            })
+            ->exists();
     }
 
     private function userIsDirector(?User $user): bool

@@ -49,12 +49,8 @@ class MovementLogBookPayment extends Model
     protected function needsRecommendation(): Attribute
     {
         // Include existing Head Office payments and retain their recommendation on the voucher,
-        // while allowing direct-to-ED tiers (e.g. department_head) to skip recommendation.
+        // while allowing direct-to-ED tiers (and legacy Head Office Department Head rows) to skip recommendation.
         return Attribute::get(function ($value): bool {
-            if ((bool) $value) {
-                return true;
-            }
-
             $directToEdTiers = [
                 LogBookPaymentWorkflowService::TIER_DEPARTMENT_HEAD,
                 LogBookPaymentWorkflowService::TIER_ASSISTANT_DIRECTOR,
@@ -64,6 +60,17 @@ class MovementLogBookPayment extends Model
 
             if (in_array((string) $this->submitter_tier, $directToEdTiers, true)) {
                 return false;
+            }
+
+            if ($this->isHeadOfficeScope() && $this->status === 'pending' && $this->recommended_at === null) {
+                $employee = $this->employee;
+                if ($employee && app(LogBookPaymentWorkflowService::class)->isDepartmentHead($employee)) {
+                    return false;
+                }
+            }
+
+            if ((bool) $value) {
+                return true;
             }
 
             return $this->isHeadOfficeScope()
