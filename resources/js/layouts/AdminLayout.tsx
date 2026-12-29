@@ -34,6 +34,7 @@ import {
     Settings,
     ShieldCheck,
     SlidersHorizontal,
+    Smartphone,
     Terminal,
     User,
     Users,
@@ -137,7 +138,7 @@ import { PF_REPORT_NAV, pfReportPath } from '@/lib/pf-reports';
 import { STAFF_FUND_NAV_GROUPS, staffFundPath } from '@/lib/staff-fund-nav';
 import { useNavLayout } from '@/lib/nav-layout';
 import { cn } from '@/lib/utils';
-import { WINDOWS_APP_URL } from '@/lib/windows-app';
+import { ANDROID_APP_URL, WINDOWS_APP_URL } from '@/lib/app-downloads';
 import { CloseMovementModal } from '@/components/close-movement-modal';
 import { format } from 'date-fns';
 
@@ -2161,6 +2162,19 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                                                 <Bell className="mr-2.5 h-4 w-4 text-slate-400" />
                                                 Notifications
                                             </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            asChild
+                                            className="cursor-pointer rounded-lg transition-colors hover:bg-slate-50 focus:bg-slate-50"
+                                        >
+                                            <a
+                                                href={ANDROID_APP_URL}
+                                                download="Mousumi-HRM.apk"
+                                                className="flex items-center text-[13px] font-medium text-slate-600"
+                                            >
+                                                <Smartphone className="mr-2.5 h-4 w-4 text-slate-400" />
+                                                Download Android App
+                                            </a>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem
                                             asChild

@@ -26,6 +26,7 @@ yarn-error.log
 hrm-mou.zip
 
 *.apk
+!/public/downloads/Mousumi-HRM.apk
 *.aab
 *.jks
 *.keystore
