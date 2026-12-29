@@ -1,6 +1,7 @@
 import 'package:app_core/app_core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/inbox_counter.dart';
 import '../approvals/approvals_screen.dart';
@@ -17,7 +18,13 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _inbox = InboxCounter.instance;
-  int _index = 0;
+  final _tab = ValueNotifier(0);
+
+  /// On a wide window screens open beside the menu instead of covering it.
+  final _pane = GlobalKey<NavigatorState>();
+  final _depth = _RouteDepth();
+
+  int get _index => _tab.value;
 
   @override
   void initState() {
@@ -26,7 +33,26 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _inbox.refresh());
   }
 
-  void _go(int index) => setState(() => _index = index);
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  void _go(int index) => setState(() => _tab.value = index);
+
+  /// Closes the open screens first. A form with unsaved input asks and may stay.
+  Future<void> _goFromMenu(int index) async {
+    final pane = _pane.currentState;
+    while (pane != null && pane.mounted && pane.canPop()) {
+      final before = _depth.value;
+      await pane.maybePop();
+      if (_depth.value >= before) return;
+    }
+    if (mounted) _go(index);
+  }
+
+  Future<void> _refresh() => Future.wait([ServiceLocator.session.refresh(), _inbox.refresh()]);
 
   @override
   Widget build(BuildContext context) {
@@ -57,19 +83,39 @@ class _AppShellState extends State<AppShell> {
             (Icons.grid_view_outlined, Icons.grid_view, 'Modules'),
             (Icons.person_outline, Icons.person, 'Me'),
           ];
-          final body = SafeArea(child: IndexedStack(index: _index, children: pages));
+          final body = SafeArea(
+            child: ValueListenableBuilder(valueListenable: _tab, builder: (_, index, _) => IndexedStack(index: index, children: pages)),
+          );
           if (MediaQuery.sizeOf(context).width >= 720) {
-            return Scaffold(
-              body: Row(children: [
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: _go,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [for (final (i, item) in items.indexed) NavigationRailDestination(icon: i == 1 ? badge(item.$1) : Icon(item.$1), selectedIcon: Icon(item.$2), label: Text(item.$3))],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
-              ]),
+            return CallbackShortcuts(
+              bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _pane.currentState?.maybePop()},
+              child: Scaffold(
+                body: Row(children: [
+                  NavigationRail(
+                    selectedIndex: _index,
+                    onDestinationSelected: _goFromMenu,
+                    labelType: NavigationRailLabelType.all,
+                    minWidth: 92,
+                    groupAlignment: -1,
+                    leading: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Image.asset('assets/branding/logo.png', width: 40, height: 40)),
+                    trailing: Padding(padding: const EdgeInsets.only(top: 12), child: IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh))),
+                    destinations: [for (final (i, item) in items.indexed) NavigationRailDestination(padding: const EdgeInsets.symmetric(vertical: 4), icon: i == 1 ? badge(item.$1) : Icon(item.$1), selectedIcon: Icon(item.$2), label: Text(item.$3))],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1040),
+                        child: Navigator(
+                          key: _pane,
+                          observers: [_depth],
+                          onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => Scaffold(body: body)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
             );
           }
           return Scaffold(
@@ -84,4 +130,17 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+}
+
+class _RouteDepth extends NavigatorObserver {
+  int value = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => value++;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => value--;
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => value--;
 }

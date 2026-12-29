@@ -158,6 +158,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
       appBar: AppBar(
         title: Text(spec.title),
         actions: [
+          if (isDesktopApp) IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh)),
           if (spec.filters.isNotEmpty)
             IconButton(
               tooltip: 'Filter',
@@ -180,6 +181,7 @@ class _ResourceListScreenState extends State<ResourceListScreen> {
               : FloatingActionButton.extended(onPressed: () => _run(create), shape: const StadiumBorder(), icon: const Icon(Icons.add), label: Text(create.label))
           : null,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (spec.searchParam != null)
             Padding(

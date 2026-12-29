@@ -3,8 +3,10 @@
 /// The page is the website's own official format. It already carries its data, so the
 /// preview needs no login: network calls are switched off and only styles, scripts,
 /// fonts and pictures are loaded from the site.
-String preparePrintHtml(String html, {required Uri site, String? bodyClass, bool landscape = false, String language = 'bn'}) {
+String preparePrintHtml(String html, {required Uri site, String? bodyClass, bool landscape = false, String language = 'bn', Uri? servedFrom}) {
   final secure = site.scheme == 'https' ? html.replaceAll('http://${site.authority}', 'https://${site.authority}') : html;
+  // On a PC the page opens in a browser window from the app's own local address.
+  final desktop = servedFrom != null;
   final width = landscape ? 1123 : 794;
   final head = '''
 <style>@media only screen { html { box-sizing: border-box; padding: 24px; background: #fff; } }</style>
@@ -12,7 +14,8 @@ String preparePrintHtml(String html, {required Uri site, String? bodyClass, bool
 (function () {
   var send = function (m) { try { AppPrint.postMessage(m); } catch (e) {} };
   // Many pages print themselves on load. Only a real tap may open the print dialog.
-  window.print = function () { if (navigator.userActivation && navigator.userActivation.isActive) send('print'); };
+  var realPrint = window.print.bind(window);
+  window.print = function () { if (navigator.userActivation && navigator.userActivation.isActive) ${desktop ? 'realPrint()' : "send('print')"}; };
   var never = function () { return new Promise(function () {}); };
   window.fetch = never;
   XMLHttpRequest.prototype.send = function () {};
@@ -46,6 +49,7 @@ String preparePrintHtml(String html, {required Uri site, String? bodyClass, bool
     if (document.querySelector('[aria-busy="true"][role="status"]')) return false;
     return Array.prototype.every.call(document.images, function (img) { return img.complete; });
   };
+  ${desktop ? _printBar : ''}
   setInterval(function () {
     apply();
     if (told) return;
@@ -55,8 +59,26 @@ String preparePrintHtml(String html, {required Uri site, String? bodyClass, bool
   }, 200);
 })();
 </script>''';
+  String finish(String page) => desktop ? _fromLocal(page, site, servedFrom) : page;
   final at = RegExp(r'<head[^>]*>', caseSensitive: false).firstMatch(secure);
-  if (at == null) return '<!DOCTYPE html><html><head><meta name="viewport" content="width=$width">$head</head><body>$secure</body></html>';
+  if (at == null) return finish('<!DOCTYPE html><html><head><meta name="viewport" content="width=$width">$head</head><body>$secure</body></html>');
   final viewport = secure.contains(RegExp('name=["\']viewport')) ? '' : '<meta name="viewport" content="width=$width">';
-  return secure.replaceRange(at.end, at.end, '$viewport$head');
+  return finish(secure.replaceRange(at.end, at.end, '$viewport$head'));
 }
+
+String _fromLocal(String page, Uri site, Uri local) =>
+    page.replaceAll(site.origin, local.origin).replaceAll(site.origin.replaceAll('/', r'\/'), local.origin.replaceAll('/', r'\/'));
+
+/// Print button at the top of the paper window. It hides itself while printing.
+const _printBar = '''
+  document.addEventListener('DOMContentLoaded', function () {
+    var bar = document.createElement('button');
+    bar.type = 'button';
+    bar.textContent = 'Print or Save PDF';
+    bar.style.cssText = 'position:fixed;top:14px;right:18px;z-index:2147483647;padding:11px 20px;border:0;border-radius:10px;background:#087F3E;color:#fff;font:600 14px Segoe UI,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)';
+    bar.onclick = function () { realPrint(); };
+    window.addEventListener('beforeprint', function () { bar.style.display = 'none'; });
+    window.addEventListener('afterprint', function () { bar.style.display = ''; });
+    document.documentElement.appendChild(bar);
+  });
+''';

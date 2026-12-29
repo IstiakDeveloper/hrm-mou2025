@@ -36,7 +36,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   Future<void> _load() async {
     final enabled = await ServiceLocator.sessionStore.biometricEnabled();
-    final available = await LocalAuthentication().isDeviceSupported();
+    final available = !isDesktopApp && await LocalAuthentication().isDeviceSupported();
     if (mounted) {
       setState(() {
         _lock = enabled;
@@ -86,7 +86,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              SoftCard(
+              if (!isDesktopApp) SoftCard(
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('App Lock'),
@@ -103,7 +103,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
               _password(_again, 'Confirm New Password', (value) => value != _next.text ? 'Passwords do not match' : null),
               PrimaryButton(label: 'Change Password', loading: _saving, onPressed: _save),
               const SizedBox(height: 22),
-              OutlinedButton(onPressed: () => ServiceLocator.session.logout(everywhere: true), child: const Text('Log Out from All Phones')),
+              OutlinedButton(onPressed: () => ServiceLocator.session.logout(everywhere: true), child: const Text('Log Out from All Devices')),
             ],
           ),
         ),

@@ -1,0 +1,11 @@
+name: geolocator_windows
+description: Empty stand-in. This feature stays on the phone.
+publish_to: "none"
+version: 0.3.99
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter

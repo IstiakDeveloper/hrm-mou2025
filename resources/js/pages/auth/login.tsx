@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { branchComboSelectItems } from '@/lib/payroll-branches';
 import { cn } from '@/lib/utils';
+import { WINDOWS_APP_SIZE, WINDOWS_APP_URL, WINDOWS_APP_VERSION } from '@/lib/windows-app';
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -13,6 +14,7 @@ import {
     CheckCircle2,
     EyeIcon,
     EyeOffIcon,
+    Download,
     KeyRound,
     LayoutGrid,
     LockIcon,
@@ -517,6 +519,20 @@ export default function Login({ branches, errors }: LoginProps) {
                                         <LayoutGrid className="h-3.5 w-3.5" />
                                     </div>
                                     <span>Mousumi Apps</span>
+                                </a>
+
+                                <a
+                                    href={WINDOWS_APP_URL}
+                                    download="Mousumi-HRM-Setup.exe"
+                                    className="group col-span-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-all hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-800"
+                                >
+                                    <div className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 transition-transform group-hover:translate-y-0.5">
+                                        <Download className="h-3.5 w-3.5" />
+                                    </div>
+                                    <span>Download for Windows</span>
+                                    <span className="font-normal text-slate-400">
+                                        v{WINDOWS_APP_VERSION} · {WINDOWS_APP_SIZE}
+                                    </span>
                                 </a>
                             </div>
                         </div>

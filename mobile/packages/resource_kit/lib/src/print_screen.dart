@@ -9,6 +9,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'action_runner.dart';
 import 'file_opener.dart';
+import 'paper_window.dart';
 import 'print_document.dart';
 import 'scope.dart';
 import 'spec.dart';
@@ -34,6 +35,7 @@ class PrintScreen extends StatefulWidget {
 
 class _PrintScreenState extends State<PrintScreen> {
   WebViewController? _web;
+  Uri? _paper;
   GatewayFile? _file;
   Object? _error;
   bool _ready = false;
@@ -68,8 +70,23 @@ class _PrintScreenState extends State<PrintScreen> {
     }
   }
 
+  Future<void> _showInWindow(Uri site) async {
+    final server = await PaperServer.start(site);
+    if (_paper != null) server.remove(_paper!);
+    final html = preparePrintHtml(utf8.decode(_file!.bytes), site: site, bodyClass: widget.options.bodyClass, landscape: widget.options.landscape, language: _language, servedFrom: server.address);
+    final paper = server.add(widget.path, html);
+    await openPaperWindow(paper);
+    if (mounted) {
+      setState(() {
+        _paper = paper;
+        _ready = true;
+      });
+    }
+  }
+
   Future<void> _show() async {
     final site = widget.scope.gateway.site;
+    if (isDesktopApp) return _showInWindow(site);
     final html = preparePrintHtml(utf8.decode(_file!.bytes), site: site, bodyClass: widget.options.bodyClass, landscape: widget.options.landscape, language: _language);
     final web = WebViewController();
     await web.setJavaScriptMode(JavaScriptMode.unrestricted);
@@ -94,6 +111,7 @@ class _PrintScreenState extends State<PrintScreen> {
   }
 
   Future<void> _print() async {
+    if (_paper != null) return openPaperWindow(_paper!);
     final platform = _web?.platform;
     if (platform is! AndroidWebViewController) return;
     try {
@@ -125,12 +143,13 @@ class _PrintScreenState extends State<PrintScreen> {
         bottomNavigationBar: _error != null
             ? null
             : ActionBarSurface(children: [
-                FilledButton.icon(key: const Key('print'), onPressed: _ready ? _print : null, icon: const Icon(Icons.print_outlined), label: const Text('Print or Save PDF')),
+                FilledButton.icon(key: const Key('print'), onPressed: _ready ? _print : null, icon: const Icon(Icons.print_outlined), label: Text(isDesktopApp ? 'Open Paper Again' : 'Print or Save PDF')),
               ]),
         body: _error != null
             ? AppErrorPanel(message: errorText(_error!), onRetry: _load)
             : Stack(
                 children: [
+                  if (_paper != null) const Center(child: AppEmptyState(icon: Icons.print_outlined, title: 'Paper opened in a new window', message: 'Press Print or Save PDF at the top of that window.')),
                   if (_web != null) Positioned.fill(child: WebViewWidget(controller: _web!)),
                   if (!_ready) const Positioned.fill(child: ColoredBox(color: Colors.white, child: Center(child: CircularProgressIndicator()))),
                   if (_incomplete) const Align(alignment: Alignment.topCenter, child: Padding(padding: EdgeInsets.all(12), child: NoticeBanner(message: 'Some parts are still loading. Check the page before printing.', tone: StatusTone.warning))),
@@ -143,7 +162,7 @@ class _PrintScreenState extends State<PrintScreen> {
 Future<void> showDownloadedFile(BuildContext context, GatewayFile file) async {
   final path = await saveGatewayFile(file);
   if (!context.mounted) return;
-  if (!file.name.toLowerCase().endsWith('.pdf') && !(file.contentType ?? '').contains('pdf')) {
+  if (!isDesktopApp && !file.name.toLowerCase().endsWith('.pdf') && !(file.contentType ?? '').contains('pdf')) {
     final problem = await openSavedFile(path);
     if (problem != null && context.mounted) showMessage(context, problem, error: true);
     return;
@@ -155,7 +174,7 @@ Future<void> showDownloadedFile(BuildContext context, GatewayFile file) async {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ListTile(leading: const Icon(Icons.description_outlined), title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.open_in_new),
@@ -166,18 +185,28 @@ Future<void> showDownloadedFile(BuildContext context, GatewayFile file) async {
               if (problem != null && context.mounted) showMessage(context, problem, error: true);
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.print_outlined),
-            title: const Text('Print'),
-            onTap: () async {
-              Navigator.pop(sheet);
-              try {
-                await printPdfFile(path, file.name);
-              } on PlatformException {
-                if (context.mounted) showMessage(context, 'Printing is not available on this phone.', error: true);
-              }
-            },
-          ),
+          if (isDesktopApp)
+            ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: const Text('Show in Folder'),
+              onTap: () {
+                Navigator.pop(sheet);
+                showInFolder(path);
+              },
+            )
+          else
+            ListTile(
+              leading: const Icon(Icons.print_outlined),
+              title: const Text('Print'),
+              onTap: () async {
+                Navigator.pop(sheet);
+                try {
+                  await printPdfFile(path, file.name);
+                } on PlatformException {
+                  if (context.mounted) showMessage(context, 'Printing is not available on this phone.', error: true);
+                }
+              },
+            ),
           const SizedBox(height: 8),
         ],
       ),

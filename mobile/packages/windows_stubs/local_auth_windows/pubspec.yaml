@@ -1,0 +1,12 @@
+name: local_auth_windows
+description: Empty stand-in. This feature stays on the phone.
+publish_to: "none"
+version: 2.0.99
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  local_auth_platform_interface: ^1.1.0

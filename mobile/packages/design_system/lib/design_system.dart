@@ -3,6 +3,7 @@ library;
 export 'src/theme/mousumi_colors.dart';
 export 'src/theme/mousumi_theme.dart';
 export 'src/theme/mousumi_typography.dart';
+export 'src/platform.dart';
 export 'src/widgets/app_empty_state.dart';
 export 'src/widgets/app_error_panel.dart';
 export 'src/widgets/compact_button.dart';

@@ -39,6 +39,9 @@ class ServiceLocator {
     if (kIsWeb) {
       return 'web';
     }
+    if (Platform.isWindows) {
+      return 'windows';
+    }
     if (Platform.isIOS) {
       return 'ios';
     }

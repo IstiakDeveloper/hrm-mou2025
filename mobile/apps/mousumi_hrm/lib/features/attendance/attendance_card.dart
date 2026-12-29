@@ -49,9 +49,10 @@ class _AttendanceCardState extends State<AttendanceCard> with WidgetsBindingObse
             null when snapshot.hasError => ('Could not load attendance', errorText(snapshot.error!), 'Check Again'),
             null => ('Checking attendance…', ' ', null),
             _ when status.alreadyCheckedOut => ('Attendance Completed Today', 'In ${time(status.checkIn)} · Out ${time(status.checkOut)}', 'Details'),
-            _ when status.alreadyCheckedIn => ('Checked In', 'At ${time(status.checkIn)}', 'Check Out'),
+            _ when status.alreadyCheckedIn => ('Checked In', 'At ${time(status.checkIn)}', isDesktopApp ? 'Details' : 'Check Out'),
             _ when status.isWeekend => ('Today is a Weekend', 'No attendance needed', 'Details'),
             _ when status.eligibleBranches.isEmpty => ('Not Checked In Yet', 'Branch GPS area is not set', 'Details'),
+            _ when isDesktopApp => ('Not Checked In Yet', 'Check in from the phone app', 'Details'),
             _ => ('Not Checked In Yet', date(status.date), 'Check In'),
           };
           return Material(

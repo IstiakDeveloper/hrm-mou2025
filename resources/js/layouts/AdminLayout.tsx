@@ -24,6 +24,7 @@ import {
     KeyRound,
     LayoutDashboard,
     LayoutGrid,
+    Download,
     LogOut,
     MapPin,
     Menu,
@@ -136,6 +137,7 @@ import { PF_REPORT_NAV, pfReportPath } from '@/lib/pf-reports';
 import { STAFF_FUND_NAV_GROUPS, staffFundPath } from '@/lib/staff-fund-nav';
 import { useNavLayout } from '@/lib/nav-layout';
 import { cn } from '@/lib/utils';
+import { WINDOWS_APP_URL } from '@/lib/windows-app';
 import { CloseMovementModal } from '@/components/close-movement-modal';
 import { format } from 'date-fns';
 
@@ -2159,6 +2161,19 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                                                 <Bell className="mr-2.5 h-4 w-4 text-slate-400" />
                                                 Notifications
                                             </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            asChild
+                                            className="cursor-pointer rounded-lg transition-colors hover:bg-slate-50 focus:bg-slate-50"
+                                        >
+                                            <a
+                                                href={WINDOWS_APP_URL}
+                                                download="Mousumi-HRM-Setup.exe"
+                                                className="flex items-center text-[13px] font-medium text-slate-600"
+                                            >
+                                                <Download className="mr-2.5 h-4 w-4 text-slate-400" />
+                                                Download Windows App
+                                            </a>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem
                                             onClick={toggleNavLayout}

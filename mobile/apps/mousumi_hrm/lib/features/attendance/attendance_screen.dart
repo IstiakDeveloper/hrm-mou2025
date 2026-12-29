@@ -78,7 +78,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
         _history = history;
         if (server != null) _clockOffset = server.difference(dhakaNow());
       });
-      if (status.canCheckIn || status.canCheckOut) await _locate();
+      if (!isDesktopApp && (status.canCheckIn || status.canCheckOut)) await _locate();
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -150,7 +150,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
 
   Widget _today(AttendanceStatus status) {
     final theme = Theme.of(context).textTheme;
-    final open = status.canCheckIn || status.canCheckOut;
+    final due = status.canCheckIn || status.canCheckOut;
+    // A PC has no reliable GPS, so it only shows attendance.
+    final open = due && !isDesktopApp;
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -165,11 +167,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
             Expanded(child: MetricTile(label: 'Check Out', value: status.checkOut == null ? '—' : time(status.checkOut))),
           ]),
           const SizedBox(height: 16),
-          if (open) _place(status) else NoticeBanner(message: closedAttendanceMessage(status), tone: status.alreadyCheckedOut || status.isWeekend ? StatusTone.success : StatusTone.warning),
+          if (open) _place(status) else NoticeBanner(message: due ? 'Please check in or out from the Mousumi HRM app on your phone.' : closedAttendanceMessage(status), tone: status.alreadyCheckedOut || status.isWeekend ? StatusTone.success : StatusTone.warning),
           if (_punchError != null) NoticeBanner(message: _punchError!, tone: StatusTone.error),
-          if (status.canCheckIn) PrimaryButton(key: const Key('check-in'), label: 'Check In', loading: _punching, onPressed: _punching ? null : () => _punch(true)),
-          if (status.canCheckIn && status.canCheckOut) const SizedBox(height: 10),
-          if (status.canCheckOut) PrimaryButton(key: const Key('check-out'), label: 'Check Out', loading: _punching, onPressed: _punching ? null : () => _punch(false)),
+          if (open && status.canCheckIn) PrimaryButton(key: const Key('check-in'), label: 'Check In', loading: _punching, onPressed: _punching ? null : () => _punch(true)),
+          if (open && status.canCheckIn && status.canCheckOut) const SizedBox(height: 10),
+          if (open && status.canCheckOut) PrimaryButton(key: const Key('check-out'), label: 'Check Out', loading: _punching, onPressed: _punching ? null : () => _punch(false)),
         ],
       ),
     );

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../platform.dart';
 import 'mousumi_colors.dart';
 
 abstract final class MousumiTypography {
-  static const family = 'Roboto';
+  /// Windows has no Roboto; without a real family it would fall back to the Bangla font.
+  static String get family => isDesktopApp ? 'Segoe UI' : 'Roboto';
 
   /// For Bangla names and notes typed by users.
   static const fallback = ['Noto Sans Bengali'];
 
   static TextTheme textTheme({required bool banglaPreferred}) {
-    final base = const TextStyle(
+    final base = TextStyle(
       fontFamily: family,
       fontFamilyFallback: fallback,
       height: 1.4,

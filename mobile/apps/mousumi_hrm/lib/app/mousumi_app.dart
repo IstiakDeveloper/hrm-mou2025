@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:app_core/app_core.dart';
 import 'package:auth_session/auth_session.dart';
 import 'package:design_system/design_system.dart';
@@ -23,6 +25,8 @@ class MousumiApp extends StatelessWidget {
         locale: const Locale('en', 'GB'),
         supportedLocales: const [Locale('en', 'GB')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        // Chips and lists scroll by dragging with a mouse too.
+        scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         home: const RootGate(),
       );
 }
