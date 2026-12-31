@@ -302,7 +302,7 @@ class FixedAssetReportService
             });
         }
 
-        $assets = $query->orderBy('branch_id')->orderBy('asset_tag')->limit(5000)->get();
+        $assets = $query->orderBy('branch_id')->orderBy('asset_tag')->get();
 
         $headers = [
             'Category', 'Sub Category', 'Asset No', 'Model No', 'Location', 'Purchase Date', 'Purchase Amount',
@@ -379,7 +379,6 @@ class FixedAssetReportService
             ->when($filters['asset_category_id'] ?? null, fn ($q) => $q->where('asset_category_id', $filters['asset_category_id']))
             ->orderBy('branch_id')
             ->orderBy('disposal_date')
-            ->limit(5000)
             ->get();
 
         $headers = [
@@ -472,7 +471,7 @@ class FixedAssetReportService
             default => ['branch_id', 'purchase_date', 'asset_tag'],
         };
 
-        $assets = $query->orderBy($order[0])->orderBy($order[1])->orderBy($order[2])->limit(5000)->get();
+        $assets = $query->orderBy($order[0])->orderBy($order[1])->orderBy($order[2])->get();
 
         $headers = [
             'Category', 'Sub Category', 'Asset No', 'Model No', 'Location', 'Purchase Date', 'Purchase Amount',
@@ -591,7 +590,6 @@ class FixedAssetReportService
         $assets = $query
             ->orderBy($groupBy === 'branch' ? 'branch_id' : 'asset_category_id')
             ->orderBy('asset_tag')
-            ->limit(5000)
             ->get();
 
         $headers = [
@@ -599,12 +597,19 @@ class FixedAssetReportService
             'Addition Jul-Dec', 'Addition Jan-Jun', 'Depreciation Jul-Dec', 'Depreciation Jan-Jun', 'Closing Value',
         ];
 
-        $mapRow = function (FixedAsset $a) use ($halves, $fy) {
-            $opening = $this->openingValueAt($a, $fy->start_date);
+        $sums = $this->depreciationSums($assets->pluck('id')->all(), [
+            'before' => [0, $this->periodKey($fy->start_date) - 1],
+            'h1' => [$this->periodKey($halves['h1'][0]), $this->periodKey($halves['h1'][1])],
+            'h2' => [$this->periodKey($halves['h2'][0]), $this->periodKey($halves['h2'][1])],
+        ]);
+
+        $mapRow = function (FixedAsset $a) use ($halves, $fy, $sums) {
+            $dep = $sums[$a->id] ?? [];
+            $opening = $this->openingValueAt($a, $fy->start_date, $dep['before'] ?? 0.0);
             $addH1 = $this->purchaseAdditionBetween($a, $halves['h1'][0], $halves['h1'][1]);
             $addH2 = $this->purchaseAdditionBetween($a, $halves['h2'][0], $halves['h2'][1]);
-            $depH1 = $this->depreciationBetween($a->id, $halves['h1'][0], $halves['h1'][1]);
-            $depH2 = $this->depreciationBetween($a->id, $halves['h2'][0], $halves['h2'][1]);
+            $depH1 = $dep['h1'] ?? 0.0;
+            $depH2 = $dep['h2'] ?? 0.0;
             $closing = max(0, $opening + $addH1 + $addH2 - $depH1 - $depH2);
 
             return [
@@ -647,9 +652,8 @@ class FixedAssetReportService
                 ],
             ];
         });
+        $allRows = $sections->flatMap(fn (array $section) => $section['rows'])->all();
         $sections = $this->sortBranchSections($sections, $groupBy === 'branch');
-
-        $allRows = $assets->map($mapRow)->all();
 
         return [
             'template' => 'depreciation-schedule',
@@ -686,7 +690,7 @@ class FixedAssetReportService
 
         $this->applyAssetFilters($query, $filters);
 
-        $assets = $query->orderBy($groupBy === 'branch' ? 'branch_id' : 'asset_category_id')->orderBy('asset_tag')->limit(5000)->get();
+        $assets = $query->orderBy($groupBy === 'branch' ? 'branch_id' : 'asset_category_id')->orderBy('asset_tag')->get();
 
         $headers = [
             'Category', 'Sub Category', 'Branch', 'Asset No', 'Purchase Date', 'Purchase Amount', 'Opening Value',
@@ -694,17 +698,27 @@ class FixedAssetReportService
             'Deduction Total', 'Cumulative Deduction', 'Closing Value', 'Passed Day',
         ];
 
-        $mapRow = function (FixedAsset $a) use ($from, $to, $afterTo) {
-            $opening = $this->openingValueAt($a, $from);
+        $assetIds = $assets->pluck('id')->all();
+        $sums = $this->depreciationSums($assetIds, [
+            'before' => [0, $this->periodKey($from) - 1],
+            'period' => [$this->periodKey($from), $this->periodKey($to)],
+            'cumulative' => [0, $this->periodKey($afterTo) - 1],
+        ]);
+        $transfers = $this->branchTransfers($assetIds, $from, $to);
+        $passedUntil = min($to, now())->copy()->startOfDay();
+
+        $mapRow = function (FixedAsset $a) use ($from, $to, $afterTo, $sums, $transfers, $passedUntil) {
+            $dep = $sums[$a->id] ?? [];
+            $opening = $this->openingValueAt($a, $from, $dep['before'] ?? 0.0);
             $newPurchase = $this->purchaseAdditionBetween($a, $from, $to);
-            $transferIn = $this->transferValue($a->id, $from, $to, 'in');
-            $transferOut = $this->transferValue($a->id, $from, $to, 'out');
-            $depreciation = $this->depreciationBetween($a->id, $from, $to);
+            $transferIn = $this->transferValue($a, $transfers, 'to_branch_id');
+            $transferOut = $this->transferValue($a, $transfers, 'from_branch_id');
+            $depreciation = $dep['period'] ?? 0.0;
             $disposal = $this->disposalValue($a, $from, $to);
             $additionTotal = $newPurchase + $transferIn;
             $deductionTotal = $depreciation + $disposal + $transferOut;
             $closing = max(0, $opening + $additionTotal - $deductionTotal);
-            $passedDays = $a->purchase_date ? $a->purchase_date->diffInDays(min($to, now())) : 0;
+            $passedDays = $a->purchase_date ? max(0, (int) $a->purchase_date->copy()->startOfDay()->diffInDays($passedUntil)) : 0;
 
             return [
                 'category' => $a->category?->name,
@@ -721,7 +735,7 @@ class FixedAssetReportService
                 'disposal' => $disposal,
                 'transfer_out' => $transferOut,
                 'deduction_total' => $deductionTotal,
-                'cumulative_deduction' => $this->depreciationBefore($a->id, $afterTo, $a),
+                'cumulative_deduction' => $this->depreciationBefore($a, $afterTo, $dep['cumulative'] ?? 0.0),
                 'closing_value' => $closing,
                 'passed_day' => $passedDays,
             ];
@@ -756,9 +770,8 @@ class FixedAssetReportService
                 ],
             ];
         });
+        $allRows = $sections->flatMap(fn (array $section) => $section['rows'])->all();
         $sections = $this->sortBranchSections($sections, $groupBy === 'branch');
-
-        $allRows = $assets->map($mapRow)->all();
 
         return [
             'template' => 'depreciation-schedule',
@@ -800,23 +813,31 @@ class FixedAssetReportService
             $groups = $groups->sortBy(fn ($g) => array_search($g->asset_category_id, $catIdOrder, true))->values();
         }
 
+        $assetQuery = FixedAsset::query()->where('purchase_cost', '>', 0);
+        $this->applyAssetFilters($assetQuery, $filters);
+        $allAssets = $assetQuery->get([
+            'id',
+            $groupCol,
+            'purchase_date',
+            'purchase_cost',
+            'accumulated_depreciation',
+            'book_value',
+            'depreciation_rate',
+            'disposal_date',
+            'status',
+            'last_depreciation_date',
+        ]);
+        $assetsByGroup = $allAssets->groupBy(fn (FixedAsset $a) => $a->$groupCol ?? 0);
+        $sums = $this->depreciationSums($allAssets->pluck('id')->all(), [
+            'before' => [0, $this->periodKey($from) - 1],
+            'period' => [$this->periodKey($from), $this->periodKey($to)],
+        ]);
+
         $sl = 0;
-        $rows = $groups->map(function ($g) use ($groupBy, $groupCol, $labels, $fy, $from, $to, $filters, &$sl) {
+        $rows = $groups->map(function ($g) use ($groupCol, $labels, $from, $to, $assetsByGroup, $sums, &$sl) {
             $sl++;
             $id = $g->$groupCol;
-            $assetQuery = FixedAsset::query()->where($groupCol, $id)->where('purchase_cost', '>', 0);
-            $this->applyAssetFilters($assetQuery, $filters);
-            $assets = $assetQuery->get([
-                'id',
-                'purchase_date',
-                'purchase_cost',
-                'accumulated_depreciation',
-                'book_value',
-                'depreciation_rate',
-                'disposal_date',
-                'status',
-                'last_depreciation_date',
-            ]);
+            $assets = $assetsByGroup->get($id ?? 0, collect());
 
             // Gross cost opening (assets already purchased before FY start).
             $openingCost = $assets->sum(fn ($a) => $this->grossCostOpeningAt($a, $from));
@@ -824,8 +845,8 @@ class FixedAssetReportService
             $salesAdj = $assets->sum(fn ($a) => $this->disposalValue($a, $from, $to));
             $closingCost = max(0, $openingCost + $addition - $salesAdj);
 
-            $openingDep = $assets->sum(fn ($a) => $this->depreciationBefore($a->id, $from, $a));
-            $charged = $assets->sum(fn ($a) => $this->depreciationBetween($a->id, $from, $to));
+            $openingDep = $assets->sum(fn ($a) => $this->depreciationBefore($a, $from, $sums[$a->id]['before'] ?? 0.0));
+            $charged = $assets->sum(fn ($a) => $sums[$a->id]['period'] ?? 0.0);
             $depSalesAdj = $salesAdj > 0 ? $assets->where('status', FixedAsset::STATUS_DISPOSED)->sum('accumulated_depreciation') : 0;
             $closingDep = max(0, $openingDep + $charged - $depSalesAdj);
             $wdv = max(0, $closingCost - $closingDep);
@@ -880,7 +901,7 @@ class FixedAssetReportService
         ];
     }
 
-    private function openingValueAt(FixedAsset $asset, Carbon $fyStart): float
+    private function openingValueAt(FixedAsset $asset, Carbon $fyStart, float $postedBefore): float
     {
         if (! $asset->purchase_date || $asset->purchase_date->gte($fyStart)) {
             return 0;
@@ -892,7 +913,7 @@ class FixedAssetReportService
             return 0;
         }
 
-        $depBefore = $this->depreciationBefore($asset->id, $fyStart, $asset);
+        $depBefore = $this->depreciationBefore($asset, $fyStart, $postedBefore);
 
         return max(0, (float) ($asset->purchase_cost ?? 0) - $depBefore);
     }
@@ -926,50 +947,62 @@ class FixedAssetReportService
             : 0;
     }
 
-    private function depreciationBefore(int $assetId, Carbon $before, ?FixedAsset $asset = null): float
+    /**
+     * Depreciation up to (not including) the month of $before. Uses the posted entries when there are any.
+     */
+    private function depreciationBefore(FixedAsset $asset, Carbon $before, float $posted): float
     {
-        $fromEntries = (float) AssetDepreciationEntry::query()
-            ->where('fixed_asset_id', $assetId)
-            ->where(function ($q) use ($before) {
-                $q->where('period_year', '<', $before->year)
-                    ->orWhere(function ($q) use ($before) {
-                        $q->where('period_year', $before->year)
-                            ->where('period_month', '<', $before->month);
-                    });
-            })
-            ->sum('depreciation_amount');
-
-        if ($fromEntries > 0) {
-            return $fromEntries;
+        if ($posted > 0) {
+            return $posted;
         }
 
         // Legacy opening import: stamped accumulated depreciation is as-of last_depreciation_date.
-        $asset ??= FixedAsset::query()->find($assetId, [
-            'id', 'accumulated_depreciation', 'last_depreciation_date',
-        ]);
-
-        if (! $asset || ! $asset->last_depreciation_date) {
-            return 0;
-        }
-
-        if ($asset->last_depreciation_date->lt($before)) {
+        if ($asset->last_depreciation_date && $asset->last_depreciation_date->lt($before)) {
             return (float) ($asset->accumulated_depreciation ?? 0);
         }
 
         return 0;
     }
 
-    private function depreciationBetween(int $assetId, Carbon $from, Carbon $to): float
+    /**
+     * Posted depreciation per asset for each named window, in one query for the whole report.
+     *
+     * @param  list<int>  $assetIds
+     * @param  array<string, array{0: int, 1: int}>  $windows  name => [first, last] period key, inclusive
+     * @return array<int, array<string, float>>
+     */
+    private function depreciationSums(array $assetIds, array $windows): array
     {
-        return (float) AssetDepreciationEntry::query()
-            ->where('fixed_asset_id', $assetId)
-            ->where(function ($q) use ($from, $to) {
-                $q->whereBetween(DB::raw('(period_year * 100 + period_month)'), [
-                    $from->year * 100 + $from->month,
-                    $to->year * 100 + $to->month,
-                ]);
-            })
-            ->sum('depreciation_amount');
+        if ($assetIds === []) {
+            return [];
+        }
+
+        $query = AssetDepreciationEntry::query()
+            ->toBase()
+            ->select('fixed_asset_id')
+            ->whereIntegerInRaw('fixed_asset_id', $assetIds)
+            ->groupBy('fixed_asset_id');
+
+        foreach ($windows as $name => [$first, $last]) {
+            $query->selectRaw(
+                "SUM(CASE WHEN period_year * 100 + period_month BETWEEN ? AND ? THEN depreciation_amount ELSE 0 END) as sum_{$name}",
+                [$first, $last],
+            );
+        }
+
+        $sums = [];
+        foreach ($query->get() as $row) {
+            foreach (array_keys($windows) as $name) {
+                $sums[$row->fixed_asset_id][$name] = (float) $row->{"sum_{$name}"};
+            }
+        }
+
+        return $sums;
+    }
+
+    private function periodKey(Carbon $date): int
+    {
+        return $date->year * 100 + $date->month;
     }
 
     private function disposalValue(FixedAsset $asset, Carbon $from, Carbon $to): float
@@ -983,22 +1016,28 @@ class FixedAssetReportService
             : 0;
     }
 
-    private function transferValue(int $assetId, Carbon $from, Carbon $to, string $direction): float
+    /**
+     * Branch transfers inside the period, keyed by asset.
+     *
+     * @param  list<int>  $assetIds
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, \stdClass>>
+     */
+    private function branchTransfers(array $assetIds, Carbon $from, Carbon $to): \Illuminate\Support\Collection
     {
-        $asset = FixedAsset::query()->find($assetId);
-        if (! $asset) {
-            return 0;
-        }
-
-        $count = AssetTransfer::query()
-            ->where('fixed_asset_id', $assetId)
-            ->where('transfer_type', 'branch')
+        return AssetTransfer::query()
+            ->toBase()
+            ->whereIntegerInRaw('fixed_asset_id', $assetIds)
+            ->where('transfer_type', AssetTransfer::TYPE_BRANCH)
             ->whereBetween('transfer_date', [$from->toDateString(), $to->toDateString()])
-            ->when($direction === 'in', fn ($q) => $q->where('to_branch_id', $asset->branch_id))
-            ->when($direction === 'out', fn ($q) => $q->where('from_branch_id', $asset->branch_id))
-            ->count();
+            ->get(['fixed_asset_id', 'from_branch_id', 'to_branch_id'])
+            ->groupBy('fixed_asset_id');
+    }
 
-        return $count > 0 ? (float) ($asset->book_value ?? $asset->purchase_cost ?? 0) : 0;
+    private function transferValue(FixedAsset $asset, \Illuminate\Support\Collection $transfers, string $branchColumn): float
+    {
+        $moved = $transfers->get($asset->id)?->contains(fn ($t) => (int) $t->{$branchColumn} === (int) $asset->branch_id);
+
+        return $moved ? (float) ($asset->book_value ?? $asset->purchase_cost ?? 0) : 0;
     }
 
     /**
