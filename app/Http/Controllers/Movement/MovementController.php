@@ -505,7 +505,7 @@ class MovementController extends Controller
 
         $branchesQuery = Branch::query()
             ->where('is_active', true)
-            ->orderBy('name')
+            ->orderBy('branch_code')->orderBy('name')
             ->select(['id', 'name', 'branch_code', 'regional_office_id']);
 
         if ($branchIds !== null) {
@@ -520,7 +520,7 @@ class MovementController extends Controller
             : RegionalOffice::query()
                 ->whereIn('id', $regionalOfficeIds)
                 ->where('is_active', true)
-                ->orderBy('name')
+                ->orderBy('code')->orderBy('name')
                 ->get(['id', 'name', 'code', 'zone_id']);
 
         $zoneIds = $regionalOffices->pluck('zone_id')->filter()->unique()->values();
@@ -530,7 +530,7 @@ class MovementController extends Controller
             : Zone::query()
                 ->whereIn('id', $zoneIds)
                 ->where('is_active', true)
-                ->orderBy('name')
+                ->orderBy('code')->orderBy('name')
                 ->get(['id', 'name', 'code']);
 
         return [

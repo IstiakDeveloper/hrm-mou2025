@@ -19,6 +19,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
 import { formatSmartKm, formatSmartNumber } from '@/lib/format-smart-number';
+import { formatPayrollBranchLabel } from '@/lib/payroll-branches';
 import { cn } from '@/lib/utils';
 import { LogBookScopeTabs } from '@/components/log-book-scope-tabs';
 import { format } from 'date-fns';
@@ -48,7 +49,7 @@ interface Employee extends EmployeeNameFields {
     id: number;
     pin?: string | null;
     employee_id: string;
-    branch?: { id: number; name: string } | null;
+    branch?: { id: number; name: string; branch_code?: string | null } | null;
 }
 
 interface Payment {
@@ -95,6 +96,8 @@ interface PaginationMeta {
 interface OrgOption {
     id: number;
     name: string;
+    code?: string | null;
+    branch_code?: string | null;
     zone_id?: number | null;
     regional_office_id?: number | null;
 }
@@ -359,7 +362,7 @@ export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffice
                     <SelectContent>
                         <SelectItem value="all">All zones</SelectItem>
                         {zones.map((item) => (
-                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            <SelectItem key={item.id} value={String(item.id)}>{formatPayrollBranchLabel({ name: item.name, branch_code: item.code })}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -375,7 +378,7 @@ export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffice
                     <SelectContent>
                         <SelectItem value="all">All regions</SelectItem>
                         {filteredRegionalOffices.map((item) => (
-                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            <SelectItem key={item.id} value={String(item.id)}>{formatPayrollBranchLabel({ name: item.name, branch_code: item.code })}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -391,7 +394,7 @@ export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffice
                     <SelectContent>
                         <SelectItem value="all">All branches</SelectItem>
                         {filteredBranches.map((item) => (
-                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            <SelectItem key={item.id} value={String(item.id)}>{formatPayrollBranchLabel(item)}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -723,7 +726,7 @@ export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffice
                                                         <Badge className="border-emerald-300 bg-emerald-100 text-[10px] text-emerald-800" variant="outline">Action: Approve</Badge>
                                                     )}
                                                 </div>
-                                                <div className="text-xs text-slate-500">{row.employee.branch?.name || '—'} · {row.entry_count} entries</div>
+                                                <div className="text-xs text-slate-500">{row.employee.branch ? formatPayrollBranchLabel(row.employee.branch) : '—'} · {row.entry_count} entries</div>
                                             </div>
                                             <div className="shrink-0 text-right">
                                                 {statusBadge(row.status)}
@@ -815,7 +818,7 @@ export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffice
                                                                 <Badge className="border-emerald-300 bg-emerald-100 text-[10px] text-emerald-800" variant="outline">Action: Approve</Badge>
                                                             )}
                                                         </div>
-                                                        <div className="text-xs text-slate-500">{row.employee.branch?.name || '—'} · {row.entry_count} entries</div>
+                                                        <div className="text-xs text-slate-500">{row.employee.branch ? formatPayrollBranchLabel(row.employee.branch) : '—'} · {row.entry_count} entries</div>
                                                     </TableCell>
                                                 <TableCell className="whitespace-nowrap text-right text-[13px] text-slate-700">
                                                     <div>{formatSmartKm(row.total_official_km)}</div>

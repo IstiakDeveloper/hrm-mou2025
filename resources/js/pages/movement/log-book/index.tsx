@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/table';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
 import { formatSmartKm, formatSmartNumber } from '@/lib/format-smart-number';
+import { formatPayrollBranchLabel } from '@/lib/payroll-branches';
 import { cn } from '@/lib/utils';
 import { LogBookScopeTabs } from '@/components/log-book-scope-tabs';
 import { format } from 'date-fns';
@@ -207,7 +208,7 @@ function LogBookMobileCard({ row, canManageLogBook }: { row: LogBook; canManageL
                         {employeeDisplayName(row.employee)}
                     </Link>
                     <p className="truncate text-xs text-slate-500">
-                        {row.employee.branch?.name || '—'}
+                        {row.employee.branch ? formatPayrollBranchLabel(row.employee.branch) : '—'}
                         {row.employee.pin || row.employee.employee_id ? ` · ${row.employee.pin || row.employee.employee_id}` : ''}
                     </p>
                 </div>
@@ -422,7 +423,7 @@ export default function MovementLogBookIndex({
                     <SelectContent>
                         <SelectItem value="all">All zones</SelectItem>
                         {zones.map((z) => (
-                            <SelectItem key={z.id} value={String(z.id)}>{z.name}</SelectItem>
+                            <SelectItem key={z.id} value={String(z.id)}>{formatPayrollBranchLabel({ name: z.name, branch_code: z.code })}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -443,7 +444,7 @@ export default function MovementLogBookIndex({
                     <SelectContent>
                         <SelectItem value="all">All regional offices</SelectItem>
                         {filteredRegionalOffices.map((ro) => (
-                            <SelectItem key={ro.id} value={String(ro.id)}>{ro.name}</SelectItem>
+                            <SelectItem key={ro.id} value={String(ro.id)}>{formatPayrollBranchLabel({ name: ro.name, branch_code: ro.code })}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -458,7 +459,7 @@ export default function MovementLogBookIndex({
                     <SelectContent>
                         <SelectItem value="all">All branches</SelectItem>
                         {filteredBranches.map((b) => (
-                            <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                            <SelectItem key={b.id} value={String(b.id)}>{formatPayrollBranchLabel(b)}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -788,7 +789,7 @@ export default function MovementLogBookIndex({
                                                         </TableCell>
                                                     )}
                                                     {showEmployeeColumn && (
-                                                        <TableCell className="hidden whitespace-nowrap text-[13px] text-slate-600 lg:table-cell">{row.employee.branch?.name || '—'}</TableCell>
+                                                        <TableCell className="hidden whitespace-nowrap text-[13px] text-slate-600 lg:table-cell">{row.employee.branch ? formatPayrollBranchLabel(row.employee.branch) : '—'}</TableCell>
                                                     )}
                                                     <TableCell className="hidden max-w-[140px] truncate text-[13px] text-slate-600 xl:table-cell">{row.start_place}</TableCell>
                                                     <TableCell><span className="block max-w-[140px] truncate text-[13px] text-slate-600">{row.destination || '—'}</span></TableCell>

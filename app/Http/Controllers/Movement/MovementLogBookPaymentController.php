@@ -43,7 +43,7 @@ class MovementLogBookPaymentController extends Controller
                 'employee:id,employee_id,pin,name_en,current_branch_id,designation_id,department_id',
                 'employee.department:id,head_employee_id',
                 'employee.designation:id,name',
-                'employee.branch:id,name,regional_office_id,is_head_office,branch_head_designation_id,head_employee_id',
+                'employee.branch:id,name,branch_code,regional_office_id,is_head_office,branch_head_designation_id,head_employee_id',
                 'employee.branch.regionalOffice:id,zone_id,regional_manager_employee_id',
                 'processor:id,name',
                 'recommender:id,name',

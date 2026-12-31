@@ -451,7 +451,7 @@ export default function MovementIndex({
                         <SelectItem value="all">All Zone Offices</SelectItem>
                         {zones.map((zone) => (
                             <SelectItem key={zone.id} value={zone.id.toString()}>
-                                {zone.name}
+                                {zone.code ? `${zone.name} (${zone.code})` : zone.name}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -465,7 +465,7 @@ export default function MovementIndex({
                         <SelectItem value="all">All Regional Offices</SelectItem>
                         {filteredRegionalOffices.map((office) => (
                             <SelectItem key={office.id} value={office.id.toString()}>
-                                {office.name}
+                                {office.code ? `${office.name} (${office.code})` : office.name}
                             </SelectItem>
                         ))}
                     </SelectContent>

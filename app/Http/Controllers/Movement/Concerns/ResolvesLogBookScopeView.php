@@ -91,7 +91,7 @@ trait ResolvesLogBookScopeView
             return ['zones' => collect(), 'regionalOffices' => collect(), 'branches' => collect()];
         }
 
-        $branchesQuery = Branch::query()->where('is_active', true)->orderBy('name')
+        $branchesQuery = Branch::query()->where('is_active', true)->orderBy('branch_code')->orderBy('name')
             ->select(['id', 'name', 'branch_code', 'regional_office_id']);
 
         if ($branchIds !== null) {
@@ -103,13 +103,13 @@ trait ResolvesLogBookScopeView
 
         $regionalOffices = $roIds->isEmpty() ? collect()
             : RegionalOffice::query()->whereIn('id', $roIds)->where('is_active', true)
-                ->orderBy('name')->get(['id', 'name', 'code', 'zone_id']);
+                ->orderBy('code')->orderBy('name')->get(['id', 'name', 'code', 'zone_id']);
 
         $zoneIds = $regionalOffices->pluck('zone_id')->filter()->unique()->values();
 
         $zones = $zoneIds->isEmpty() ? collect()
             : Zone::query()->whereIn('id', $zoneIds)->where('is_active', true)
-                ->orderBy('name')->get(['id', 'name', 'code']);
+                ->orderBy('code')->orderBy('name')->get(['id', 'name', 'code']);
 
         return ['zones' => $zones, 'regionalOffices' => $regionalOffices, 'branches' => $branches];
     }
