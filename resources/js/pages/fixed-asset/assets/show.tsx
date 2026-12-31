@@ -65,6 +65,7 @@ type AssetPayload = {
     vendor: string | null;
     invoice_no: string | null;
     category?: { name: string };
+    sub_category?: { name: string } | null;
     branch?: { name: string };
     custodian?: (EmployeeNameFields & { employee_id: string }) | null;
     transfers?: TransferRow[];
@@ -194,7 +195,7 @@ export default function FixedAssetShow({
                             </div>
                             <div className="flex justify-between items-center py-2.5">
                                 <span className="text-zinc-500 font-medium text-xs">Category</span>
-                                <span className="text-zinc-900 font-semibold text-xs">{asset.category?.name ?? '—'}</span>
+                                <span className="text-zinc-900 font-semibold text-xs">{asset.category?.name ?? '—'}{asset.sub_category ? ` / ${asset.sub_category.name}` : ''}</span>
                             </div>
                             <div className="flex justify-between items-center py-2.5">
                                 <span className="text-zinc-500 font-medium text-xs">Branch</span>

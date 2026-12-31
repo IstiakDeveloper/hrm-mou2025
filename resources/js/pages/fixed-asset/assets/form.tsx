@@ -18,6 +18,7 @@ type AssetData = {
     manual_asset_code: string | null;
     name: string;
     asset_category_id: number;
+    asset_sub_category_id: number | null;
     branch_id: number;
     status: string;
     description: string | null;
@@ -42,6 +43,7 @@ type AssetData = {
 
 type BranchOpt = { id: number; name: string; branch_code: string | null; is_head_office: boolean };
 type CategoryOpt = { id: number; code: string; name: string; default_useful_life_years: number | null };
+type SubCategoryOpt = { id: number; asset_category_id: number; code: string; name: string };
 type EmployeeOpt = EmployeeNameFields & { id: number; employee_id: string };
 type StatusOpt = { value: string; label: string };
 
@@ -49,6 +51,7 @@ export default function FixedAssetForm({
     asset,
     branches,
     categories,
+    subCategories,
     statusOptions,
     depreciationMethodOptions,
     employees,
@@ -58,6 +61,7 @@ export default function FixedAssetForm({
     asset: AssetData | null;
     branches: BranchOpt[];
     categories: CategoryOpt[];
+    subCategories: SubCategoryOpt[];
     statusOptions: StatusOpt[];
     depreciationMethodOptions: StatusOpt[];
     employees: EmployeeOpt[];
@@ -75,6 +79,8 @@ export default function FixedAssetForm({
         manual_asset_code: asset?.manual_asset_code ?? '',
         name: asset?.name ?? '',
         asset_category_id: asset?.asset_category_id ?? (categories[0]?.id ?? ''),
+        // Left blank when the saved sub category belongs to another category.
+        asset_sub_category_id: (subCategories.find((s) => s.id === asset?.asset_sub_category_id && s.asset_category_id === asset?.asset_category_id)?.id ?? '') as number | '',
         branch_id: asset?.branch_id ?? scopedBranchId ?? (branches.find((b) => b.is_head_office)?.id ?? branches[0]?.id ?? ''),
         status: asset?.status ?? 'active',
         description: asset?.description ?? '',
@@ -120,6 +126,20 @@ export default function FixedAssetForm({
         });
         if (isEdit) put(route('fixed-assets.update', asset!.id));
         else post(route('fixed-assets.store'));
+    };
+
+    const subCategoryItems = subCategories
+        .filter((s) => s.asset_category_id === Number(data.asset_category_id))
+        .map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }));
+
+    const onCategoryChange = (categoryId: number) => {
+        if (categoryId === Number(data.asset_category_id)) return;
+        const options = subCategories.filter((s) => s.asset_category_id === categoryId);
+        setData((prev) => ({
+            ...prev,
+            asset_category_id: categoryId,
+            asset_sub_category_id: options.length === 1 ? options[0].id : '',
+        }));
     };
 
     const onTagChange = (value: string) => {
@@ -185,10 +205,21 @@ export default function FixedAssetForm({
                                 <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Category *</Label>
                                 <ComboSelect
                                     value={Number(data.asset_category_id) || null}
-                                    onChange={(v) => v && setData('asset_category_id', v)}
+                                    onChange={(v) => v && onCategoryChange(Number(v))}
                                     items={categories.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))}
                                     className="h-9 border-zinc-200"
                                 />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Sub category</Label>
+                                <ComboSelect
+                                    value={Number(data.asset_sub_category_id) || null}
+                                    onChange={(v) => setData('asset_sub_category_id', v ? Number(v) : '')}
+                                    items={subCategoryItems}
+                                    placeholder="Select sub category"
+                                    className="h-9 border-zinc-200"
+                                />
+                                {errors.asset_sub_category_id && <p className="text-xs text-red-500">{errors.asset_sub_category_id}</p>}
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Branch *</Label>

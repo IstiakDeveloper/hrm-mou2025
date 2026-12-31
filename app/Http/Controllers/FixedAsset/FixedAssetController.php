@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\FixedAsset\Concerns\PaginatesForInertia;
 use App\Http\Controllers\FixedAsset\Concerns\ResolvesFixedAssetBranchScope;
 use App\Models\AssetCategory;
+use App\Models\AssetSubCategory;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\FixedAsset;
 use App\Services\FixedAssetTagService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -75,11 +77,13 @@ class FixedAssetController extends Controller
         $bookValue = $validated['book_value'] ?? $purchaseCost;
 
         $category = AssetCategory::query()->findOrFail($validated['asset_category_id']);
+        $subCategory = AssetSubCategory::query()->find($validated['asset_sub_category_id'] ?? null);
 
         FixedAsset::query()->create([
-            ...$this->tagService->resolve($branch, $category, null, null),
+            ...$this->tagService->resolve($branch, $category, $subCategory, null),
             'name' => $validated['name'],
             'asset_category_id' => $validated['asset_category_id'],
+            'asset_sub_category_id' => $subCategory?->id,
             'branch_id' => $validated['branch_id'],
             'status' => $validated['status'] ?? FixedAsset::STATUS_ACTIVE,
             'description' => $validated['description'] ?? null,
@@ -109,6 +113,7 @@ class FixedAssetController extends Controller
         $this->assertFixedAssetBranchAllowed($request->user(), (int) $fixed_asset->branch_id);
         $fixed_asset->load([
             'category',
+            'subCategory:id,code,name',
             'branch',
             'custodian:id,employee_id,name_en,current_branch_id',
             'transfers.fromBranch:id,name',
@@ -187,6 +192,7 @@ class FixedAssetController extends Controller
             ...$this->validatedCodes($request, $fixed_asset),
             'name' => $validated['name'],
             'asset_category_id' => $validated['asset_category_id'],
+            ...(array_key_exists('asset_sub_category_id', $validated) ? ['asset_sub_category_id' => $validated['asset_sub_category_id']] : []),
             'branch_id' => $validated['branch_id'],
             'status' => $validated['status'],
             'description' => $validated['description'] ?? null,
@@ -277,6 +283,11 @@ class FixedAssetController extends Controller
         return $request->validate([
             'name' => 'required|string|max:255',
             'asset_category_id' => 'required|exists:asset_categories,id',
+            'asset_sub_category_id' => [
+                'sometimes',
+                'nullable',
+                Rule::exists('asset_sub_categories', 'id')->where('asset_category_id', $request->input('asset_category_id')),
+            ],
             'branch_id' => 'required|exists:branches,id',
             'status' => $statusRule,
             'description' => 'nullable|string',
@@ -297,6 +308,8 @@ class FixedAssetController extends Controller
             'disposal_date' => 'nullable|date',
             'disposal_amount' => 'nullable|numeric|min:0',
             'disposal_notes' => 'nullable|string',
+        ], [
+            'asset_sub_category_id.exists' => 'This sub category does not belong to the selected category.',
         ]);
     }
 
@@ -312,6 +325,7 @@ class FixedAssetController extends Controller
             ...$branchProps,
             'branches' => $this->branchesForFixedAssetFilters($request),
             'categories' => AssetCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'code', 'name', 'default_useful_life_years']),
+            'subCategories' => AssetSubCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'asset_category_id', 'code', 'name']),
             'statusOptions' => collect(FixedAsset::STATUSES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'depreciationMethodOptions' => collect(FixedAsset::DEPRECIATION_METHODS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'employees' => Employee::query()
@@ -334,6 +348,7 @@ class FixedAssetController extends Controller
             'manual_asset_code' => $asset->manual_asset_code,
             'name' => $asset->name,
             'asset_category_id' => $asset->asset_category_id,
+            'asset_sub_category_id' => $asset->asset_sub_category_id,
             'branch_id' => $asset->branch_id,
             'status' => $asset->status,
             'description' => $asset->description,
@@ -357,6 +372,7 @@ class FixedAssetController extends Controller
             'disposal_amount' => $asset->disposal_amount,
             'disposal_notes' => $asset->disposal_notes,
             'category' => $asset->relationLoaded('category') ? $asset->category : null,
+            'sub_category' => $asset->relationLoaded('subCategory') ? $asset->subCategory : null,
             'branch' => $asset->relationLoaded('branch') ? $asset->branch : null,
             'custodian' => $asset->relationLoaded('custodian') ? $asset->custodian : null,
         ];
