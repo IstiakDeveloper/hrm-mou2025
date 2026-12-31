@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\FixedAsset;
 use App\Services\FixedAssetTagService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class FixedAssetController extends Controller
@@ -183,6 +184,7 @@ class FixedAssetController extends Controller
         }
 
         $fixed_asset->update([
+            ...$this->validatedCodes($request, $fixed_asset),
             'name' => $validated['name'],
             'asset_category_id' => $validated['asset_category_id'],
             'branch_id' => $validated['branch_id'],
@@ -222,6 +224,38 @@ class FixedAssetController extends Controller
         $fixed_asset->delete();
 
         return redirect()->route('fixed-assets.index')->with('success', 'Fixed asset removed.');
+    }
+
+    /**
+     * Changed codes only; a code used by any other asset is rejected.
+     *
+     * @return array<string, string|null>
+     */
+    private function validatedCodes(Request $request, FixedAsset $asset): array
+    {
+        $input = $request->validate([
+            'asset_tag' => 'sometimes|required|string|max:60',
+            'manual_asset_code' => 'sometimes|nullable|string|max:80',
+        ]);
+
+        $codes = [];
+        $errors = [];
+        foreach ($input as $field => $value) {
+            $code = $this->tagService->normalize($value);
+            if (strcasecmp($code, (string) $asset->{$field}) === 0) {
+                continue;
+            }
+            if ($code !== '' && ($message = $this->tagService->conflictMessage($code, $asset->id))) {
+                $errors[$field] = $message;
+            }
+            $codes[$field] = $code === '' ? null : $code;
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $codes;
     }
 
     /**
@@ -297,6 +331,7 @@ class FixedAssetController extends Controller
         $data = [
             'id' => $asset->id,
             'asset_tag' => $asset->asset_tag,
+            'manual_asset_code' => $asset->manual_asset_code,
             'name' => $asset->name,
             'asset_category_id' => $asset->asset_category_id,
             'branch_id' => $asset->branch_id,

@@ -127,7 +127,7 @@ class AssetPurchaseService
                 $custodian = $custodianId ? \App\Models\AssetCustodian::query()->find($custodianId) : null;
 
                 foreach ($manualCodes as $codeIndex => $manualCode) {
-                    $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode);
+                    $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode, "items.{$index}.manual_asset_codes");
 
                     FixedAsset::query()->create([
                         ...$codes,
@@ -281,7 +281,7 @@ class AssetPurchaseService
                     $manualCodes = $itemData['manual_asset_codes'] ?? [];
 
                     foreach ($assets as $codeIndex => $asset) {
-                        $codes = $this->codesForUpdate($asset, $manualCodes[$codeIndex] ?? null);
+                        $codes = $this->codesForUpdate($asset, $manualCodes[$codeIndex] ?? null, "items.{$index}.manual_asset_codes");
                         $assetUpdate = [
                             'name' => count($assets) > 1 ? "{$assetName} (#".($codeIndex + 1).')' : $assetName,
                             ...$codes,
@@ -337,7 +337,7 @@ class AssetPurchaseService
                     $manualCodes = array_slice(array_pad($itemData['manual_asset_codes'] ?? [], $quantity, null), 0, $quantity);
 
                     foreach ($manualCodes as $codeIndex => $manualCode) {
-                        $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode);
+                        $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode, "items.{$index}.manual_asset_codes");
 
                         FixedAsset::query()->create([
                             ...$codes,
@@ -391,25 +391,30 @@ class AssetPurchaseService
     }
 
     /**
-     * An existing asset keeps its code unless a different one was submitted.
+     * An existing asset keeps its code unless a different one was submitted. The tag
+     * follows the code while the two are the same, or when a register code is entered.
      *
      * @return array<string, string|null>
      */
-    private function codesForUpdate(FixedAsset $asset, ?string $requested): array
+    private function codesForUpdate(FixedAsset $asset, ?string $requested, string $errorKey): array
     {
-        $requested = trim((string) $requested);
-        if ($requested === '' || strcasecmp($requested, (string) $asset->manual_asset_code) === 0) {
+        $code = $this->tagService->normalize($requested);
+        if ($code === '' || strcasecmp($code, (string) $asset->manual_asset_code) === 0) {
             return ['manual_asset_code' => $asset->manual_asset_code];
         }
 
-        if (! $this->tagService->isRegisterCode($requested)) {
-            return ['manual_asset_code' => Str::upper($requested)];
+        if ($message = $this->tagService->conflictMessage($code, $asset->id)) {
+            throw ValidationException::withMessages([$errorKey => $message]);
         }
 
-        if ($this->tagService->isTaken($requested, $asset->id)) {
-            throw ValidationException::withMessages(['items' => "Asset code {$requested} is already in use."]);
+        $moveTag = strcasecmp((string) $asset->asset_tag, (string) $asset->manual_asset_code) === 0
+            || $this->tagService->isRegisterCode($code);
+        if ($moveTag && mb_strlen($code) > 60) {
+            throw ValidationException::withMessages([$errorKey => 'Asset code may not be longer than 60 characters.']);
         }
 
-        return ['asset_tag' => $requested, 'manual_asset_code' => $requested];
+        return $moveTag
+            ? ['asset_tag' => $code, 'manual_asset_code' => $code]
+            : ['manual_asset_code' => $code];
     }
 }

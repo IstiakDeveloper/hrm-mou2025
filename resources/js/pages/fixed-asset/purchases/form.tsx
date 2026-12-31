@@ -533,6 +533,9 @@ export default function AssetPurchaseForm({
                                                             />
                                                         ))}
                                                     </div>
+                                                    {(errors as Record<string, string>)[`items.${index}.manual_asset_codes`] && (
+                                                        <p className="mt-1 text-xs text-red-500">{(errors as Record<string, string>)[`items.${index}.manual_asset_codes`]}</p>
+                                                    )}
                                                 </Field>
                                             </div>
                                         </div>

@@ -124,10 +124,8 @@ class AssetPurchaseController extends Controller
         $items = $validated['items'];
 
         foreach ($items as &$item) {
-            $item['manual_asset_codes'] = array_values(array_filter(
-                $item['manual_asset_codes'] ?? [],
-                fn ($code) => filled($code),
-            ));
+            // Keep blanks so each code stays with its own asset.
+            $item['manual_asset_codes'] = array_values($item['manual_asset_codes'] ?? []);
         }
         unset($item);
 
@@ -289,10 +287,8 @@ class AssetPurchaseController extends Controller
         $items = $validated['items'];
 
         foreach ($items as &$item) {
-            $item['manual_asset_codes'] = array_values(array_filter(
-                $item['manual_asset_codes'] ?? [],
-                fn ($code) => filled($code),
-            ));
+            // Keep blanks so each code stays with its own asset.
+            $item['manual_asset_codes'] = array_values($item['manual_asset_codes'] ?? []);
         }
         unset($item);
 

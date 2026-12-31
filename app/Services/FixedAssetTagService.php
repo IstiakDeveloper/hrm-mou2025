@@ -7,6 +7,7 @@ use App\Models\AssetSubCategory;
 use App\Models\Branch;
 use App\Models\FixedAsset;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Generates asset codes in the register format, e.g. MOU-BHA-OFT-10.
@@ -40,15 +41,19 @@ class FixedAssetTagService
      *
      * @return array{asset_tag: string, manual_asset_code: string}
      */
-    public function resolve(Branch $branch, AssetCategory $category, ?AssetSubCategory $subCategory, ?string $requested): array
+    public function resolve(Branch $branch, AssetCategory $category, ?AssetSubCategory $subCategory, ?string $requested, string $errorKey = 'manual_asset_code'): array
     {
-        $requested = trim((string) $requested);
+        $requested = $this->normalize($requested);
         $prefix = $this->prefixFor($branch, $category, $subCategory);
 
         if ($requested !== '' && ! $this->isRegisterCode($requested)) {
+            if ($message = $this->conflictMessage($requested)) {
+                throw ValidationException::withMessages([$errorKey => $message]);
+            }
+
             return [
                 'asset_tag' => $this->next($branch, $category, $subCategory),
-                'manual_asset_code' => Str::upper($requested),
+                'manual_asset_code' => $requested,
             ];
         }
 
@@ -59,6 +64,62 @@ class FixedAssetTagService
         }
 
         return ['asset_tag' => $code, 'manual_asset_code' => $code];
+    }
+
+    /**
+     * Trimmed, upper case, with the register's own spelling of the item code (MCh).
+     */
+    public function normalize(?string $code): string
+    {
+        $code = Str::upper(trim((string) $code));
+
+        if ($this->isRegisterCode($code)) {
+            foreach (config('fixed_asset_codes.sub_category_labels', []) as $plain => $label) {
+                $code = preg_replace('/-'.preg_quote($plain, '/').'-(\d+)$/', '-'.$label.'-$1', $code);
+            }
+        }
+
+        return $code;
+    }
+
+    /**
+     * Another asset (deleted ones included) that already uses this code as its tag or manual code.
+     */
+    public function conflictFor(string $code, ?int $ignoreId = null): ?FixedAsset
+    {
+        $hasNumber = preg_match('/^(.+-)\d{1,15}$/', $code, $m) === 1;
+        $stem = $hasNumber ? $m[1] : null;
+
+        return FixedAsset::withTrashed()
+            ->with(['branch' => fn ($q) => $q->withTrashed()])
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->where(function ($q) use ($code, $stem) {
+                $q->where('asset_tag', $code)->orWhere('manual_asset_code', $code);
+                if ($stem !== null) {
+                    $q->orWhere('asset_tag', 'like', $stem.'%')->orWhere('manual_asset_code', 'like', $stem.'%');
+                }
+            })
+            ->get()
+            ->first(fn (FixedAsset $asset) => collect([$asset->asset_tag, $asset->manual_asset_code])->contains(
+                fn ($used) => strcasecmp((string) $used, $code) === 0
+                    || ($stem !== null && $this->numberAfter($used, $stem) === $this->number($code)),
+            ));
+    }
+
+    /**
+     * Message for the form when the code cannot be used, or null when it is free.
+     */
+    public function conflictMessage(string $code, ?int $ignoreId = null): ?string
+    {
+        $other = $this->conflictFor($code, $ignoreId);
+        if (! $other) {
+            return null;
+        }
+
+        $where = $other->branch?->name ? ", {$other->branch->name}" : '';
+        $deleted = $other->trashed() ? ', deleted' : '';
+
+        return "{$code} is already used by {$other->name} ({$other->asset_tag}{$where}{$deleted}).";
     }
 
     public function isRegisterCode(string $code): bool
@@ -73,15 +134,7 @@ class FixedAssetTagService
      */
     public function isTaken(string $code, ?int $ignoreId = null): bool
     {
-        $stem = Str::beforeLast($code, '-').'-';
-        $number = $this->number($code);
-
-        return FixedAsset::withTrashed()
-            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->where(fn ($q) => $q->where('asset_tag', 'like', $stem.'%')->orWhere('manual_asset_code', 'like', $stem.'%'))
-            ->get(['asset_tag', 'manual_asset_code'])
-            ->flatMap(fn (FixedAsset $asset) => [$asset->asset_tag, $asset->manual_asset_code])
-            ->contains(fn ($used) => $this->numberAfter($used, $stem) === $number);
+        return $this->conflictFor($code, $ignoreId) !== null;
     }
 
     public function prefixFor(Branch $branch, AssetCategory $category, ?AssetSubCategory $subCategory = null): string

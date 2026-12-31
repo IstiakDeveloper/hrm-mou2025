@@ -8,6 +8,7 @@ use App\Services\AssetPurchaseService;
 use App\Services\FixedAssetTagService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     Schema::create('branches', function (Blueprint $table) {
@@ -150,4 +151,31 @@ test('the deploy migration recodes old assets even with a stale config cache', f
 
     array_map('unlink', array_diff(glob(storage_path('logs/fixed_asset_recode_*.csv')), $before));
     expect($old->refresh()->only('asset_tag', 'manual_asset_code'))->toBe(['asset_tag' => 'MOU-BHA-OFT-10', 'manual_asset_code' => 'MOU-BHA-OFT-10']);
+});
+
+test('conflicts are found across tag, manual code, padding and deleted assets', function () {
+    $a = ($this->asset)('MOU-BHA-OFT-08', 'LABEL 5');
+    ($this->asset)('MOU-BHA-OFT-20')->delete();
+
+    expect($this->tags->conflictMessage('MOU-BHA-OFT-8'))->toContain('MOU-BHA-OFT-08', 'Bhabanipur')
+        ->and($this->tags->conflictMessage($this->tags->normalize('label 5')))->not->toBeNull()
+        ->and($this->tags->conflictMessage('MOU-BHA-OFT-20'))->toContain('deleted')
+        ->and($this->tags->conflictMessage('MOU-BHA-OFT-8', $a->id))->toBeNull()
+        ->and($this->tags->conflictMessage('MOU-BHA-OFT-80'))->toBeNull()
+        ->and($this->tags->normalize(' mou-bha-mch-3 '))->toBe('MOU-BHA-MCh-3');
+});
+
+test('a purchase edit keeps codes with their asset and rejects a used one', function () {
+    ($this->asset)('MOU-BHA-OFT-9');
+    $item = ['asset_category_id' => $this->furniture->id, 'asset_sub_category_id' => $this->table->id, 'quantity' => 2, 'unit_purchase_amount' => 10];
+    $header = ['branch_id' => $this->branch->id, 'purchase_date' => '2026-12-31'];
+    $service = app(AssetPurchaseService::class);
+    $purchase = $service->createPurchase($header, [$item], [], null);
+    $item['id'] = $purchase->items->first()->id;
+
+    $service->updatePurchase($purchase, $header, [[...$item, 'manual_asset_codes' => [null, 'room-7']]], [], null);
+    expect(FixedAsset::query()->pluck('asset_tag')->all())->toBe(['MOU-BHA-OFT-9', 'MOU-BHA-OFT-10', 'ROOM-7']);
+
+    expect(fn () => $service->updatePurchase($purchase, $header, [[...$item, 'manual_asset_codes' => ['MOU-BHA-OFT-09', 'ROOM-7']]], [], null))
+        ->toThrow(ValidationException::class);
 });

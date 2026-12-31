@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Layout from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
@@ -9,12 +9,13 @@ import { ComboSelect } from '@/components/ComboSelect';
 import { branchComboSelectItems } from '@/lib/payroll-branches';
 import { AssetPage, AssetPageHeader, AssetSectionCard } from '@/components/fixed-asset/AssetPageShell';
 import { BranchScopeAlert } from '@/components/fixed-asset/BranchScopeAlert';
-import { ArrowLeft, Boxes } from 'lucide-react';
+import { ArrowLeft, Boxes, Pencil } from 'lucide-react';
 import { employeeDisplayName, type EmployeeNameFields } from '@/lib/employee-name';
 
 type AssetData = {
     id: number;
     asset_tag: string;
+    manual_asset_code: string | null;
     name: string;
     asset_category_id: number;
     branch_id: number;
@@ -65,7 +66,13 @@ export default function FixedAssetForm({
 }) {
     const isEdit = Boolean(asset?.id);
 
-    const { data, setData, post, put, processing, errors } = useForm({
+    const [codesUnlocked, setCodesUnlocked] = useState(false);
+    // The two codes are normally the same, so editing the tag carries the code along.
+    const codesMatch = (asset?.manual_asset_code ?? '') === (asset?.asset_tag ?? '');
+
+    const { data, setData, post, put, processing, errors, transform } = useForm({
+        asset_tag: asset?.asset_tag ?? '',
+        manual_asset_code: asset?.manual_asset_code ?? '',
         name: asset?.name ?? '',
         asset_category_id: asset?.asset_category_id ?? (categories[0]?.id ?? ''),
         branch_id: asset?.branch_id ?? scopedBranchId ?? (branches.find((b) => b.is_head_office)?.id ?? branches[0]?.id ?? ''),
@@ -104,8 +111,28 @@ export default function FixedAssetForm({
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
+        transform((payload) => {
+            if (codesUnlocked) return payload;
+            const rest: Partial<typeof payload> = { ...payload };
+            delete rest.asset_tag;
+            delete rest.manual_asset_code;
+            return rest as typeof payload;
+        });
         if (isEdit) put(route('fixed-assets.update', asset!.id));
         else post(route('fixed-assets.store'));
+    };
+
+    const onTagChange = (value: string) => {
+        setData((prev) => ({
+            ...prev,
+            asset_tag: value,
+            manual_asset_code: codesMatch && prev.manual_asset_code === prev.asset_tag ? value : prev.manual_asset_code,
+        }));
+    };
+
+    const lockCodes = () => {
+        setData((prev) => ({ ...prev, asset_tag: asset?.asset_tag ?? '', manual_asset_code: asset?.manual_asset_code ?? '' }));
+        setCodesUnlocked(false);
     };
 
     return (
@@ -118,7 +145,7 @@ export default function FixedAssetForm({
                 <AssetPageHeader
                     icon={Boxes}
                     title={isEdit ? `Edit — ${asset?.asset_tag}` : 'Register Fixed Asset'}
-                    description={isEdit ? undefined : 'Asset tag is generated automatically from branch and year.'}
+                    description={isEdit ? undefined : 'Asset tag is generated automatically from branch and category.'}
                 />
                 <form onSubmit={submit} className="grid gap-6 lg:grid-cols-2">
                     <div className="lg:col-span-2">
@@ -127,9 +154,26 @@ export default function FixedAssetForm({
                     <AssetSectionCard title="Identification">
                         <div className="space-y-4.5">
                             {isEdit && (
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Asset tag</Label>
-                                    <Input value={asset?.asset_tag} disabled className="font-mono h-9 bg-zinc-50 border-zinc-200" />
+                                <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="asset_tag" className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Asset tag *</Label>
+                                            <Input id="asset_tag" value={data.asset_tag} onChange={(e) => onTagChange(e.target.value)} disabled={!codesUnlocked} required maxLength={60} className="font-mono h-9 border-zinc-200 focus-visible:ring-emerald-500" />
+                                            {errors.asset_tag && <p className="text-xs text-red-500">{errors.asset_tag}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="manual_asset_code" className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Asset code</Label>
+                                            <Input id="manual_asset_code" value={data.manual_asset_code} onChange={(e) => setData('manual_asset_code', e.target.value)} disabled={!codesUnlocked} maxLength={80} className="font-mono h-9 border-zinc-200 focus-visible:ring-emerald-500" />
+                                            {errors.manual_asset_code && <p className="text-xs text-red-500">{errors.manual_asset_code}</p>}
+                                        </div>
+                                    </div>
+                                    {codesUnlocked ? (
+                                        <button type="button" onClick={lockCodes} className="text-xs font-semibold text-zinc-500 hover:text-zinc-800 cursor-pointer">Cancel code change</button>
+                                    ) : (
+                                        <button type="button" onClick={() => setCodesUnlocked(true)} className="inline-flex items-center text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer">
+                                            <Pencil className="mr-1 h-3 w-3" /> Edit tag / code
+                                        </button>
+                                    )}
                                 </div>
                             )}
                             <div className="space-y-1">
