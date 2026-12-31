@@ -12,8 +12,8 @@ use App\Models\AssetSubCategory;
 use App\Models\AssetVendor;
 use App\Models\Branch;
 use App\Models\Project;
-use App\Services\AssetManualCodeService;
 use App\Services\AssetPurchaseService;
+use App\Services\FixedAssetTagService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -24,7 +24,7 @@ class AssetPurchaseController extends Controller
 
     public function __construct(
         private readonly AssetPurchaseService $purchases,
-        private readonly AssetManualCodeService $manualCodes,
+        private readonly FixedAssetTagService $tagService,
     ) {}
 
     public function index(Request $request)
@@ -337,6 +337,7 @@ class AssetPurchaseController extends Controller
         $validated = $request->validate([
             'branch_id' => 'required|exists:branches,id',
             'asset_category_id' => 'required|exists:asset_categories,id',
+            'asset_sub_category_id' => 'nullable|exists:asset_sub_categories,id',
             'quantity' => 'required|integer|min:1|max:100',
         ]);
 
@@ -344,9 +345,10 @@ class AssetPurchaseController extends Controller
 
         $branch = Branch::query()->findOrFail($validated['branch_id']);
         $category = AssetCategory::query()->findOrFail($validated['asset_category_id']);
+        $subCategory = AssetSubCategory::query()->find($validated['asset_sub_category_id'] ?? null);
 
         return response()->json([
-            'codes' => $this->manualCodes->generate($branch, $category, (int) $validated['quantity']),
+            'codes' => $this->tagService->generate($branch, $category, $subCategory, (int) $validated['quantity']),
         ]);
     }
 

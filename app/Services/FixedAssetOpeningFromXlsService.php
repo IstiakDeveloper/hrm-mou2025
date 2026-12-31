@@ -93,7 +93,10 @@ class FixedAssetOpeningFromXlsService
             ->flip();
 
         if ($fresh && ! $dryRun) {
+            // Purchased assets also use MOU- codes, so only remove rows this import created.
             $deleted = FixedAsset::withTrashed()
+                ->whereNull('asset_purchase_id')
+                ->whereNull('created_by')
                 ->where(function ($q) {
                     $q->where('asset_tag', 'like', 'MOU-%')
                         ->orWhere('asset_tag', 'like', 'COAST-%')
@@ -255,24 +258,32 @@ class FixedAssetOpeningFromXlsService
         }
 
         $dbCount = FixedAsset::query()
+            ->whereNull('asset_purchase_id')
+            ->whereNull('created_by')
             ->where(function ($q) {
                 $q->where('asset_tag', 'like', 'MOU-%')
                     ->orWhere('asset_tag', 'like', 'COAST-%');
             })
             ->count();
         $dbPurchase = (float) FixedAsset::query()
+            ->whereNull('asset_purchase_id')
+            ->whereNull('created_by')
             ->where(function ($q) {
                 $q->where('asset_tag', 'like', 'MOU-%')
                     ->orWhere('asset_tag', 'like', 'COAST-%');
             })
             ->sum('purchase_cost');
         $dbBook = (float) FixedAsset::query()
+            ->whereNull('asset_purchase_id')
+            ->whereNull('created_by')
             ->where(function ($q) {
                 $q->where('asset_tag', 'like', 'MOU-%')
                     ->orWhere('asset_tag', 'like', 'COAST-%');
             })
             ->sum('book_value');
         $dbAccum = (float) FixedAsset::query()
+            ->whereNull('asset_purchase_id')
+            ->whereNull('created_by')
             ->where(function ($q) {
                 $q->where('asset_tag', 'like', 'MOU-%')
                     ->orWhere('asset_tag', 'like', 'COAST-%');
@@ -280,6 +291,8 @@ class FixedAssetOpeningFromXlsService
             ->sum('accumulated_depreciation');
 
         $branchCounts = FixedAsset::query()
+            ->whereNull('asset_purchase_id')
+            ->whereNull('created_by')
             ->where(function ($q) {
                 $q->where('asset_tag', 'like', 'MOU-%')
                     ->orWhere('asset_tag', 'like', 'COAST-%');

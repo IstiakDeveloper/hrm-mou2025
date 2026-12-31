@@ -73,8 +73,10 @@ class FixedAssetController extends Controller
         $purchaseCost = $validated['purchase_cost'] ?? null;
         $bookValue = $validated['book_value'] ?? $purchaseCost;
 
+        $category = AssetCategory::query()->findOrFail($validated['asset_category_id']);
+
         FixedAsset::query()->create([
-            'asset_tag' => $this->tagService->generateForBranch($branch),
+            ...$this->tagService->resolve($branch, $category, null, null),
             'name' => $validated['name'],
             'asset_category_id' => $validated['asset_category_id'],
             'branch_id' => $validated['branch_id'],

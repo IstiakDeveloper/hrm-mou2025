@@ -11,11 +11,11 @@ use App\Models\FixedAsset;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AssetPurchaseService
 {
     public function __construct(
-        private readonly AssetManualCodeService $manualCodes,
         private readonly FixedAssetTagService $tagService,
     ) {}
 
@@ -112,12 +112,7 @@ class AssetPurchaseService
                     'photo_path' => $photoPath,
                 ]);
 
-                $manualCodes = $itemData['manual_asset_codes'] ?? [];
-                if (count($manualCodes) < $quantity) {
-                    $generated = $this->manualCodes->generate($branch, $category, $quantity - count($manualCodes));
-                    $manualCodes = array_merge($manualCodes, $generated);
-                }
-                $manualCodes = array_slice($manualCodes, 0, $quantity);
+                $manualCodes = array_slice(array_pad($itemData['manual_asset_codes'] ?? [], $quantity, null), 0, $quantity);
 
                 $subCategory = ($itemData['asset_sub_category_id'] ?? null)
                     ? AssetSubCategory::query()->find($itemData['asset_sub_category_id'])
@@ -132,12 +127,10 @@ class AssetPurchaseService
                 $custodian = $custodianId ? \App\Models\AssetCustodian::query()->find($custodianId) : null;
 
                 foreach ($manualCodes as $codeIndex => $manualCode) {
-                    $manualCode = Str::upper(trim((string) $manualCode));
-                    $systemTag = $this->tagService->generateForBranch($branch);
+                    $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode);
 
                     FixedAsset::query()->create([
-                        'asset_tag' => $systemTag,
-                        'manual_asset_code' => $manualCode,
+                        ...$codes,
                         'name' => $quantity > 1 ? "{$assetName} (#".($codeIndex + 1).')' : $assetName,
                         'asset_category_id' => $category->id,
                         'asset_sub_category_id' => $subCategory?->id,
@@ -288,10 +281,10 @@ class AssetPurchaseService
                     $manualCodes = $itemData['manual_asset_codes'] ?? [];
 
                     foreach ($assets as $codeIndex => $asset) {
-                        $manualCode = !empty($manualCodes[$codeIndex]) ? Str::upper(trim((string) $manualCodes[$codeIndex])) : $asset->manual_asset_code;
+                        $codes = $this->codesForUpdate($asset, $manualCodes[$codeIndex] ?? null);
                         $assetUpdate = [
                             'name' => count($assets) > 1 ? "{$assetName} (#".($codeIndex + 1).')' : $assetName,
-                            'manual_asset_code' => $manualCode,
+                            ...$codes,
                             'asset_category_id' => $category->id,
                             'asset_sub_category_id' => $subCategory?->id,
                             'branch_id' => $branch->id,
@@ -341,20 +334,13 @@ class AssetPurchaseService
                     ]);
                     $processedItemIds[] = $purchaseItem->id;
 
-                    $manualCodes = $itemData['manual_asset_codes'] ?? [];
-                    if (count($manualCodes) < $quantity) {
-                        $generated = $this->manualCodes->generate($branch, $category, $quantity - count($manualCodes));
-                        $manualCodes = array_merge($manualCodes, $generated);
-                    }
-                    $manualCodes = array_slice($manualCodes, 0, $quantity);
+                    $manualCodes = array_slice(array_pad($itemData['manual_asset_codes'] ?? [], $quantity, null), 0, $quantity);
 
                     foreach ($manualCodes as $codeIndex => $manualCode) {
-                        $manualCode = Str::upper(trim((string) $manualCode));
-                        $systemTag = $this->tagService->generateForBranch($branch);
+                        $codes = $this->tagService->resolve($branch, $category, $subCategory, $manualCode);
 
                         FixedAsset::query()->create([
-                            'asset_tag' => $systemTag,
-                            'manual_asset_code' => $manualCode,
+                            ...$codes,
                             'name' => $quantity > 1 ? "{$assetName} (#".($codeIndex + 1).')' : $assetName,
                             'asset_category_id' => $category->id,
                             'asset_sub_category_id' => $subCategory?->id,
@@ -402,5 +388,28 @@ class AssetPurchaseService
 
             return $purchase->load(['items.category', 'items.subCategory', 'branch', 'project', 'vendor']);
         });
+    }
+
+    /**
+     * An existing asset keeps its code unless a different one was submitted.
+     *
+     * @return array<string, string|null>
+     */
+    private function codesForUpdate(FixedAsset $asset, ?string $requested): array
+    {
+        $requested = trim((string) $requested);
+        if ($requested === '' || strcasecmp($requested, (string) $asset->manual_asset_code) === 0) {
+            return ['manual_asset_code' => $asset->manual_asset_code];
+        }
+
+        if (! $this->tagService->isRegisterCode($requested)) {
+            return ['manual_asset_code' => Str::upper($requested)];
+        }
+
+        if ($this->tagService->isTaken($requested, $asset->id)) {
+            throw ValidationException::withMessages(['items' => "Asset code {$requested} is already in use."]);
+        }
+
+        return ['asset_tag' => $requested, 'manual_asset_code' => $requested];
     }
 }

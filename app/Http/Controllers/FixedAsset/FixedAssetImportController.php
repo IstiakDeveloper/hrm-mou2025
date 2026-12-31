@@ -155,11 +155,12 @@ class FixedAssetImportController extends Controller
                 }
 
                 $branch = Branch::query()->findOrFail($branchId);
+                $category = AssetCategory::query()->findOrFail((int) $row['resolved']['asset_category_id']);
                 $purchaseCost = $this->decimal($row['purchase_cost'] ?? null);
                 $bookValue = $this->decimal($row['book_value'] ?? null) ?? $purchaseCost;
 
                 FixedAsset::query()->create([
-                    'asset_tag' => $this->tagService->generateForBranch($branch),
+                    ...$this->tagService->resolve($branch, $category, null, null),
                     'name' => $row['name'],
                     'asset_category_id' => (int) $row['resolved']['asset_category_id'],
                     'branch_id' => $branchId,

@@ -137,10 +137,10 @@ export default function AssetPurchaseForm({
         setData('items', data.items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
     };
 
-    const fetchPreviewCodes = useCallback(async (branchId: string, categoryId: string, quantity: number): Promise<string[]> => {
+    const fetchPreviewCodes = useCallback(async (branchId: string, categoryId: string, subCategoryId: string, quantity: number): Promise<string[]> => {
         if (!branchId || !categoryId || quantity < 1) return [''];
         const res = await fetch(
-            `${route('fixed-asset.purchases.preview-codes')}?branch_id=${branchId}&asset_category_id=${categoryId}&quantity=${quantity}`,
+            `${route('fixed-asset.purchases.preview-codes')}?branch_id=${branchId}&asset_category_id=${categoryId}&asset_sub_category_id=${subCategoryId}&quantity=${quantity}`,
             { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' },
         );
         const json = await res.json();
@@ -201,7 +201,7 @@ export default function AssetPurchaseForm({
         const cat = categories.find((c) => String(c.id) === categoryId);
         const qty = Number(data.items[index]?.quantity || 1);
         const manual_asset_codes = data.branch_id
-            ? await fetchPreviewCodes(data.branch_id, categoryId, qty)
+            ? await fetchPreviewCodes(data.branch_id, categoryId, '', qty)
             : data.items[index]?.manual_asset_codes ?? [''];
 
         setData('items', data.items.map((item, i) => (
@@ -217,14 +217,18 @@ export default function AssetPurchaseForm({
         )));
     };
 
-    const onSubCategoryChange = (index: number, subId: string) => {
+    const onSubCategoryChange = async (index: number, subId: string) => {
         const item = data.items[index];
         const subs = subCategoriesByCategory[item?.asset_category_id ?? ''] ?? [];
         const sub = subs.find((s) => String(s.id) === subId);
         const cat = categories.find((c) => String(c.id) === item?.asset_category_id);
         const rate = sub?.depreciation_rate ?? cat?.depreciation_rate ?? '';
+        const manual_asset_codes = data.branch_id && item?.asset_category_id
+            ? await fetchPreviewCodes(data.branch_id, item.asset_category_id, subId, Number(item.quantity || 1))
+            : item?.manual_asset_codes ?? [''];
         updateItem(index, {
             asset_sub_category_id: subId,
+            manual_asset_codes,
             depreciation_rate: rate != null ? String(rate) : '',
         });
     };
@@ -232,8 +236,9 @@ export default function AssetPurchaseForm({
     const onQuantityChange = async (index: number, qty: string) => {
         const quantity = Math.max(1, Number(qty) || 1);
         const item = data.items[index];
-        const manual_asset_codes = data.branch_id && item?.asset_category_id
-            ? await fetchPreviewCodes(data.branch_id, item.asset_category_id, quantity)
+        // Saved assets keep the codes they already have.
+        const manual_asset_codes = data.branch_id && item?.asset_category_id && !item.id
+            ? await fetchPreviewCodes(data.branch_id, item.asset_category_id, item.asset_sub_category_id, quantity)
             : item?.manual_asset_codes ?? [''];
 
         setData('items', data.items.map((row, i) => (
@@ -248,7 +253,7 @@ export default function AssetPurchaseForm({
 
         const nextItems = await Promise.all(data.items.map(async (item) => {
             if (!item.asset_category_id) return item;
-            const manual_asset_codes = await fetchPreviewCodes(branchId, item.asset_category_id, Number(item.quantity || 1));
+            const manual_asset_codes = await fetchPreviewCodes(branchId, item.asset_category_id, item.asset_sub_category_id, Number(item.quantity || 1));
             return { ...item, manual_asset_codes };
         }));
 
