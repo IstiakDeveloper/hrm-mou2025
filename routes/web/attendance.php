@@ -15,6 +15,9 @@ Route::middleware(['permission:attendance.view'])->prefix('attendance')->name('a
     // Basic Attendance Operations
     Route::get('/', [AttendanceController::class, 'index'])->name('index');
     Route::get('/monthly', [AttendanceController::class, 'monthly'])->name('monthly');
+    Route::get('/monthly/print', [AttendanceExportController::class, 'printMonthly'])->name('monthly.print');
+    Route::get('/monthly/pdf', [AttendanceExportController::class, 'exportMonthlyPdf'])->name('monthly.pdf');
+    Route::get('/monthly/excel', [AttendanceExportController::class, 'exportMonthlyExcel'])->name('monthly.excel');
     Route::get('/daily-branch-summary', [AttendanceController::class, 'dailyBranchSummary'])->name('daily-branch-summary');
     Route::get('/report', [AttendanceController::class, 'report'])->name('report');
     Route::get('/sheet-report', [AttendanceController::class, 'sheetReport'])->name('sheet-report');

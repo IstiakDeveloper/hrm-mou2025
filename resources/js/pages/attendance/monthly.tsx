@@ -44,6 +44,8 @@ import {
     AlertCircle,
     Info,
     Download,
+    Printer,
+    FileSpreadsheet,
     ChevronLeft,
     ChevronRight
 } from 'lucide-react';
@@ -316,17 +318,17 @@ export default function AttendanceMonthly({
         }, { preserveState: true, preserveScroll: true });
     };
 
-    const handleExportPDF = () => {
-        const url = route('exports.attendance.monthly', {
-            search,
-            month: currentMonth,
-            branch_id: branchId || '',
-            department_id: departmentId || '',
-            project_id: projectId || '',
-        });
-
-        window.open(url, '_blank');
+    const exportParams = {
+        search,
+        month: currentMonth,
+        branch_id: branchId || '',
+        department_id: departmentId || '',
+        project_id: projectId || '',
     };
+
+    const printUrl = route('attendance.monthly.print', exportParams);
+    const pdfUrl = route('attendance.monthly.pdf', exportParams);
+    const excelUrl = route('attendance.monthly.excel', exportParams);
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             handleSearch();
@@ -754,13 +756,38 @@ export default function AttendanceMonthly({
                                 )}
 
                                 <Button
+                                    type="button"
                                     variant="outline"
                                     size="sm"
                                     className="h-8 text-xs flex-1 sm:flex-none bg-white border-slate-200 text-slate-700 shadow-xs font-medium"
-                                    onClick={handleExportPDF}
+                                    onClick={() => window.open(printUrl, '_blank')}
                                 >
-                                    <Download className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                                    Export PDF
+                                    <Printer className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
+                                    Print
+                                </Button>
+
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 text-xs flex-1 sm:flex-none bg-white border-slate-200 text-slate-700 shadow-xs font-medium"
+                                >
+                                    <a href={pdfUrl} target="_blank" rel="noreferrer">
+                                        <Download className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
+                                        PDF
+                                    </a>
+                                </Button>
+
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 text-xs flex-1 sm:flex-none bg-white border-slate-200 text-slate-700 shadow-xs font-medium"
+                                    >
+                                    <a href={excelUrl}>
+                                        <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
+                                        Excel
+                                    </a>
                                 </Button>
                             </div>
                         </div>

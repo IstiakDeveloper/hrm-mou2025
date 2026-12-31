@@ -27,6 +27,39 @@
             margin: 0;
             padding: 0;
             color: #1e293b;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .no-print-bar {
+            margin-bottom: 8px;
+            padding: 6px 10px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 8.5pt;
+            color: #334155;
+        }
+
+        .no-print-bar button {
+            padding: 5px 12px;
+            font-size: 8.5pt;
+            font-weight: 600;
+            color: #fff;
+            background: #0f172a;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
         }
 
         /* Header Layout (Table for 100% PDF Engine compatibility) */
@@ -141,6 +174,15 @@
             border-collapse: collapse;
             font-size: 5.8pt;
             table-layout: fixed;
+        }
+
+        .data-table thead {
+            display: table-header-group;
+        }
+
+        .data-table tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         .data-table th, 
@@ -269,6 +311,13 @@
     </style>
 </head>
 <body>
+    @if (!empty($printMode))
+        <div class="no-print no-print-bar">
+            <span>A4 landscape print preview. Use your browser print dialog, or use the PDF / Excel buttons on the Monthly Attendance page.</span>
+            <button type="button" onclick="window.print()">Print</button>
+        </div>
+    @endif
+
     <!-- Top Header -->
     <table class="header-table">
         <tr>
@@ -288,10 +337,11 @@
                 <div class="meta-box">
                     <div><strong>Date:</strong> {{ $generatedAt }}</div>
                     <div><strong>By:</strong> {{ $generatedBy }}</div>
-                    @if($branchName || $departmentName)
+                    @if(!empty($branchName) || !empty($departmentName) || !empty($projectName))
                         <div style="margin-top: 1px;">
-                            @if($branchName)<span><strong>Branch:</strong> {{ $branchName }}</span>@endif
-                            @if($departmentName)<span>@if($branchName) | @endif<strong>Dept:</strong> {{ $departmentName }}</span>@endif
+                            @if(!empty($branchName))<span><strong>Branch:</strong> {{ $branchName }}</span>@endif
+                            @if(!empty($departmentName))<span>@if(!empty($branchName)) | @endif<strong>Dept:</strong> {{ $departmentName }}</span>@endif
+                            @if(!empty($projectName))<span>@if(!empty($branchName) || !empty($departmentName)) | @endif<strong>Project:</strong> {{ $projectName }}</span>@endif
                         </div>
                     @endif
                 </div>
@@ -388,6 +438,13 @@
                     <td class="sum-w">{{ $summary['weekend'] }}</td>
                 </tr>
             @endforeach
+            @empty($employees->count())
+                <tr>
+                    <td colspan="{{ 9 + $daysInMonth }}" style="padding: 12px; color: #64748b;">
+                        No employees found with the current filters.
+                    </td>
+                </tr>
+            @endempty
         </tbody>
     </table>
 
@@ -395,5 +452,11 @@
     <div class="footer">
         {{ $companyName }} &bull; Monthly Attendance Report ({{ $month }}) &bull; Generated on {{ $generatedAt }}
     </div>
+
+    @if (!empty($printMode))
+        <script>
+            window.addEventListener('load', () => window.print());
+        </script>
+    @endif
 </body>
 </html>
