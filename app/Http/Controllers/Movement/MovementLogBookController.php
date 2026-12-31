@@ -10,9 +10,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\MovementLogBook;
 use App\Models\MovementLogBookPayment;
-use App\Models\RegionalOffice;
 use App\Models\User;
-use App\Models\Zone;
 use App\Services\OrganogramAccessService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,25 +77,9 @@ class MovementLogBookController extends Controller
                 })
                 ->when($request->filled('employee_id') && $request->employee_id !== 'all', function ($q) use ($request) {
                     $q->where('employee_id', $request->employee_id);
-                })
-                ->when($request->filled('branch_id') && $request->branch_id !== 'all', function ($q) use ($request) {
-                    $q->whereHas('employee', fn ($eq) => $eq->where('current_branch_id', $request->branch_id));
-                })
-                ->when(
-                    $request->filled('regional_office_id') && $request->regional_office_id !== 'all'
-                        && ! ($request->filled('branch_id') && $request->branch_id !== 'all'),
-                    function ($q) use ($request) {
-                        $q->whereHas('employee.branch', fn ($eq) => $eq->where('regional_office_id', $request->regional_office_id));
-                    }
-                )
-                ->when(
-                    $request->filled('zone_id') && $request->zone_id !== 'all'
-                        && ! ($request->filled('branch_id') && $request->branch_id !== 'all')
-                        && ! ($request->filled('regional_office_id') && $request->regional_office_id !== 'all'),
-                    function ($q) use ($request) {
-                        $q->whereHas('employee.branch.regionalOffice', fn ($eq) => $eq->where('zone_id', $request->zone_id));
-                    }
-                );
+                });
+
+            $this->applyOrganizationFilters($query, $request);
         }
 
         $query
@@ -148,38 +130,6 @@ class MovementLogBookController extends Controller
         }
 
         return $parts !== [] ? implode(' · ', $parts) : 'All entries';
-    }
-
-    // ─── Organization filter dropdowns ────────────────────────────
-    private function getOrganizationFilters(User $user): array
-    {
-        $branchIds = OrganogramAccessService::accessibleBranchIdList($user);
-
-        if ($branchIds === []) {
-            return ['zones' => collect(), 'regionalOffices' => collect(), 'branches' => collect()];
-        }
-
-        $branchesQuery = Branch::query()->where('is_active', true)->orderBy('name')
-            ->select(['id', 'name', 'branch_code', 'regional_office_id']);
-
-        if ($branchIds !== null) {
-            $branchesQuery->whereIn('id', $branchIds);
-        }
-
-        $branches = $branchesQuery->get();
-        $roIds = $branches->pluck('regional_office_id')->filter()->unique()->values();
-
-        $regionalOffices = $roIds->isEmpty() ? collect()
-            : RegionalOffice::query()->whereIn('id', $roIds)->where('is_active', true)
-                ->orderBy('name')->get(['id', 'name', 'code', 'zone_id']);
-
-        $zoneIds = $regionalOffices->pluck('zone_id')->filter()->unique()->values();
-
-        $zones = $zoneIds->isEmpty() ? collect()
-            : Zone::query()->whereIn('id', $zoneIds)->where('is_active', true)
-                ->orderBy('name')->get(['id', 'name', 'code']);
-
-        return ['zones' => $zones, 'regionalOffices' => $regionalOffices, 'branches' => $branches];
     }
 
     private function getAccessibleDepartments(User $user)

@@ -53,6 +53,10 @@ class MovementLogBookPaymentController extends Controller
         $this->constrainVisiblePayments($query, $user);
         $this->applyLogBookScopeView($query, $user, $scope['view'], $scope['showTabs']);
 
+        if ($scope['view'] !== 'mine') {
+            $this->applyOrganizationFilters($query, $request);
+        }
+
         $actionableIds = $this->workflow->actionablePaymentIds($user);
         $myPendingCounts = $this->workflow->pendingCountsBreakdown($user);
 
@@ -138,11 +142,18 @@ class MovementLogBookPaymentController extends Controller
 
         $userLimitInfo = $user->employee ? $this->workflow->resolveKmLimit($user->employee) : null;
 
+        $orgFilters = $scope['view'] === 'mine'
+            ? ['zones' => collect(), 'regionalOffices' => collect(), 'branches' => collect()]
+            : $this->getOrganizationFilters($user, $this->userSeesAllPayments($user));
+
         return Inertia::render('movement/log-book/payment/index', [
+            'zones' => $orgFilters['zones'],
+            'regionalOffices' => $orgFilters['regionalOffices'],
+            'branches' => $orgFilters['branches'],
             'payments' => $this->inertiaPagination($payments),
             'summary' => $summary,
             'myPendingCounts' => $myPendingCounts,
-            'filters' => $request->only(['status', 'period_year', 'period_month', 'search', 'per_page', 'view']),
+            'filters' => $request->only(['status', 'period_year', 'period_month', 'zone_id', 'regional_office_id', 'branch_id', 'search', 'per_page', 'view']),
             'ratePerKm' => $this->ratePerKm(),
             'canProcess' => $this->userCanProcessPayments($user),
             'userLimitInfo' => $userLimitInfo,
@@ -508,9 +519,14 @@ class MovementLogBookPaymentController extends Controller
         );
     }
 
+    private function userSeesAllPayments(User $user): bool
+    {
+        return $user->isSuperAdmin() || $user->hasPermission('employees.admin') || $user->hasPermission('movements.edit');
+    }
+
     private function constrainVisiblePayments($query, User $user): void
     {
-        if ($user->isSuperAdmin() || $user->hasPermission('employees.admin') || $user->hasPermission('movements.edit')) {
+        if ($this->userSeesAllPayments($user)) {
             return;
         }
 

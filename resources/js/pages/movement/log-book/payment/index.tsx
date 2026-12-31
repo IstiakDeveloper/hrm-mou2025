@@ -92,7 +92,17 @@ interface PaginationMeta {
     total: number;
 }
 
+interface OrgOption {
+    id: number;
+    name: string;
+    zone_id?: number | null;
+    regional_office_id?: number | null;
+}
+
 interface Props {
+    zones?: OrgOption[];
+    regionalOffices?: OrgOption[];
+    branches?: OrgOption[];
     payments: {
         data: Payment[];
         meta?: PaginationMeta;
@@ -214,13 +224,18 @@ function PaymentActions({ row, compact = false }: { row: Payment; compact?: bool
     );
 }
 
-export default function LogBookPaymentIndex({ payments, summary, myPendingCounts, filters, ratePerKm, canProcess, userLimitInfo, scopeView = 'team', showScopeTabs = false }: Props) {
+const NO_OPTIONS: OrgOption[] = [];
+
+export default function LogBookPaymentIndex({ zones = NO_OPTIONS, regionalOffices = NO_OPTIONS, branches = NO_OPTIONS, payments, summary, myPendingCounts, filters, ratePerKm, canProcess, userLimitInfo, scopeView = 'team', showScopeTabs = false }: Props) {
     const { flash, auth } = usePage<{ flash?: { success?: string; error?: string }; auth?: { user?: { signature?: string | null } } }>().props;
     const needsSignature = !auth?.user?.signature && (canProcess || payments.data.some((row) => row.can_recommend || row.can_approve));
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || '');
     const [periodYear, setPeriodYear] = useState(filters.period_year || '');
     const [periodMonth, setPeriodMonth] = useState(filters.period_month || '');
+    const [zoneId, setZoneId] = useState(filters.zone_id || '');
+    const [regionalOfficeId, setRegionalOfficeId] = useState(filters.regional_office_id || '');
+    const [branchId, setBranchId] = useState(filters.branch_id || '');
     const [processYear, setProcessYear] = useState(String(new Date().getFullYear()));
     const [processMonth, setProcessMonth] = useState(String(new Date().getMonth() + 1));
     const [perPage, setPerPage] = useState(filters.per_page || '10');
@@ -231,6 +246,21 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
         const y = new Date().getFullYear();
         return [y, y - 1, y - 2, y - 3, y - 4];
     }, []);
+
+    const filteredRegionalOffices = useMemo(
+        () => (!zoneId || zoneId === 'all' ? regionalOffices : regionalOffices.filter((ro) => String(ro.zone_id) === zoneId)),
+        [zoneId, regionalOffices],
+    );
+    const filteredBranches = useMemo(() => {
+        if (regionalOfficeId && regionalOfficeId !== 'all') {
+            return branches.filter((b) => String(b.regional_office_id) === regionalOfficeId);
+        }
+        if (zoneId && zoneId !== 'all') {
+            const officeIds = filteredRegionalOffices.map((ro) => ro.id);
+            return branches.filter((b) => b.regional_office_id != null && officeIds.includes(b.regional_office_id));
+        }
+        return branches;
+    }, [zoneId, regionalOfficeId, branches, filteredRegionalOffices]);
 
     const buildParams = (overrides: Record<string, string> = {}) => {
         const p: Record<string, string> = { ...overrides };
@@ -250,6 +280,9 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
         else delete p.period_month;
         if (nextPerPage && nextPerPage !== '10') p.per_page = nextPerPage;
         else delete p.per_page;
+        if (zoneId && zoneId !== 'all') p.zone_id = zoneId;
+        if (regionalOfficeId && regionalOfficeId !== 'all') p.regional_office_id = regionalOfficeId;
+        if (branchId && branchId !== 'all') p.branch_id = branchId;
         if (showScopeTabs) p.view = scopeView;
         delete p.page;
         return p;
@@ -271,6 +304,9 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
         setStatus('');
         setPeriodYear('');
         setPeriodMonth('');
+        setZoneId('');
+        setRegionalOfficeId('');
+        setBranchId('');
         setShowFilters(false);
         setFilterSheetOpen(false);
         router.get(route('movement-log-book-payments.index'), {
@@ -286,8 +322,8 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
     };
 
     const activeFilterCount = useMemo(
-        () => [search, status && status !== 'all', periodYear && periodYear !== 'all', periodMonth && periodMonth !== 'all'].filter(Boolean).length,
-        [search, status, periodYear, periodMonth],
+        () => [search, status && status !== 'all', periodYear && periodYear !== 'all', periodMonth && periodMonth !== 'all', zoneId && zoneId !== 'all', regionalOfficeId && regionalOfficeId !== 'all', branchId && branchId !== 'all'].filter(Boolean).length,
+        [search, status, periodYear, periodMonth, zoneId, regionalOfficeId, branchId],
     );
     const hasActiveFilters = activeFilterCount > 0;
     const hasPagination = Boolean(payments.meta && payments.links);
@@ -312,6 +348,54 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
 
     const filterFields = (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {zones.length > 0 && (
+                <Select
+                    value={zoneId || 'all'}
+                    onValueChange={(v) => { setZoneId(v); setRegionalOfficeId(''); setBranchId(''); }}
+                >
+                    <SelectTrigger className="h-9 border-slate-200">
+                        <SelectValue placeholder="Zone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All zones</SelectItem>
+                        {zones.map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+            {filteredRegionalOffices.length > 0 && (
+                <Select
+                    value={regionalOfficeId || 'all'}
+                    onValueChange={(v) => { setRegionalOfficeId(v); setBranchId(''); }}
+                >
+                    <SelectTrigger className="h-9 border-slate-200">
+                        <SelectValue placeholder="Region" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All regions</SelectItem>
+                        {filteredRegionalOffices.map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+            {filteredBranches.length > 0 && (
+                <Select
+                    value={branchId || 'all'}
+                    onValueChange={setBranchId}
+                >
+                    <SelectTrigger className="h-9 border-slate-200">
+                        <SelectValue placeholder="Branch" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All branches</SelectItem>
+                        {filteredBranches.map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
             <Select value={status || 'all'} onValueChange={setStatus}>
                 <SelectTrigger className="h-9 border-slate-200">
                     <SelectValue placeholder="Status" />
@@ -602,7 +686,7 @@ export default function LogBookPaymentIndex({ payments, summary, myPendingCounts
                         <SheetContent side="bottom" className="max-h-[88vh] rounded-t-2xl px-4 pb-6">
                             <SheetHeader className="text-left">
                                 <SheetTitle>Filter payments</SheetTitle>
-                                <SheetDescription>Filter by status, month, and year.</SheetDescription>
+                                <SheetDescription>Filter by zone, region, branch, status, month, and year.</SheetDescription>
                             </SheetHeader>
                             <div className="mt-4 py-1">{filterFields}</div>
                             <SheetFooter className="mt-4 flex flex-row gap-2 sm:justify-stretch">
