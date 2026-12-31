@@ -55,6 +55,10 @@ interface HeadEmployee extends EmployeeNameFields {
     id: number;
     employee_id: string;
     photo: string | null;
+    designation?: {
+        id: number;
+        name: string;
+    } | null;
 }
 
 interface DesignationLite {
@@ -223,9 +227,9 @@ export default function BranchShow({ branch, headEmployee, employees }: BranchSh
                                             {employeeDisplayName(headEmployee)}
                                         </Link>
                                         <p className="text-sm text-gray-500">ID: {headEmployee.employee_id}</p>
-                                        {branch.branchHeadDesignation?.name && (
+                                        {(headEmployee.designation?.name || branch.branchHeadDesignation?.name) && (
                                             <p className="text-sm text-gray-500">
-                                                Designation: {branch.branchHeadDesignation.name}
+                                                Designation: {headEmployee.designation?.name || branch.branchHeadDesignation?.name}
                                             </p>
                                         )}
                                     </div>

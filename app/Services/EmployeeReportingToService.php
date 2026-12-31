@@ -141,7 +141,7 @@ class EmployeeReportingToService
                 $isBm = true;
             } elseif ($branch->branch_head_designation_id && (int) $branch->branch_head_designation_id === (int) $employee->designation_id) {
                 $isBm = true;
-            } elseif (preg_match('/\b(branch manager|acting branch manager|junior branch manager|trainee branch manager|sbm)\b/i', $desigName)) {
+            } elseif (preg_match('/\b(branch manager|acting branch manager|acting bm|junior branch manager|trainee branch manager|sbm)\b/i', $desigName)) {
                 $isBm = true;
             }
         }
@@ -208,21 +208,23 @@ class EmployeeReportingToService
             }
         }
 
-        // 3. Find active employee with BM title (excluding Assistant Branch Manager)
+        // 3. Find active employee with BM / Acting BM title (excluding Assistant Branch Manager)
         $bm = Employee::query()
             ->where('current_branch_id', $branch->id)
             ->where('status', 'active')
             ->whereHas('designation', function ($q) {
                 $q->where(function ($inner) {
-                    $inner->where('name', 'Branch Manager')
-                        ->orWhere('name', 'like', 'Branch Manager-%')
-                        ->orWhere('name', 'like', 'Senior Branch Manager%')
-                        ->orWhere('name', 'like', 'Acting Branch Manager%')
-                        ->orWhere('name', 'like', 'Trainee Branch Manager%')
-                        ->orWhere('name', 'like', 'Junior Branch Manager%')
-                        ->orWhere('name', 'like', 'SBM%');
-                })->where('name', 'not like', '%Assistant%');
+                    $inner->where('name', 'like', '%Branch Manager%')
+                        ->orWhere('name', 'like', '%Acting BM%')
+                        ->orWhere('name', 'like', 'SBM%')
+                        ->orWhere('name', 'BM')
+                        ->orWhere('name', 'like', 'BM-%');
+                })
+                    ->where('name', 'not like', '%Assistant%')
+                    ->where('name', 'not like', '%Zonal%')
+                    ->where('name', 'not like', '%Regional%');
             })
+            ->orderByRaw("CASE WHEN EXISTS (SELECT 1 FROM designations d WHERE d.id = employees.designation_id AND LOWER(d.name) LIKE '%acting%') THEN 1 ELSE 0 END")
             ->orderBy('id')
             ->first();
 

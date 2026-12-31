@@ -243,6 +243,7 @@ class BranchController extends Controller
 
         // Create a separate variable for the head employee
         $headEmployee = $branch->resolveBranchHeadEmployee();
+        $headEmployee?->loadMissing('designation:id,name');
 
         $employees = Employee::where('current_branch_id', $branch->id)
             ->with(['department', 'designation'])

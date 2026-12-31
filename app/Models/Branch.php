@@ -66,14 +66,47 @@ class Branch extends Model
 
     public function resolveBranchHeadEmployee(): ?Employee
     {
-        if (! $this->branch_head_designation_id) {
-            return $this->headEmployee;
+        if ($this->branch_head_designation_id) {
+            $byDesignation = Employee::query()
+                ->where('status', 'active')
+                ->where('current_branch_id', $this->id)
+                ->where('designation_id', $this->branch_head_designation_id)
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($byDesignation) {
+                return $byDesignation;
+            }
         }
 
+        if ($this->head_employee_id) {
+            $head = Employee::query()
+                ->where('status', 'active')
+                ->where('current_branch_id', $this->id)
+                ->find($this->head_employee_id);
+
+            if ($head) {
+                return $head;
+            }
+        }
+
+        // Fallback to any active Branch Manager / Acting Branch Manager in this branch
         return Employee::query()
             ->where('status', 'active')
             ->where('current_branch_id', $this->id)
-            ->where('designation_id', $this->branch_head_designation_id)
+            ->whereHas('designation', function ($q) {
+                $q->where(function ($inner) {
+                    $inner->where('name', 'like', '%Branch Manager%')
+                        ->orWhere('name', 'like', '%Acting BM%')
+                        ->orWhere('name', 'like', 'SBM%')
+                        ->orWhere('name', 'BM')
+                        ->orWhere('name', 'like', 'BM-%');
+                })
+                    ->where('name', 'not like', '%Assistant%')
+                    ->where('name', 'not like', '%Zonal%')
+                    ->where('name', 'not like', '%Regional%');
+            })
+            ->orderByRaw("CASE WHEN EXISTS (SELECT 1 FROM designations d WHERE d.id = employees.designation_id AND LOWER(d.name) LIKE '%acting%') THEN 1 ELSE 0 END")
             ->orderBy('id', 'desc')
             ->first();
     }
@@ -84,11 +117,17 @@ class Branch extends Model
             return false;
         }
 
-        if ($this->branch_head_designation_id) {
-            return (int) $employee->designation_id === (int) $this->branch_head_designation_id;
+        if ($this->head_employee_id && (int) $employee->id === (int) $this->head_employee_id) {
+            return true;
         }
 
-        return $this->head_employee_id && (int) $employee->id === (int) $this->head_employee_id;
+        if ($this->branch_head_designation_id && (int) $employee->designation_id === (int) $this->branch_head_designation_id) {
+            return true;
+        }
+
+        $resolved = $this->resolveBranchHeadEmployee();
+
+        return $resolved !== null && (int) $resolved->id === (int) $employee->id;
     }
 
     public function employees()

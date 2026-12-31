@@ -176,20 +176,23 @@ class OrganogramHierarchySyncService
             $oldHeadId = $branch->head_employee_id;
             $oldHead = $branch->headEmployee;
 
-            // Find active BM in this branch
+            // Find active BM (or Acting BM) in this branch, preferring regular BM over Acting
             $newHead = Employee::query()
                 ->where('status', 'active')
                 ->where('current_branch_id', $branch->id)
                 ->whereHas('designation', function ($q) {
                     $q->where(function ($inner) {
-                        $inner->where('name', 'like', 'Branch Manager%')
-                            ->orWhere('name', 'like', 'Senior Branch Manager%')
-                            ->orWhere('name', 'like', 'Acting Branch Manager%')
-                            ->orWhere('name', 'like', 'Junior Branch Manager%')
-                            ->orWhere('name', 'like', 'Trainee Branch Manager%')
-                            ->orWhere('name', 'like', 'SBM%');
-                    })->where('name', 'not like', '%Assistant%');
+                        $inner->where('name', 'like', '%Branch Manager%')
+                            ->orWhere('name', 'like', '%Acting BM%')
+                            ->orWhere('name', 'like', 'SBM%')
+                            ->orWhere('name', 'BM')
+                            ->orWhere('name', 'like', 'BM-%');
+                    })
+                        ->where('name', 'not like', '%Assistant%')
+                        ->where('name', 'not like', '%Zonal%')
+                        ->where('name', 'not like', '%Regional%');
                 })
+                ->orderByRaw("CASE WHEN EXISTS (SELECT 1 FROM designations d WHERE d.id = employees.designation_id AND LOWER(d.name) LIKE '%acting%') THEN 1 ELSE 0 END")
                 ->orderBy('id')
                 ->first();
 
